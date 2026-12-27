@@ -1,0 +1,16 @@
+# CausetKernel 项目约束（必须严格遵守）
+
+1. 数学保真：严禁擅自修改指令中给出的数学公式、系数、正负号或物理定义。
+2. 计算执行：默认在 PyTorch CUDA 上使用向量化/矩阵运算执行；严禁对节点对写纯 Python 双重循环；显存峰值严格控制在 10GB 以内。
+3. 数值精度：用矩阵乘法计算整数区间计数时，必须显式关闭 TF32（`torch.backends.cuda.matmul.allow_tf32 = False`），以确保 FP32 整数精确无损。
+4. 可复现与输出：所有实验固定随机种子，并将原始 JSON 数据和 300 DPI 图片输出到 `results/<experiment_name>/`，同时在终端打印汇总表。
+5. 代码风格：保持代码极简扁平，不要写任何 Web/UI 样板代码。
+
+## Execution Discipline
+- NEVER launch long-running scripts (>30s) in the background and poll log files repeatedly.
+- For experiments taking more than 30 seconds, write and syntax-check the code, run a tiny 2-second smoke test if needed, then stop and provide the exact `python experiments/<script>.py` command for the user to run directly in their terminal.
+
+## Git Hygiene
+- Never leave multiple completed experiments uncommitted.
+- Ensure `.gitignore` ignores `__pycache__/`, `*.pyc`, `*.log`, `.pytest_cache/`, and temporary scratch files, while keeping `src/`, `experiments/`, `RESEARCH_LOG.md`, `.clinerules`, and finalized `results/*/summary.json` & `*.png` tracked.
+- After completing any experiment or milestone, run `git status`, propose a clean Conventional Commit message, and explicitly ask the user for confirmation before executing `git commit` and `git push` (to the private repo).

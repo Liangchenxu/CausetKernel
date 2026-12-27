@@ -1,0 +1,15 @@
+# Python bytecode / caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Logs
+*.log
+
+# Local scratch / probe artifacts (never part of the deliverables)
+_*
+results/**/_run.*
+
+# Finalized experiment outputs are tracked
+!results/*/summary.json
+!results/*/*.png
