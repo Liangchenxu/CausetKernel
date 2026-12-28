@@ -33,6 +33,7 @@ __all__ = [
     "extract_exp05_weyl_features",
     "extract_weyl_spec_features",
     "extract_advanced_weyl_features",
+    "extract_exp06_deep_weyl_features",
     "legacy_extract_exp05_cpu_fp64",
 ]
 
@@ -176,10 +177,11 @@ def _spectral_submatrix(
 
 
 def _double_centered_top_eigs_batch(
-    matrices: Sequence[torch.Tensor], k: int = 6
+    matrices: Sequence[torch.Tensor], k: int = 6,
+    dtype: torch.dtype = torch.float64,
 ) -> Tuple[np.ndarray, np.ndarray]:
-    """Final small-matrix double-centring and eigendecomposition in FP64."""
-    S = torch.stack([M.to(torch.float64) for M in matrices], dim=0)
+    """Double-centre a batch; default/small-matrix path is FP64."""
+    S = torch.stack([M.to(dtype) for M in matrices], dim=0)
     row_mean = S.mean(dim=-1, keepdim=True)
     col_mean = S.mean(dim=-2, keepdim=True)
     grand_mean = S.mean(dim=(-2, -1), keepdim=True)
@@ -436,3 +438,312 @@ def legacy_extract_exp05_cpu_fp64(
         }
         _store_features(features, prefix[tag], avg)
     return features
+
+
+_EXP06_SLICE_TAGS = ("jac", "pf_geom", "sj_ir24", "sj_ir48")
+
+
+def _deterministic_svd_lowrank(
+    A: torch.Tensor, q: int, niter: int = 4
+) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    dev = A.device
+    devices = [dev.index or torch.cuda.current_device()] if dev.type == "cuda" else []
+    with torch.random.fork_rng(devices=devices):
+        torch.manual_seed(202606)
+        if dev.type == "cuda":
+            torch.cuda.manual_seed_all(202606)
+        u, s, v = torch.svd_lowrank(A, q=min(int(q), int(A.shape[0])), niter=niter)
+    order = torch.argsort(s, descending=True)
+    return u[:, order], s[order], v[:, order]
+
+
+def _canonical_causal_order(Dn: np.ndarray, h_past: np.ndarray, h_fut: np.ndarray) -> np.ndarray:
+    """Label-independent WL colour refinement for an exact canonical order."""
+    n = int(Dn.shape[0])
+    past_n = Dn.sum(axis=0, dtype=np.int64)
+    future_n = Dn.sum(axis=1, dtype=np.int64)
+    base = np.column_stack([h_past, h_fut, past_n, future_n])
+    _u, color = np.unique(base, axis=0, return_inverse=True)
+    Df = Dn.astype(np.float64)
+    for _ in range(6):
+        c = color.astype(np.float64)
+        feat = np.column_stack([c, c * c, c * c * c])
+        sig = np.rint(
+            np.column_stack([color, Df.T @ feat, Df @ feat])
+        ).astype(np.int64)
+        _u, new_color = np.unique(sig, axis=0, return_inverse=True)
+        if np.array_equal(new_color, color):
+            break
+        color = new_color
+    return np.argsort(color, kind="stable").astype(np.int64)
+
+
+def _exp06_geometry(
+    Dn: np.ndarray,
+) -> Tuple[
+    np.ndarray, np.ndarray, np.ndarray, List[np.ndarray], np.ndarray, np.ndarray
+]:
+    """Permutation-invariant proper-time slices and a 50% wide waist."""
+    n = int(Dn.shape[0])
+    past_n = Dn.sum(axis=0, dtype=np.int64)
+    future_n = Dn.sum(axis=1, dtype=np.int64)
+    topo = np.argsort(past_n, kind="stable")
+    Dtopo = Dn[np.ix_(topo, topo)]
+    if np.any(np.tril(Dtopo, k=-1)):
+        raise ValueError("D must be a strict transitive DAG with increasing past counts")
+    hp_t, hf_t = _longest_chain_lengths(Dtopo)
+    h_past = np.empty(n, dtype=np.int64)
+    h_fut = np.empty(n, dtype=np.int64)
+    h_past[topo] = hp_t
+    h_fut[topo] = hf_t
+    tau = h_past / (h_past + h_fut).astype(np.float64)
+
+    canon = _canonical_causal_order(Dn, h_past, h_fut)
+    tau_c = tau[canon]
+    tau_order = np.argsort(tau_c, kind="stable")
+    start = int(round(0.15 * n))
+    stop = int(round(0.85 * n))
+    cuts = np.rint(np.linspace(start, stop, 6)).astype(np.int64)
+    slices = [
+        tau_order[cuts[i]:cuts[i + 1]].astype(np.int64, copy=True) for i in range(5)
+    ]
+    m = max(4, int(round(0.50 * n)))
+    waist_order = np.argsort(np.abs(tau_c - 0.5), kind="stable")
+    wide_idx = waist_order[:m].astype(np.int64, copy=True)
+    if any(s.size < 4 for s in slices) or wide_idx.size < 4:
+        raise ValueError("diamond is too small for the Exp 06 deep probes")
+    return tau_c, h_past[canon], h_fut[canon], slices, wide_idx, canon
+
+
+def _quad_skew(vals: np.ndarray) -> Tuple[float, float]:
+    mu = np.asarray(vals[:3], dtype=np.float64)
+    mu_bar = float(mu.mean())
+    quad_var = _finite(
+        float(np.sum((mu - mu_bar) ** 2) / (3.0 * mu_bar * mu_bar))
+    )
+    skew123 = _finite(
+        (float(mu[0]) - 2.0 * float(mu[1]) + float(mu[2])) / (mu_bar + 1e-12)
+    )
+    return quad_var, skew123
+
+
+def extract_exp06_deep_weyl_features(
+    D,
+    device: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Exp 06 deep coordinate-free Weyl families ``W_full_aniso_quad`` and
+    ``W_causal_shear``.
+
+    Heavy Link, light-cone and spectral work is CUDA FP32.  Slice eigenvalues
+    use FP64 up to dimension 512 and FP32 above that to keep ``n=6000`` within
+    the 8 GB budget; the 50% wide-waist inertia Gram follows the same rule.
+    The input is only the boolean causal matrix ``D``.
+    """
+    torch.backends.cuda.matmul.allow_tf32 = False
+    dev = torch.device(device or DEFAULT_DEVICE)
+    Dn = _validate_D(D)
+    n = int(Dn.shape[0])
+    _tau, _hp, _hf, slices, wide_idx, canon = _exp06_geometry(Dn)
+    Dn = Dn[np.ix_(canon, canon)]
+    features: Dict[str, float] = {}
+    eigvecs: Dict[str, Tuple[np.ndarray, np.ndarray, np.ndarray]] = {}
+    support_idx: Dict[str, np.ndarray] = {}
+
+    with torch.no_grad():
+        Db = torch.as_tensor(Dn, device=dev, dtype=torch.bool)
+        Df = Db.to(torch.float32)
+        Md = Df @ Df
+        Lf = (Db & (Md == 0)).to(torch.float32)
+        AL = Lf - Lf.t()
+        del Df, Md, Lf
+
+        _u, s_lr, V_lr = _deterministic_svd_lowrank(AL, 48, niter=4)
+        del _u, AL
+
+        slice_vals: Dict[str, List[np.ndarray]] = {
+            tag: [] for tag in _EXP06_SLICE_TAGS
+        }
+        for si, idx in enumerate(slices):
+            S_jac, S_pf = _lightcone_kernels(Db, idx)
+            mats = [
+                S_jac,
+                S_pf,
+                _spectral_submatrix(V_lr, s_lr, idx, rank=24),
+                _spectral_submatrix(V_lr, s_lr, idx, rank=48),
+            ]
+            dtype = torch.float64 if idx.size <= 512 else torch.float32
+            vals, vecs = _double_centered_top_eigs_batch(mats, dtype=dtype)
+            for ti, tag in enumerate(_EXP06_SLICE_TAGS):
+                slice_vals[tag].append(vals[ti])
+                if si == 2:
+                    eigvecs[f"slice_{tag}"] = (
+                        vecs[ti, :, 0].copy(),
+                        vecs[ti, :, 1].copy(),
+                        vecs[ti, :, 2].copy(),
+                    )
+                    support_idx[f"slice_{tag}"] = canon[idx]
+            del S_jac, S_pf, mats, vals, vecs
+
+        S_w_jac, S_w_pf = _lightcone_kernels(Db, wide_idx)
+        wide_mats = [
+            S_w_jac,
+            S_w_pf,
+            _spectral_submatrix(V_lr, s_lr, wide_idx, rank=24),
+            _spectral_submatrix(V_lr, s_lr, wide_idx, rank=48),
+        ]
+        wide_dtype = torch.float64 if wide_idx.size <= 512 else torch.float32
+        wide_vals, wide_vecs = _double_centered_top_eigs_batch(
+            wide_mats, dtype=wide_dtype
+        )
+        for ti, tag in enumerate(_EXP06_SLICE_TAGS):
+            eigvecs[f"wide_{tag}"] = (
+                wide_vecs[ti, :, 0].copy(),
+                wide_vecs[ti, :, 1].copy(),
+                wide_vecs[ti, :, 2].copy(),
+            )
+            support_idx[f"wide_{tag}"] = canon[wide_idx]
+        del S_w_jac, S_w_pf, wide_mats, wide_vecs, V_lr, s_lr
+
+        slice_quads: List[float] = []
+        slice_spec_vars: List[float] = []
+        wide_quads: List[float] = []
+        wide_skews: List[float] = []
+        for ti, tag in enumerate(_EXP06_SLICE_TAGS):
+            arr = np.stack(slice_vals[tag], axis=0)
+            per_quad = np.array([_quad_skew(row)[0] for row in arr])
+            per_skew = np.array([_quad_skew(row)[1] for row in arr])
+            aligned = arr.mean(axis=0)
+            aligned_quad, aligned_skew = _quad_skew(aligned)
+            eig_mean = arr[:, :3].mean(axis=0)
+            spec_var = float(
+                np.mean(
+                    np.var(arr[:, :3], axis=0, ddof=1)
+                    / (eig_mean * eig_mean + 1e-12)
+                )
+            )
+            prefix = f"W_full_aniso_quad_{tag}"
+            features[f"{prefix}_slice_quad_mean"] = float(per_quad.mean())
+            features[f"{prefix}_slice_quad_std"] = float(per_quad.std(ddof=0))
+            features[f"{prefix}_slice_skew_mean"] = float(per_skew.mean())
+            features[f"{prefix}_slice_spec_var_unbiased"] = spec_var
+            features[f"{prefix}_agg_quad"] = float(aligned_quad)
+            features[f"{prefix}_agg_skew"] = float(aligned_skew)
+
+            w_quad, w_skew = _quad_skew(wide_vals[ti])
+            w_obs = _dipole_observables(wide_vals[ti])
+            features[f"{prefix}_wide_quad"] = float(w_quad)
+            features[f"{prefix}_wide_skew"] = float(w_skew)
+            features[f"{prefix}_wide_split13"] = float(w_obs["split13"])
+            features[f"{prefix}_wide_dipole_cv"] = float(w_obs["dipole_cv"])
+            slice_quads.append(float(per_quad.mean()))
+            slice_spec_vars.append(spec_var)
+            wide_quads.append(float(w_quad))
+            wide_skews.append(float(w_skew))
+
+        features["W_full_aniso_quad"] = float(np.mean(wide_quads))
+        features["W_full_aniso_quad_unbiased_spec_var"] = float(
+            np.mean(slice_spec_vars)
+        )
+        features["W_full_aniso_quad_slice_quad"] = float(np.mean(slice_quads))
+        features["W_full_aniso_quad_wide_skew"] = float(np.mean(wide_skews))
+
+        # W_causal_shear: common past/future intersections and spatial inertia.
+        idx_t = torch.as_tensor(wide_idx, dtype=torch.int64, device=dev)
+        rows = torch.arange(idx_t.numel(), device=dev)
+        Bp = Db[:, idx_t].t().to(torch.float32).contiguous()
+        Bf = Db[idx_t, :].to(torch.float32).contiguous()
+        Bp[rows, idx_t] = 1.0
+        Bf[rows, idx_t] = 1.0
+        Cp = Bp @ Bp.t()
+        Cf = Bf @ Bf.t()
+        sizes_p = Bp.sum(dim=1, keepdim=True)
+        sizes_f = Bf.sum(dim=1, keepdim=True)
+        S_p = Cp / torch.clamp(sizes_p + sizes_p.t() - Cp, min=1.0)
+        S_f = Cf / torch.clamp(sizes_f + sizes_f.t() - Cf, min=1.0)
+        S_lc = 0.5 * (S_p + S_f)
+        S_lc = 0.5 * (S_lc + S_lc.t())
+        asym = (Cf - Cp) / torch.clamp(Cf + Cp, min=1.0)
+        asym = 0.5 * (asym + asym.t())
+
+        asym_fro = torch.sqrt(torch.mean(asym * asym))
+        asym_fourth = torch.mean(asym**4)
+        _au, asym_sv, _av = _deterministic_svd_lowrank(asym, 6, niter=2)
+        del _au, _av
+        if asym_sv.numel() < 3:
+            top_sv = torch.cat([asym_sv, torch.zeros(3 - asym_sv.numel(), device=dev)])
+        else:
+            top_sv = asym_sv[:3]
+
+        dist2 = (1.0 - S_lc).clamp(min=0.0) ** 2
+        rm = dist2.mean(dim=1, keepdim=True)
+        cm = dist2.mean(dim=0, keepdim=True)
+        gm = dist2.mean()
+        gram = -0.5 * (dist2 - rm - cm + gm)
+        gram = 0.5 * (gram + gram.t())
+        gram_dtype = torch.float64 if wide_idx.size <= 512 else torch.float32
+        evals, evecs = torch.linalg.eigh(gram.to(gram_dtype))
+        top_evals = evals[-3:].flip(0)
+        top_vecs = evecs[:, -3:].flip(1)
+        inert = torch.clamp_min(top_evals, 0.0).to(torch.float64)
+        s123 = inert.sum()
+        inertia_split = float((inert[0] - inert[2]) / (s123 + 1e-12))
+        inertia_ratio = float(inert[0] / (inert[2].abs() + 1e-12))
+        inertia_cv = float(
+            torch.std(inert, correction=0) / (inert.mean() + 1e-12)
+        )
+
+        # Local 2-hop neighborhood anisotropy in the top-3 inertia frame.
+        Dw = Db[idx_t][:, idx_t]
+        adj = (Dw | Dw.t()).to(torch.float32)
+        row_deg = adj.sum(dim=1, keepdim=True)
+        walk = adj / torch.clamp(row_deg, min=1.0)
+        two_hop = walk @ walk
+        two_hop = 0.5 * (two_hop + two_hop.t())
+        two_hop = two_hop / torch.clamp(two_hop.sum(dim=1, keepdim=True), min=1.0)
+        proj = two_hop.to(top_vecs.dtype) @ top_vecs
+        energy = proj * proj * torch.clamp_min(top_evals, 0.0).unsqueeze(0)
+        local_aniso = torch.std(energy, dim=1, correction=0) / (
+            energy.mean(dim=1) + 1e-12
+        )
+
+        sv3 = top_sv.to(torch.float64)
+        features["W_causal_shear_asym_fro"] = float(asym_fro)
+        features["W_causal_shear_asym_fourth"] = float(asym_fourth)
+        features["W_causal_shear_asym_sv_split13"] = _finite(
+            float((sv3[0] - sv3[2]) / (sv3.sum() + 1e-12))
+        )
+        features["W_causal_shear_asym_sv_cv"] = _finite(
+            float(torch.std(sv3, correction=0) / (sv3.mean() + 1e-12))
+        )
+        features["W_causal_shear_inertia_split13"] = _finite(inertia_split)
+        features["W_causal_shear_inertia_ratio13"] = _finite(inertia_ratio)
+        features["W_causal_shear_inertia_cv"] = _finite(inertia_cv)
+        features["W_causal_shear_local2hop_aniso_mean"] = float(local_aniso.mean())
+        features["W_causal_shear_local2hop_aniso_std"] = float(local_aniso.std(correction=0))
+        features["W_causal_shear_local2hop_aniso_p90"] = float(
+            torch.quantile(local_aniso, 0.90)
+        )
+        features["W_causal_shear"] = features["W_causal_shear_inertia_split13"]
+        eigvecs["causal_shear"] = (
+            top_vecs[:, 0].cpu().numpy().copy(),
+            top_vecs[:, 1].cpu().numpy().copy(),
+            top_vecs[:, 2].cpu().numpy().copy(),
+        )
+        support_idx["causal_shear"] = canon[wide_idx]
+
+        del (
+            Db, Bp, Bf, Cp, Cf, S_p, S_f, S_lc, asym, dist2, gram,
+            Dw, adj, walk, two_hop, proj, energy, local_aniso,
+        )
+
+    for key, value in list(features.items()):
+        features[key] = _finite(float(value))
+    if n >= 2000 and dev.type == "cuda":
+        torch.cuda.empty_cache()
+    return {
+        "features": features,
+        "eigvecs": eigvecs,
+        "support_idx": support_idx,
+        "wide_waist_idx": canon[wide_idx],
+        "slices": slices,
+    }

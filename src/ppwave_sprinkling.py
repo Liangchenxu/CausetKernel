@@ -52,6 +52,9 @@ __all__ = [
     "synge_2sigma",
     "transitivity_violations",
     "sprinkle_ppwave_diamond_4d",
+    "synge_general_2sigma",
+    "sprinkle_general_ppwave_4d",
+    "sprinkle_conformal_ds_ppwave_4d",
 ]
 
 DEFAULT_DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
@@ -255,5 +258,246 @@ def sprinkle_ppwave_diamond_4d(
         "x_tilde": x, "y_tilde": y,
         "x_lab": x_lab, "y_lab": y_lab,
         "z": (v - u) / math.sqrt(2.0),
+    }
+    return D, coords
+
+
+def _general_axis_f(k: float, u: np.ndarray) -> np.ndarray:
+    """Exact ``w coth(w)`` / ``w cot(w)`` / flat limit for one axis."""
+    if abs(k) < 1e-14:
+        return np.ones_like(u, dtype=np.float64)
+    if k > 0.0:
+        return f_coth(math.sqrt(k) * u)
+    return f_cot(math.sqrt(-k) * u)
+
+
+def _general_axis_half_width(k: float) -> float:
+    if abs(k) < 1e-14:
+        return 1.0 / math.sqrt(2.0)
+    w = math.sqrt(abs(k))
+    if k > 0.0:
+        return math.sqrt(math.tanh(w / 2.0) / w)
+    return math.sqrt(math.tan(w / 2.0) / w)
+
+
+def _general_axis_synge(k: float, du: np.ndarray, zi: np.ndarray, zj: np.ndarray) -> np.ndarray:
+    dz = zj[None, :] - zi[:, None]
+    if abs(k) < 1e-14:
+        return dz * dz
+    w = math.sqrt(abs(k)) * du
+    z2 = zi[:, None] ** 2 + zj[None, :] ** 2
+    if k > 0.0:
+        return g_sinh(w) * (dz * dz + 2.0 * z2 * np.sinh(w / 2.0) ** 2)
+    return g_sin(w) * (dz * dz - 2.0 * z2 * np.sin(w / 2.0) ** 2)
+
+
+def synge_general_2sigma(
+    u, v, x, y, omega_W: float, omega_R: float
+) -> np.ndarray:
+    """Exact closed-form ``2 sigma_ij`` for the mixed Ricci-Weyl pp-wave."""
+    u = _as_f64(u)
+    v = _as_f64(v)
+    x = _as_f64(x)
+    y = _as_f64(y)
+    du = u[None, :] - u[:, None]
+    dv = v[None, :] - v[:, None]
+    kx = float(omega_W) ** 2 - float(omega_R) ** 2
+    ky = -float(omega_W) ** 2 - float(omega_R) ** 2
+    return (
+        -2.0 * du * dv
+        + _general_axis_synge(kx, du, x, x)
+        + _general_axis_synge(ky, du, y, y)
+    )
+
+
+def _general_rejection_sample(
+    n: int,
+    omega_W: float,
+    omega_R: float,
+    rng: np.random.Generator,
+    theta: float = 0.0,
+) -> np.ndarray:
+    kx = float(omega_W) ** 2 - float(omega_R) ** 2
+    ky = -float(omega_W) ** 2 - float(omega_R) ** 2
+    x_max = _general_axis_half_width(kx)
+    y_max = _general_axis_half_width(ky)
+    use_rot = float(theta) != 0.0
+    if use_rot:
+        cos_t, sin_t = math.cos(float(theta)), math.sin(float(theta))
+        r_box = math.sqrt(x_max * x_max + y_max * y_max)
+    chunks = []
+    have = 0
+    while have < n:
+        m = max(4 * (n - have), 1024)
+        u = rng.random(m)
+        v = rng.random(m)
+        if use_rot:
+            x_lab = rng.uniform(-r_box, r_box, m)
+            y_lab = rng.uniform(-r_box, r_box, m)
+            x = x_lab * cos_t + y_lab * sin_t
+            y = -x_lab * sin_t + y_lab * cos_t
+        else:
+            x = rng.uniform(-x_max, x_max, m)
+            y = rng.uniform(-y_max, y_max, m)
+            x_lab, y_lab = x, y
+        q1 = _general_axis_f(kx, u) * x * x + _general_axis_f(ky, u) * y * y
+        q2 = (
+            _general_axis_f(kx, 1.0 - u) * x * x
+            + _general_axis_f(ky, 1.0 - u) * y * y
+        )
+        ok = (2.0 * u * v > q1) & (2.0 * (1.0 - u) * (1.0 - v) > q2)
+        if ok.any():
+            chunks.append(
+                np.column_stack([u[ok], v[ok], x[ok], y[ok], x_lab[ok], y_lab[ok]])
+            )
+            have += int(ok.sum())
+    pts = np.concatenate(chunks, axis=0)[:n]
+    return pts[np.argsort(pts[:, 0], kind="stable")]
+
+
+def sprinkle_general_ppwave_4d(
+    n: int,
+    omega_W: float = 0.0,
+    omega_R: float = 0.0,
+    theta: float = 0.0,
+    seed: int = 42,
+    device: Optional[str] = None,
+    check: bool = True,
+) -> Tuple[np.ndarray, Dict[str, np.ndarray]]:
+    """Exact general pp-wave diamond with independent Weyl and Ricci fields.
+
+    Metric::
+
+        ds^2 = -2 du dv + (k_x x^2 + k_y y^2) du^2 + dx^2 + dy^2,
+        k_x = omega_W^2 - omega_R^2,   k_y = -omega_W^2 - omega_R^2.
+
+    This metric satisfies ``sqrt(-g) = 1``, ``R_uu = 2 omega_R^2`` and has
+    Weyl tidal strength controlled independently by ``omega_W^2``.  For
+    ``k > 0`` the geodesic generator uses ``coth/sinh``; for ``k < 0`` it uses
+    ``cot/sin``; ``k = 0`` is evaluated in the exact flat limit.
+    """
+    if n < 2:
+        raise ValueError("n must be >= 2")
+    omega_W = float(omega_W)
+    omega_R = float(omega_R)
+    if omega_W < 0.0 or omega_R < 0.0:
+        raise ValueError("omega_W and omega_R must be non-negative")
+    if math.hypot(omega_W, omega_R) > OMEGA_MAX + 1e-12:
+        raise ValueError(f"sqrt(omega_W^2 + omega_R^2) must be <= {OMEGA_MAX}")
+    rng = np.random.default_rng(seed)
+    pts = _general_rejection_sample(n, omega_W, omega_R, rng, theta=theta)
+    u, v, x, y, x_lab, y_lab = (pts[:, i] for i in range(6))
+    two_sigma = synge_general_2sigma(u, v, x, y, omega_W, omega_R)
+    du = u[None, :] - u[:, None]
+    D = np.triu((du > 0.0) & (two_sigma < 0.0), k=1)
+    if check:
+        n_bad = transitivity_violations(D, device=device)
+        if n_bad != 0:
+            raise AssertionError(f"causal matrix is not transitive: {n_bad} violations")
+    coords = {
+        "u": u, "v": v, "x": x, "y": y,
+        "x_tilde": x, "y_tilde": y,
+        "x_lab": x_lab, "y_lab": y_lab,
+        "z": (v - u) / math.sqrt(2.0),
+        "kx": np.full(n, omega_W * omega_W - omega_R * omega_R),
+        "ky": np.full(n, -omega_W * omega_W - omega_R * omega_R),
+    }
+    return D, coords
+
+
+def _conformal_rejection_sample(
+    n: int,
+    alpha: float,
+    omega_W: float,
+    rng: np.random.Generator,
+    theta: float = 0.0,
+) -> np.ndarray:
+    x_max, y_max = _box_half_widths(omega_W)
+    use_rot = float(theta) != 0.0
+    if use_rot:
+        cos_t, sin_t = math.cos(float(theta)), math.sin(float(theta))
+        r_box = math.sqrt(x_max * x_max + y_max * y_max)
+    chunks = []
+    have = 0
+    while have < n:
+        m = max(4 * (n - have), 1024)
+        u = rng.random(m)
+        v = rng.random(m)
+        if use_rot:
+            x_lab = rng.uniform(-r_box, r_box, m)
+            y_lab = rng.uniform(-r_box, r_box, m)
+            x = x_lab * cos_t + y_lab * sin_t
+            y = -x_lab * sin_t + y_lab * cos_t
+        else:
+            x = rng.uniform(-x_max, x_max, m)
+            y = rng.uniform(-y_max, y_max, m)
+            x_lab, y_lab = x, y
+        w1 = omega_W * u
+        w2 = omega_W * (1.0 - u)
+        causal = (2.0 * u * v > f_coth(w1) * x * x + f_cot(w1) * y * y) & (
+            2.0 * (1.0 - u) * (1.0 - v)
+            > f_coth(w2) * x * x + f_cot(w2) * y * y
+        )
+        eta = -1.0 - alpha + alpha * (u + v)
+        phi = (1.0 - alpha) / np.abs(eta)
+        volume = rng.random(m) < phi**4
+        ok = causal & volume
+        if ok.any():
+            chunks.append(
+                np.column_stack([u[ok], v[ok], x[ok], y[ok], x_lab[ok], y_lab[ok]])
+            )
+            have += int(ok.sum())
+    pts = np.concatenate(chunks, axis=0)[:n]
+    return pts[np.argsort(pts[:, 0], kind="stable")]
+
+
+def sprinkle_conformal_ds_ppwave_4d(
+    n: int,
+    alpha: float = 0.0,
+    omega_W: float = 0.0,
+    theta: float = 0.0,
+    seed: int = 42,
+    device: Optional[str] = None,
+    check: bool = True,
+) -> Tuple[np.ndarray, Dict[str, np.ndarray]]:
+    """Conformal ``dS4 x pp-wave`` diamond with exact causal-set sampling.
+
+    The conformal time and factor are::
+
+        eta(u, v) = -1 - alpha + alpha (u + v),
+        Phi(u, v) = (1 - alpha) / |eta(u, v)|.
+
+    Exact pp-wave diamond proposals are retained by the additional volume
+    criterion ``w < Phi^4``.  Because a conformal transformation preserves
+    null geodesics and the Weyl tensor while changing the volume density and
+    adding positive Ricci curvature, the causal matrix is still generated by
+    the exact pp-wave Synge world function.
+    """
+    if n < 2:
+        raise ValueError("n must be >= 2")
+    alpha = float(alpha)
+    omega_W = float(omega_W)
+    if not (0.0 <= alpha <= 0.65):
+        raise ValueError("alpha must satisfy 0 <= alpha <= 0.65")
+    if not (0.0 <= omega_W <= OMEGA_MAX):
+        raise ValueError(f"omega_W must satisfy 0 <= omega_W <= {OMEGA_MAX}")
+    rng = np.random.default_rng(seed)
+    pts = _conformal_rejection_sample(n, alpha, omega_W, rng, theta=theta)
+    u, v, x, y, x_lab, y_lab = (pts[:, i] for i in range(6))
+    two_sigma = synge_2sigma(u, v, x, y, omega_W)
+    du = u[None, :] - u[:, None]
+    D = np.triu((du > 0.0) & (two_sigma < 0.0), k=1)
+    if check:
+        n_bad = transitivity_violations(D, device=device)
+        if n_bad != 0:
+            raise AssertionError(f"causal matrix is not transitive: {n_bad} violations")
+    eta = -1.0 - alpha + alpha * (u + v)
+    phi = (1.0 - alpha) / np.abs(eta)
+    coords = {
+        "u": u, "v": v, "x": x, "y": y,
+        "x_tilde": x, "y_tilde": y,
+        "x_lab": x_lab, "y_lab": y_lab,
+        "z": (v - u) / math.sqrt(2.0),
+        "eta": eta, "phi": phi,
     }
     return D, coords
