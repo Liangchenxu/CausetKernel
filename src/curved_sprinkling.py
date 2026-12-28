@@ -39,6 +39,7 @@ __all__ = [
     "sprinkle_minkowski_torus_4d",
     "sprinkle_desitter_4d",
     "sprinkle_desitter_diamond_4d",
+    "sprinkle_nariai_diamond_4d",
 ]
 
 DEFAULT_DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
@@ -272,3 +273,115 @@ def sprinkle_desitter_diamond_4d(
 
     R_tau2 = 12.0 * (math.log((1.0 + alpha) / (1.0 - alpha))) ** 2
     return D_np, float(R_tau2)
+
+
+def sprinkle_nariai_diamond_4d(
+    n: int,
+    eta0: float = 0.95,
+    seed: int = 42,
+    device: Optional[str] = None,
+    check: bool = True,
+) -> Tuple[np.ndarray, dict]:
+    """Exact causal diamond in Nariai ``dS_2 x S^2`` (Petrov Type D).
+
+    Metric::
+
+        ds^2 = (-d eta^2 + d chi^2) / cos^2(eta)
+               + d theta^2 + sin^2(theta) d phi^2,
+
+    with ``0 < eta0 <= 1.05``.  The volume element is
+    ``sec^2(eta) sin(theta)``.  Sampling ``tan(eta)`` uniformly, ``chi``
+    uniformly, and ``(nx, ny, nz)`` uniformly on the spherical cap
+    ``theta <= acosh(sec(eta0))`` is therefore exactly volume-weighted.
+
+    The diamond has bottom ``(-eta0, 0, e_z)`` and top
+    ``(+eta0, 0, e_z)``.  Causality is evaluated from the exact ``dS2``
+    embedding Lorentz product and the exact ``S2`` geodesic distance, in
+    row-chunked FP64 CUDA matmuls.  The matrix is strictly upper triangular
+    and its transitive closure is asserted to agree with itself exactly.
+
+    Returns ``(D, coords)`` where ``coords`` contains ``eta, chi, nx, ny,
+    nz``.  Coordinates are only for post-hoc Type-D radial-axis validation.
+    """
+    if n < 2:
+        raise ValueError("n must be >= 2")
+    eta0 = float(eta0)
+    if not (0.0 < eta0 <= 1.05):
+        raise ValueError("eta0 must satisfy 0 < eta0 <= 1.05")
+
+    rng = np.random.default_rng(seed)
+    tan0 = math.tan(eta0)
+    cos_eta0 = math.cos(eta0)
+    sin_eta0 = math.sin(eta0)
+    chunks = []
+    have = 0
+    while have < n:
+        m = max(4 * (n - have), 1024)
+        ut = rng.uniform(-tan0, tan0, m)
+        eta = np.arctan(ut)
+        chi = rng.uniform(-eta0, eta0, m)
+        nz = rng.uniform(cos_eta0, 1.0, m)
+        phi = rng.uniform(0.0, 2.0 * math.pi, m)
+        r_perp = np.sqrt(np.maximum(1.0 - nz * nz, 0.0))
+        nx = r_perp * np.cos(phi)
+        ny = r_perp * np.sin(phi)
+        theta = np.arccos(np.clip(nz, -1.0, 1.0))
+        cosh_theta = np.cosh(theta)
+        sec_product = cos_eta0 * np.cos(eta)
+        cos_chi = np.cos(chi)
+        z_bot = (cos_chi + sin_eta0 * np.sin(eta)) / sec_product
+        z_top = (cos_chi - sin_eta0 * np.sin(eta)) / sec_product
+        ok = (
+            (eta + eta0 > np.abs(chi))
+            & (eta0 - eta > np.abs(chi))
+            & (z_bot > cosh_theta)
+            & (z_top > cosh_theta)
+        )
+        if ok.any():
+            chunks.append(
+                np.column_stack([eta[ok], chi[ok], nx[ok], ny[ok], nz[ok]])
+            )
+            have += int(ok.sum())
+    pts = np.concatenate(chunks, axis=0)[:n]
+    pts = pts[np.argsort(pts[:, 0], kind="stable")]
+    eta = np.ascontiguousarray(pts[:, 0], dtype=np.float64)
+    chi = np.ascontiguousarray(pts[:, 1], dtype=np.float64)
+    nx = np.ascontiguousarray(pts[:, 2], dtype=np.float64)
+    ny = np.ascontiguousarray(pts[:, 3], dtype=np.float64)
+    nz = np.ascontiguousarray(pts[:, 4], dtype=np.float64)
+
+    dev = _resolve_device(device)
+    with torch.no_grad():
+        eta_t = torch.as_tensor(eta, dtype=torch.float64, device=dev)
+        chi_t = torch.as_tensor(chi, dtype=torch.float64, device=dev)
+        sphere = torch.as_tensor(np.column_stack([nx, ny, nz]), dtype=torch.float64, device=dev)
+        tan_t = torch.tan(eta_t)
+        sec_t = 1.0 / torch.cos(eta_t)
+        out = torch.empty((n, n), dtype=torch.bool, device=dev)
+        for start in range(0, n, ROW_CHUNK):
+            stop = min(start + ROW_CHUNK, n)
+            et = eta_t[start:stop]
+            ct = chi_t[start:stop]
+            dst = torch.abs(chi_t[None, :] - ct[:, None])
+            deta = eta_t[None, :] - et[:, None]
+            z = (
+                -tan_t[start:stop, None] * tan_t[None, :]
+                + (sec_t[start:stop, None] * sec_t[None, :])
+                * torch.cos(chi_t[None, :] - ct[:, None])
+            )
+            dot = sphere[start:stop] @ sphere.t()
+            dtheta = torch.acos(torch.clamp(dot, -1.0, 1.0))
+            out[start:stop] = (deta > dst) & (z > torch.cosh(dtheta))
+        D = torch.triu(out, diagonal=1)
+        D_np = D.cpu().numpy().astype(bool, copy=False)
+        if check:
+            Db = torch.as_tensor(D_np, device=dev, dtype=torch.bool)
+            Df = Db.to(torch.float32)
+            bad = ((Df @ Df) > 0) & (~Db)
+            n_bad = int(bad.sum().item())
+            if n_bad != 0:
+                raise AssertionError(f"causal matrix is not transitive: {n_bad} violations")
+        del eta_t, chi_t, sphere, tan_t, sec_t, out, D
+
+    coords = {"eta": eta, "chi": chi, "nx": nx, "ny": ny, "nz": nz}
+    return D_np, coords

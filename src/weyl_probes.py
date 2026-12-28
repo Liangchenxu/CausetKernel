@@ -34,6 +34,7 @@ __all__ = [
     "extract_weyl_spec_features",
     "extract_advanced_weyl_features",
     "extract_exp06_deep_weyl_features",
+    "extract_exp07_petrov_features",
     "legacy_extract_exp05_cpu_fp64",
 ]
 
@@ -479,7 +480,7 @@ def _canonical_causal_order(Dn: np.ndarray, h_past: np.ndarray, h_fut: np.ndarra
 
 
 def _exp06_geometry(
-    Dn: np.ndarray,
+    Dn: np.ndarray, waist_frac: float = 0.50,
 ) -> Tuple[
     np.ndarray, np.ndarray, np.ndarray, List[np.ndarray], np.ndarray, np.ndarray
 ]:
@@ -507,7 +508,7 @@ def _exp06_geometry(
     slices = [
         tau_order[cuts[i]:cuts[i + 1]].astype(np.int64, copy=True) for i in range(5)
     ]
-    m = max(4, int(round(0.50 * n)))
+    m = max(4, int(round(float(waist_frac) * n)))
     waist_order = np.argsort(np.abs(tau_c - 0.5), kind="stable")
     wide_idx = waist_order[:m].astype(np.int64, copy=True)
     if any(s.size < 4 for s in slices) or wide_idx.size < 4:
@@ -746,4 +747,167 @@ def extract_exp06_deep_weyl_features(
         "support_idx": support_idx,
         "wide_waist_idx": canon[wide_idx],
         "slices": slices,
+    }
+
+
+def _link_pauli_jordan_chunked(Db: torch.Tensor, rows: int = 1024) -> torch.Tensor:
+    """Link ``A_L=L-L^T`` from chunked FP32 CUDA interval counts."""
+    n = int(Db.shape[0])
+    Df = Db.to(torch.float32)
+    Lb = torch.empty((n, n), dtype=torch.bool, device=Db.device)
+    for start in range(0, n, rows):
+        stop = min(start + rows, n)
+        intersection = Df[start:stop] @ Df
+        Lb[start:stop] = Db[start:stop] & (intersection == 0)
+    del Df
+    AL = torch.zeros((n, n), dtype=torch.float32, device=Db.device)
+    AL.masked_fill_(Lb, 1.0)
+    AL.masked_fill_(Lb.t(), -1.0)
+    del Lb
+    return AL
+
+
+def _double_center_square_(S: torch.Tensor) -> torch.Tensor:
+    """In-place ``H S H`` double-centring and symmetrisation."""
+    row_mean = S.mean(dim=1, keepdim=True)
+    col_mean = S.mean(dim=0, keepdim=True)
+    grand_mean = S.mean()
+    S.sub_(row_mean).sub_(col_mean).add_(grand_mean)
+    return 0.5 * (S + S.t())
+
+
+def _petrov_metrics(vals: Sequence[float], prefix: str = "") -> Dict[str, float]:
+    """Exp 07 Petrov invariants from three descending positive weights."""
+    mu1, mu2, mu3 = (float(x) for x in vals[:3])
+    mu = np.array([mu1, mu2, mu3], dtype=np.float64)
+    mu_bar = float(mu.mean())
+    out = {
+        "mu1": mu1,
+        "mu2": mu2,
+        "mu3": mu3,
+        "dipole_cv": _finite(float(np.std(mu)) / (mu_bar + 1e-12)),
+        "split13": _finite((mu1 - mu3) / (mu1 + mu2 + mu3 + 1e-12)),
+        "quad_var": _finite(
+            float(np.sum((mu - mu_bar) ** 2) / (3.0 * mu_bar * mu_bar))
+        ),
+        "petrov_skew": _finite(
+            (mu1 - 2.0 * mu2 + mu3) / (mu1 - mu3 + 1e-12)
+        ),
+        "gap_ratio_12_23": _finite(
+            (mu1 - mu2) / (mu2 - mu3 + 1e-12)
+        ),
+        "log_gap_ratio": _finite(
+            math.log((mu1 - mu2 + 1e-9) / (mu2 - mu3 + 1e-9))
+        ),
+    }
+    return {f"{prefix}{key}": float(value) for key, value in out.items()}
+
+
+def extract_exp07_petrov_features(
+    D,
+    k_ir: int = 48,
+    waist_frac: float = 0.50,
+    device: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Exp 07 coordinate-free Weyl/Petrov observables from two strongest families.
+
+    Reads only the boolean causal matrix ``D``.  ``IR48_wide`` is reconstructed
+    from one ``A_L`` low-rank decomposition, while ``W_causal_shear`` uses the
+    common past/future overlap distance Gram on the same wide waist.  Heavy
+    n-by-n work is CUDA FP32 and row-chunked where it would otherwise create a
+    full intermediate interval matrix.
+    """
+    if int(k_ir) < 3:
+        raise ValueError("k_ir must be >= 3")
+    torch.backends.cuda.matmul.allow_tf32 = False
+    dev = torch.device(device or DEFAULT_DEVICE)
+    Dn = _validate_D(D)
+    n = int(Dn.shape[0])
+    _tau, _hp, _hf, _slices, wide_idx, canon = _exp06_geometry(
+        Dn, waist_frac=waist_frac
+    )
+    Dn = Dn[np.ix_(canon, canon)]
+    features: Dict[str, float] = {}
+
+    with torch.no_grad():
+        Db = torch.as_tensor(Dn, device=dev, dtype=torch.bool)
+        AL = _link_pauli_jordan_chunked(Db)
+        q_low = min(int(k_ir) + 16, n)
+        _u, s_lr, V_lr = _deterministic_svd_lowrank(AL, q_low, niter=4)
+        del _u, AL
+
+        S_ir = _spectral_submatrix(V_lr, s_lr, wide_idx, rank=int(k_ir))
+        del V_lr, s_lr
+        eigh_dtype = torch.float64 if wide_idx.size <= 512 else torch.float32
+        if S_ir.dtype != eigh_dtype:
+            S_ir = S_ir.to(eigh_dtype)
+        S_ir = _double_center_square_(S_ir)
+        vals_ir, vecs_ir = torch.linalg.eigh(S_ir)
+        top_ir = vals_ir[-3:].flip(0)
+        vec_ir = vecs_ir[:, -3:].flip(1)
+        ir_eigs = top_ir.cpu().to(torch.float64).numpy()
+        eigvecs = tuple(
+            vec_ir[:, i].cpu().to(torch.float64).numpy().copy() for i in range(3)
+        )
+        del S_ir, vals_ir, vecs_ir, top_ir, vec_ir
+
+        # W_causal_shear inertia ratio on the same 50% wide waist.
+        idx_t = torch.as_tensor(wide_idx, dtype=torch.int64, device=dev)
+        rows_t = torch.arange(idx_t.numel(), device=dev)
+        Bp = Db[:, idx_t].t().to(torch.float32).contiguous()
+        Bp[rows_t, idx_t] = 1.0
+        sizes_p = Bp.sum(dim=1, keepdim=True)
+        Cp = Bp @ Bp.t()
+        del Bp
+
+        Bf = Db[idx_t, :].to(torch.float32).contiguous()
+        Bf[rows_t, idx_t] = 1.0
+        sizes_f = Bf.sum(dim=1, keepdim=True)
+        Cf = Bf @ Bf.t()
+        del Bf
+
+        Cp.div_(torch.clamp(sizes_p + sizes_p.t() - Cp, min=1.0))
+        Cf.div_(torch.clamp(sizes_f + sizes_f.t() - Cf, min=1.0))
+        S_lc = Cp.add_(Cf).mul_(0.5)
+        S_lc = 0.5 * (S_lc + S_lc.t())
+        del Cp, Cf
+
+        d2 = S_lc.neg_().add_(1.0).clamp_min_(0.0).square_()
+        rm = d2.mean(dim=1, keepdim=True)
+        cm = d2.mean(dim=0, keepdim=True)
+        gm = d2.mean()
+        d2.sub_(rm).sub_(cm).add_(gm).mul_(-0.5)
+        gram = 0.5 * (d2 + d2.t())
+        del d2
+        if gram.dtype != eigh_dtype:
+            gram = gram.to(eigh_dtype)
+        vals_sh = torch.linalg.eigvalsh(gram)
+        top_sh = torch.clamp_min(vals_sh[-3:].flip(0), 0.0)
+        shear_eigs = top_sh.cpu().to(torch.float64).numpy()
+        inertia_ratio = float(
+            shear_eigs[0] / (abs(float(shear_eigs[2])) + 1e-12)
+        )
+        del gram, vals_sh, top_sh, S_lc, Db
+
+    ir_metrics = _petrov_metrics(ir_eigs)
+    features.update(ir_metrics)
+    features["IR48_wide_dipole_cv"] = ir_metrics["dipole_cv"]
+    features["IR48_wide_split13"] = ir_metrics["split13"]
+    features["IR48_wide_quad_var"] = ir_metrics["quad_var"]
+
+    sh_metrics = _petrov_metrics(shear_eigs, prefix="causal_shear_")
+    features.update(sh_metrics)
+    features["causal_shear_inertia_ratio13"] = _finite(inertia_ratio)
+
+    for key, value in list(features.items()):
+        features[key] = _finite(float(value))
+    if n >= 6000 and dev.type == "cuda":
+        torch.cuda.empty_cache()
+    support = canon[wide_idx]
+    return {
+        "features": features,
+        "mu": np.asarray(ir_eigs, dtype=np.float64),
+        "causal_shear_mu": np.asarray(shear_eigs, dtype=np.float64),
+        "eigvecs": eigvecs,
+        "waist_idx": support,
     }
