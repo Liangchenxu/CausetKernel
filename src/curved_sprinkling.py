@@ -630,8 +630,8 @@ def sprinkle_kasner_typeD_4d(
     if n < 2:
         raise ValueError("n must be >= 2")
     rho = float(rho)
-    if not (0.05 <= rho < 1.0):
-        raise ValueError("rho must satisfy 0.05 <= rho < 1")
+    if not (0.04 <= rho < 1.0):
+        raise ValueError("rho must satisfy 0.04 <= rho < 1")
     rng = np.random.default_rng(seed)
     pts, support, directions, dev = _sample_kasner_points(
         n, rho, "D", rng, device=device

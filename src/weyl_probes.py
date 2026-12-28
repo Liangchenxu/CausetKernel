@@ -36,6 +36,8 @@ __all__ = [
     "extract_exp06_deep_weyl_features",
     "extract_exp07_petrov_features",
     "extract_exp08_multiscale_petrov",
+    "parity_project_gram",
+    "extract_exp09_ablation_suite",
     "legacy_extract_exp05_cpu_fp64",
 ]
 
@@ -1069,4 +1071,234 @@ def extract_exp08_multiscale_petrov(
             "rows": fusion_rows,
             "median": fusion_features,
         },
+    }
+
+
+def parity_project_gram(
+    S_sub,
+    tau_vol_sub,
+    u_rad_sub,
+    mode: str = "parity_full",
+):
+    """Project a kernel orthogonally to combinatorial time/radius parity modes.
+
+    The basis is built and QR-orthonormalised in FP64.  The two-sided
+    projection is applied to the kernel afterward to keep n=10000 sweeps
+    within the CUDA memory/speed budget.  ``mode='double_center'`` uses only
+    the constant column; ``mode='parity_full'`` uses
+    ``[1, tau_vol, u_rad, u_rad**2]``.
+    """
+    if mode not in ("double_center", "parity_full"):
+        raise ValueError("mode must be 'double_center' or 'parity_full'")
+    if torch.is_tensor(S_sub):
+        dev = S_sub.device
+        input_dtype = S_sub.dtype
+        S_work = S_sub
+    else:
+        dev = torch.device(DEFAULT_DEVICE)
+        input_dtype = torch.float32
+        S_work = torch.as_tensor(S_sub, dtype=torch.float32, device=dev)
+    m = int(S_work.shape[0])
+    tau = torch.as_tensor(tau_vol_sub, dtype=torch.float64, device=dev).reshape(m, 1)
+    urad = torch.as_tensor(u_rad_sub, dtype=torch.float64, device=dev).reshape(m, 1)
+    ones = torch.ones((m, 1), dtype=torch.float64, device=dev)
+    if mode == "double_center":
+        basis = ones
+    else:
+        basis = torch.cat([ones, tau, urad, urad * urad], dim=1)
+    Q64, _ = torch.linalg.qr(basis, mode="reduced")
+    work_dtype = (
+        torch.float64 if m <= 512 and dev.type == "cpu"
+        else torch.float32
+    )
+    Q = Q64.to(work_dtype)
+    S = S_work.to(work_dtype)
+    PS = S - Q @ (Q.t() @ S)
+    G = PS - (PS @ Q) @ Q.t()
+    G = 0.5 * (G + G.t())
+    if input_dtype == torch.float64 and work_dtype == torch.float32:
+        return G
+    return G.to(input_dtype)
+
+
+def _exp09_combinatorial_coordinates(
+    Dc: np.ndarray, idx: np.ndarray
+) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+    past = Dc.sum(axis=0, dtype=np.int64).astype(np.float64)
+    future = Dc.sum(axis=1, dtype=np.int64).astype(np.float64)
+    p4 = np.power(past, 0.25)
+    f4 = np.power(future, 0.25)
+    denom = p4 + f4
+    tau = np.divide(p4, denom, out=np.zeros_like(p4), where=denom > 0.0)
+    product = np.power(past[idx] * future[idx], 0.25)
+    u_rad = 1.0 - product / max(float(product.max()), 1e-12)
+    return tau, tau[idx], u_rad.astype(np.float64)
+
+
+def _weighted_spectral_submatrix(
+    V: torch.Tensor, weights: torch.Tensor, idx: np.ndarray, rank: int
+) -> torch.Tensor:
+    k = min(int(rank), int(weights.numel()))
+    idx_t = torch.as_tensor(np.asarray(idx, dtype=np.int64), device=V.device)
+    Vs = V[idx_t, :k].to(torch.float32) * weights[:k].to(torch.float32)[None, :]
+    S = Vs @ V[idx_t, :k].to(torch.float32).t()
+    return 0.5 * (S + S.t())
+
+
+def _raw_pf_overlap_kernel(Db: torch.Tensor, idx: np.ndarray) -> torch.Tensor:
+    dev = Db.device
+    idx_t = torch.as_tensor(np.asarray(idx, dtype=np.int64), device=dev)
+    rows = torch.arange(idx_t.numel(), device=dev)
+    P = Db[:, idx_t].t().to(torch.float32).contiguous()
+    F = Db[idx_t, :].to(torch.float32).contiguous()
+    P[rows, idx_t] = 1.0
+    F[rows, idx_t] = 1.0
+    Cp = P @ P.t()
+    Cf = F @ F.t()
+    del P, F
+    S = torch.sqrt(torch.clamp(Cp * Cf, min=0.0))
+    return 0.5 * (S + S.t())
+
+
+def _top_eigs_from_projected(G: torch.Tensor, k: int = 4) -> Tuple[np.ndarray, np.ndarray]:
+    vals, vecs = torch.linalg.eigh(G)
+    top_vals = vals[-k:].flip(0)
+    top_vecs = vecs[:, -k:].flip(1)
+    return (
+        top_vals.cpu().to(torch.float64).numpy(),
+        top_vecs.cpu().to(torch.float64).numpy(),
+    )
+
+
+def extract_exp09_ablation_suite(
+    D,
+    svd_niter: int = 16,
+    device: Optional[str] = None,
+    selected_variants: Optional[Sequence[str]] = None,
+) -> Dict[str, Any]:
+    """Eight pure-combinatorial variance/parity variants from one A_L SVD.
+
+    V0 is the Exp 08 exact frac_12 baseline.  V1-V5 reuse the same high-order
+    low-rank decomposition; V6 and V7 are zero-SVD light-cone geometric and
+    Jaccard controls.  Every variant on the chain-time waist receives the
+    FP64-QR parity projection except V0, which retains double centring.
+    """
+    torch.backends.cuda.matmul.allow_tf32 = False
+    dev = torch.device(device or DEFAULT_DEVICE)
+    all_variants = (
+        "V0_baseline", "V1_parity_proj", "V2_vol_waist_parity",
+        "V3_gauss_k48_parity", "V4_gauss_k24_parity", "V5_proj_flat_k32_parity",
+        "V6_pf_geom_parity", "V7_jac_parity",
+    )
+    selected = set(all_variants if selected_variants is None else selected_variants)
+    unknown = selected.difference(all_variants)
+    if unknown:
+        raise ValueError(f"unknown Exp 09 variants: {sorted(unknown)}")
+    Dn = _validate_D(D)
+    n = int(Dn.shape[0])
+    _tau, _hp, _hf, _slices, chain_idx, canon = _exp06_geometry(Dn, 0.50)
+    Dc = Dn[np.ix_(canon, canon)]
+    tau_all, tau_chain, u_chain = _exp09_combinatorial_coordinates(Dc, chain_idx)
+    m = int(chain_idx.size)
+    vol_idx = np.argsort(np.abs(tau_all - 0.5), kind="stable")[:m].astype(np.int64)
+    _tau2, tau_vol, u_vol = _exp09_combinatorial_coordinates(Dc, vol_idx)
+
+    k_base = max(24, int(round(0.012 * n)))
+    q_svd = min(n, max(128, k_base + 24))
+    features: Dict[str, float] = {}
+    variants: Dict[str, Any] = {}
+
+    with torch.no_grad():
+        Db = torch.as_tensor(Dc, device=dev, dtype=torch.bool)
+        spectral_needed = any(name in selected for name in all_variants[:6])
+        s = V = None
+        if spectral_needed:
+            AL = _link_pauli_jordan_chunked(Db)
+            _u, s, V = _deterministic_svd_lowrank(AL, q_svd, niter=int(svd_niter))
+            del _u, AL
+
+        def record(
+            name: str,
+            S: torch.Tensor,
+            idx: np.ndarray,
+            tau_sub: np.ndarray,
+            u_sub: np.ndarray,
+            mode: str,
+        ) -> None:
+            G = parity_project_gram(S, tau_sub, u_sub, mode=mode)
+            del S
+            vals, vecs = _top_eigs_from_projected(G, k=4)
+            del G
+            metrics = _petrov_metrics(vals[:3])
+            fdict = {
+                key: float(metrics[key])
+                for key in ("dipole_cv", "split13", "quad_var", "petrov_skew", "log_gap_ratio")
+            }
+            for key, value in fdict.items():
+                features[f"{name}_{key}"] = value
+            variants[name] = {
+                "mu": [float(x) for x in vals[:4]],
+                "features": fdict,
+                "eigvecs": tuple(vecs[:, i].copy() for i in range(4)),
+                "support_idx": canon[idx],
+            }
+
+        if "V0_baseline" in selected or "V1_parity_proj" in selected:
+            S_hard = _spectral_submatrix(V, s, chain_idx, rank=k_base)
+            if "V0_baseline" in selected:
+                record("V0_baseline", S_hard.clone(), chain_idx, tau_chain, u_chain, "double_center")
+            if "V1_parity_proj" in selected:
+                record("V1_parity_proj", S_hard.clone(), chain_idx, tau_chain, u_chain, "parity_full")
+            del S_hard
+
+        if "V2_vol_waist_parity" in selected:
+            S_vol = _spectral_submatrix(V, s, vol_idx, rank=k_base)
+            record("V2_vol_waist_parity", S_vol, vol_idx, tau_vol, u_vol, "parity_full")
+            del S_vol
+
+        if spectral_needed:
+            modes = torch.arange(1, min(128, q_svd) + 1, dtype=torch.float32, device=dev)
+            if "V3_gauss_k48_parity" in selected:
+                g48 = s[:modes.numel()].to(torch.float32) * torch.exp(-(modes / 48.0) ** 2)
+                S_g48 = _weighted_spectral_submatrix(V, g48, chain_idx, modes.numel())
+                record("V3_gauss_k48_parity", S_g48, chain_idx, tau_chain, u_chain, "parity_full")
+                del S_g48, g48
+            if "V4_gauss_k24_parity" in selected:
+                g24 = s[:modes.numel()].to(torch.float32) * torch.exp(-(modes / 24.0) ** 2)
+                S_g24 = _weighted_spectral_submatrix(V, g24, chain_idx, modes.numel())
+                record("V4_gauss_k24_parity", S_g24, chain_idx, tau_chain, u_chain, "parity_full")
+                del S_g24, g24
+            if "V5_proj_flat_k32_parity" in selected:
+                flat32 = torch.exp(-(modes / 32.0) ** 2)
+                S_flat = _weighted_spectral_submatrix(V, flat32, chain_idx, modes.numel())
+                record("V5_proj_flat_k32_parity", S_flat, chain_idx, tau_chain, u_chain, "parity_full")
+                del S_flat, flat32
+            del modes, V, s
+
+        if "V6_pf_geom_parity" in selected:
+            S_pf = _raw_pf_overlap_kernel(Db, chain_idx)
+            record("V6_pf_geom_parity", S_pf, chain_idx, tau_chain, u_chain, "parity_full")
+            del S_pf
+        if "V7_jac_parity" in selected:
+            S_jac, _S_pf_unused = _lightcone_kernels(Db, chain_idx)
+            del _S_pf_unused
+            record("V7_jac_parity", S_jac, chain_idx, tau_chain, u_chain, "parity_full")
+            del S_jac
+        del Db
+
+    for key, value in list(features.items()):
+        features[key] = _finite(float(value))
+    if n >= 6000 and dev.type == "cuda":
+        torch.cuda.empty_cache()
+    return {
+        "features": features,
+        "variants": variants,
+        "svd_rank": int(q_svd),
+        "base_k": int(k_base),
+        "chain_waist_idx": canon[chain_idx],
+        "vol_waist_idx": canon[vol_idx],
+        "tau_vol_chain": tau_chain,
+        "u_rad_chain": u_chain,
+        "tau_vol_vol": tau_vol,
+        "u_rad_vol": u_vol,
     }

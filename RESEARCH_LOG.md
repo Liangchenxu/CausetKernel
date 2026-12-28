@@ -659,3 +659,12 @@
 - v3/v4 能级交叉：Kasner Type D rho=.12 的 v4>v3 发生率 7.1%，Nariai 1.02 为 78.6%。
 Nariai 的径向轴主要落在 v4，Kasner D 主要落在 v3，证实两类 Type D 离散谱存在不同能级交叉通道。
 - 共形复测：selected `W_perp` 正交 Omega R2=0.260（Exp 07=0.329），multiscale fused=0.232；融合去方差未实现正交翻盘。selected W_perp 将 Omega<-alpha 串扰从 -0.211 降至 -0.165，但仍未达到 Exp 07 的 +0.009。
+
+<!-- EXP09_RESULTS -->
+### Exp 09 — 闯入模尸检、宇称投影、方差消融与最近幅值真空彼得罗夫检验
+
+- 完整战报：`reports/exp09_report.md`；原始数据：`results/exp09_variance_and_parity_projection/summary.json`。
+- BEST_OP：`V7_jac_parity`；Nariai 能级交叉率=0.00%，SNR(ppWave/Mink)=4.044。
+- n=6000 共形正交 W_perp Omega R²=0.578。
+- n=10000 Omega=1.250；幅值相对差=27.60%（严格同幅值未达标）；vacuum Type N/D 盲测准确率=96.43%，Cohen d=3.665，Welch p=4.286e-08。
+- 总耗时=2472.3 s；显存峰值=1.975 GB。

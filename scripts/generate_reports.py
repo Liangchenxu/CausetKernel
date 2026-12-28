@@ -16,6 +16,11 @@ from typing import Any, Dict, Iterable, List, Sequence
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / "results"
 REPORTS = ROOT / "reports"
+VARIANT_NAMES = (
+    "V0_baseline", "V1_parity_proj", "V2_vol_waist_parity",
+    "V3_gauss_k48_parity", "V4_gauss_k24_parity", "V5_proj_flat_k32_parity",
+    "V6_pf_geom_parity", "V7_jac_parity",
+)
 
 
 def _num(value: Any, digits: int = 4) -> str:
@@ -142,6 +147,7 @@ def _artifacts(experiment_dir: str) -> List[str]:
         "exp06_deep_weyl_scaling_and_mixed": "experiments/exp06_deep_weyl_scaling_and_mixed.py",
         "exp07_petrov_and_bbp_phase": "experiments/exp07_petrov_and_bbp_phase.py",
         "exp08_vacuum_kasner_and_scaling_law": "experiments/exp08_vacuum_kasner_and_scaling_law.py",
+        "exp09_variance_and_parity_projection": "experiments/exp09_variance_and_parity_projection.py",
     }[experiment_dir]
     paths = [code, "RESEARCH_LOG.md", f"results/{experiment_dir}/summary.json"]
     paths.extend(
@@ -848,12 +854,223 @@ def render_exp08(data: Dict[str, Any]) -> str:
     )
 
 
+def render_exp09(data: Dict[str, Any]) -> str:
+    stage1 = data["stage1_intruder_autopsy"]
+    A, B, C = (
+        data["subexperiment_A"], data["subexperiment_B"],
+        data["subexperiment_C"],
+    )
+    A_stats = A["variant_stats"]
+    best = A["BEST_OP"]
+    best_stats = A_stats[best]
+
+    stage_rows = []
+    for kind in ("Nariai", "ppWave"):
+        summary = stage1[kind]["summary"]
+        order = (
+            ("eta", "r2_true", "u_rad", "chi", "S2_dipole_xy", "quad_axial", "quad_transverse")
+            if kind == "Nariai" else
+            ("t", "r2_true", "u_rad", "x", "y", "z", "transverse_dipole", "quad_transverse")
+        )
+        for metric in order:
+            item = summary[metric]
+            stage_rows.append([
+                kind, metric,
+                *(_stat([item["mean"][i], item["std"][i]]) for i in range(6)),
+            ])
+
+    ablation_rows = []
+    for op, s in A_stats.items():
+        ablation_rows.append([
+            op,
+            _num(s["by_kind"]["Mink"]["dipole_cv"][1]),
+            _num(s["by_kind"]["ppWave"]["dipole_cv"][1]),
+            _num(s["by_kind"]["Nariai"]["dipole_cv"][1]),
+            _num(s["std_pp_over_mink"]),
+            _num(s["snr_pp_vs_mink"]), _num(s["snr_nariai_vs_mink"]),
+            _pct(s["nariai_cross_rate"]),
+            _stat(s["nariai_v3_chi"]), _stat(s["nariai_v4_chi"]),
+            _pct(s["nariai_vs_ppwave_petrov"]["accuracy"]),
+            _num(s["nariai_vs_ppwave_petrov"]["cohen_d"]),
+            _num(s["selection_score"]),
+        ])
+
+    b_rows = []
+    for op in B["TOP_OPS"]:
+        dec = B["decoders"][op]
+        for mode in ("coupled_raw", "orthogonal_raw", "orthogonal_W_perp", "coupled_W_perp"):
+            x = dec[mode]
+            b_rows.append([
+                op, mode, _num(x["alpha_r2"]), _num(x["omega_r2"]),
+                _num(x["alpha_rmse"]), _num(x["omega_rmse"]),
+                _num(x["cross_alpha_pred_omega"]), _num(x["cross_omega_pred_alpha"]),
+            ])
+    b_cell_rows = []
+    for cell_key, cell in B["cell_stats"].items():
+        alpha, omega = cell_key.split("_", 1)
+        for op in B["TOP_OPS"]:
+            b_cell_rows.append([
+                cell_key, alpha, omega, op, _stat(cell["chain_chi2"]),
+                _stat(cell[op]),
+            ])
+
+    calib = C["calibration"]
+    c_audit_rows = [
+        ["Kasner rho=.04 GL 最大误差", _num(calib["gl_max_error"])],
+        ["Kasner rho=.04 传递性违例", calib["transitivity_violations"]],
+        ["n=10000 C 闸门显存峰值(GB)", _num(calib["audit_peak_gpu_memory_gb"])],
+        ["n=10000 闸门耗时(s)", _num(calib["audit_record"]["timing"]["sample_sec"])],
+        ["Kasner 5 种子目标均值", _num(calib["target_mean"])],
+        ["Omega=0.85 锚点均值", _num(calib["anchors"]["0.85"]["mean"])],
+        ["Omega=1.25 锚点均值", _num(calib["anchors"]["1.25"]["mean"])],
+        ["标定 Omega_match", _num(C["omega_match"])],
+        ["matched 标定均值", _num(calib["matched_mean"])],
+        ["标定相对差", _pct(calib["relative_difference"])],
+    ]
+    c_group_rows = []
+    for kind in ("Mink", "KasnerD", "ppWave_matched", "Nariai"):
+        g = C["group_stats"][kind]
+        row = [
+            kind, _stat(g["chain_chi2"]), _stat(g["dipole_cv"]),
+            _stat(g["petrov_skew"]), _stat(g["log_gap_ratio"]),
+            *(_num(x) for x in g["mu_ratio_mean"]),
+        ]
+        if "v3_axis" in g:
+            row += [_stat(g["v3_axis"]), _stat(g["v4_axis"]), _pct(g["v4_over_v3_rate"])]
+        else:
+            row += ["-", "-", "-"]
+        c_group_rows.append(row)
+    match = C["matched_typeN_vs_typeD"]
+    four = C["four_class"]
+    four_rows = [[label] + list(row) for label, row in zip(four["classes"], four["confusion_matrix"])]
+
+    # Prior reference values are read programmatically from their finalized JSON.
+    exp07 = json.loads((RESULTS / "exp07_petrov_and_bbp_phase/summary.json").read_text(encoding="utf-8"))
+    exp08 = json.loads((RESULTS / "exp08_vacuum_kasner_and_scaling_law/summary.json").read_text(encoding="utf-8"))
+    ref07 = exp07["subexperiment_B"]["decoder"]["orthogonal_W_perp"]["omega_r2"]
+    ref08 = exp08["subexperiment_C"]["selected_rule_decode"]["orthogonal_W_perp"]["omega_r2"]
+    amplitude_ok = (
+        calib["relative_difference"] <= 0.05
+        and C["amplitude_match"]["relative_difference"] <= 0.05
+    )
+    amplitude_label = "同幅值" if amplitude_ok else "允许区间内最近幅值"
+
+    tables = "\n\n".join([
+        "### 表 0a：Nariai 闯入模尸检（10 个 n=6000 菱形，v1-v6 与物理量绝对相关）\n\n"
+        "说明：每个单元为 10 个样本的绝对相关均值与标准差。`S2_dipole_xy` 由 "
+        "sqrt(corr(v,nx)^2+corr(v,ny)^2) 逐向量计算；坐标仅用于事后审计。\n\n"
+        + _table(["宇宙", "物理量", "v1", "v2", "v3", "v4", "v5", "v6"], stage_rows),
+        "### 表 1：V0-V7 八变体方差与 SNR 消融（n=6000，每类 16）\n\n"
+        "说明：`std ratio` 为 `std(ppWave)/std(Mink)`（dipole_cv）；`SNR` 为相对 Mink 的残差；"
+        "`v4>v3` 为 Nariai 径向轴落入 v4 的比例；最后四列为 Nariai 对 ppWave 的 "
+        "`petrov_skew` 盲测与自动选择分数。\n\n"
+        + _table(["变体", "std Mink", "std ppW", "std Nariai", "std ratio",
+                  "SNR ppW/Mink", "SNR Nariai/Mink", "Nariai v4>v3",
+                  "Nariai v3-chi", "Nariai v4-chi", "N/D 准确率", "Cohen d", "选择分数"],
+                 ablation_rows),
+        "### 表 2：冠军算子 n=6000 共形 5-fold 盲测\n\n"
+        "说明：`coupled` 同时使用两轴，`orthogonal` 限制 alpha 只读 chain_chi2、Omega 只读 Weyl；"
+        "W_perp 基线仅用训练折平直列拟合。\n\n"
+        + _table(["算子", "模式", "R²(alpha)", "R²(Omega)", "RMSE(alpha)", "RMSE(Omega)",
+                  "串扰 alpha<-Omega", "串扰 Omega<-alpha"], b_rows),
+        "### 表 2b：冠军算子的共形 3x3 格点\n\n"
+        "说明：每格 12 个独立菱形；表中列出 chain_chi2 与所选算子的 dipole_cv 均值/标准差。\n\n"
+        + _table(["格点", "alpha", "Omega_W", "算子", "chain_chi2", "dipole_cv"], b_cell_rows),
+        f"### 表 3a：n=10000 {amplitude_label}标定与硬件闸门\n\n"
+        "说明：Kasner rho=.04 先经过 GL 与传递性审计；Omega_match 由 5 种子目标、"
+        "Omega=0.85/1.25 两锚点和 5 种子验证/修正得到，所有探测均使用同一 BEST_OP。\n\n"
+        + _table(["审计/标定项", "数值"], c_audit_rows),
+        "### 表 3b：n=10000 四宇宙完整谱统计\n\n"
+        "说明：每类 14 个独立菱形；mu_ratio 为逐样本归一化后的均值。Type D 两列额外给出"
+        "v3/v4 与真实径向轴的相关及 v4>v3 发生率。\n\n"
+        + _table(["宇宙", "chain_chi2", "dipole_cv", "petrov_skew", "log_gap",
+                  "μ1/μ̄", "μ2/μ̄", "μ3/μ̄", "v3 径向相关", "v4 径向相关", "v4>v3"],
+                 c_group_rows),
+        f"### 表 3c：{amplitude_label}纯真空 ppWave vs Kasner D 封口分类\n\n"
+        "说明：阈值在 5 折训练集中确定，报告准确率、Cohen d 和 Welch p。\n\n"
+        + _table(["比较", "准确率", "正确数", "Cohen d", "Welch p"],
+                 [[f"ppWave_{'matched' if amplitude_ok else 'closest'} vs KasnerD_0.04", _pct(match["accuracy"]),
+                   f"{match['correct']}/{match['total']}", _num(match["cohen_d"]),
+                   _num(match["welch_p"])]]),
+        "### 表 3d：四宇宙 5-fold 混淆矩阵\n\n"
+        "说明：输入 `(chain_chi2, BEST_OP dipole_cv, BEST_OP petrov_skew)`，训练折内标准化，"
+        "5-fold kNN。\n\n"
+        + _table(["真实/预测"] + four["classes"], four_rows),
+    ])
+
+    nariai_stage = stage1["Nariai"]["summary"]
+    diagnosis = "\n".join([
+        "### 1. 闯入模尸检结论",
+        f"- Nariai 的 v1/v2 与 S2 偶极平面的相关分别为 "
+        f"{_num(nariai_stage['S2_dipole_xy']['mean'][0])} 与 {_num(nariai_stage['S2_dipole_xy']['mean'][1])}；"
+        f"v3 与 eta 的相关为 {_num(nariai_stage['eta']['mean'][2])}，与 chi 仅 "
+        f"{_num(nariai_stage['chi']['mean'][2])}，与轴对称四极仅 {_num(nariai_stage['quad_axial']['mean'][2])}。",
+        f"- v4 与 chi 的相关为 {_num(nariai_stage['chi']['mean'][3])}，是真正黑洞径向偶极；"
+        f"v5 与组合 u_rad/真实 r2 的相关为 {_num(nariai_stage['u_rad']['mean'][4])}/"
+        f"{_num(nariai_stage['r2_true']['mean'][4])}，接近径向 s 波。",
+        "- 因此 Exp 08 的 v3 闯入模是厚腰围体元时间模，而不是 l=2 四极；任务中条件触发的 3-偶极子筛选器无需启用。",
+        "",
+        "### 2. 4x 方差源头消融",
+        f"- JSON 自动选择 `BEST_OP={best}`：variance ratio="
+        f"{_num(best_stats['std_pp_over_mink'])}，SNR(ppWave/Mink)="
+        f"{_num(best_stats['snr_pp_vs_mink'])}，Nariai v4>v3="
+        f"{_pct(best_stats['nariai_cross_rate'])}。",
+        f"- 所有变体中方差比最低的是 `{A['variance_ratio_winner']}`（"
+        f"{_num(A_stats[A['variance_ratio_winner']]['std_pp_over_mink'])}）；V0/V1 的 Nariai 交叉率为 "
+        f"{_pct(A_stats['V0_baseline']['nariai_cross_rate'])}/"
+        f"{_pct(A_stats['V1_parity_proj']['nariai_cross_rate'])}。",
+        "- 若 V5/V6/V7 或方差比胜者进入 Top-2，表 2 中同时保留；必须根据 JSON 的 STD ratio 与 SNR 判断源头的"
+        "是 SVD 奇异值幅值、时间腰围混入，还是几何核自身的有限尺度方差。",
+        "",
+        "### 3. 共形正交复测",
+        f"- 冠军 `{best}` 的严格正交 W_perp 达到 Omega R²="
+        f"{_num(B['decoders'][best]['orthogonal_W_perp']['omega_r2'])}，串扰 Omega<-alpha="
+        f"{_num(B['decoders'][best]['orthogonal_W_perp']['cross_omega_pred_alpha'])}。",
+        f"- Exp 07/Exp 08 参照分别为 {_num(ref07)} / {_num(ref08)}；本实验不把低于参照的数值解释为翻盘。",
+        "",
+        f"### 4. {amplitude_label}真空 Type N vs Type D 封口",
+        f"- Kasner rho=.04 的 GL 最大误差={_num(calib['gl_max_error'])}，传递性违例="
+        f"{calib['transitivity_violations']}，n=10000 闸门峰值={_num(calib['audit_peak_gpu_memory_gb'])} GB。",
+        f"- Omega_match={_num(C['omega_match'])}，标定目标/匹配均值="
+        f"{_num(calib['target_mean'])}/{_num(calib['matched_mean'])}，相对差="
+        f"{_pct(calib['relative_difference'])}；最终14样本组的振幅相对差="
+        f"{_pct(C['amplitude_match']['relative_difference'])}。",
+        f"- 幅值匹配审计：{'通过（两端均 <=5%）' if amplitude_ok else '未通过（允许区间内最近仍超过 5%）'}；"
+        f"标定阶段={_pct(calib['relative_difference'])}，最终14样本组="
+        f"{_pct(C['amplitude_match']['relative_difference'])}。"
+        "由于匹配未达标，下面的类型 N/D 分离只能定义为“允许区间内最近幅值下的分离”，"
+        "不能宣称严格同外尔幅值因果封口已经完成。",
+        f"- 最近幅值 ppWave Type N 对 Kasner Type D 的 petrov_skew 盲测准确率="
+        f"{_pct(match['accuracy'])}，Cohen d={_num(match['cohen_d'])}，Welch p={_num(match['welch_p'])}。"
+        "该结果发生在双方均严格零里奇但谱幅值仍不相同的条件下；因此它证明的是形状预测量在最近幅值下的强分离，"
+        "不能替代尚未完成的严格同幅值封口。",
+        f"- KasnerD v3/v4 径向相关={_num(C['group_stats']['KasnerD']['v3_axis'][0])}/"
+        f"{_num(C['group_stats']['KasnerD']['v4_axis'][0])}，交叉率="
+        f"{_pct(C['group_stats']['KasnerD']['v4_over_v3_rate'])}；Nariai 为 "
+        f"{_num(C['group_stats']['Nariai']['v3_axis'][0])}/"
+        f"{_num(C['group_stats']['Nariai']['v4_axis'][0])}，交叉率="
+        f"{_pct(C['group_stats']['Nariai']['v4_over_v3_rate'])}。",
+        f"- 四宇宙混淆矩阵准确率={_pct(four['accuracy'])}（{four['correct']}/{four['total']}）；"
+        "完整逐类误分见混淆矩阵。",
+    ])
+    return _shell(
+        "Exp 09 战报：闯入模尸检、无坐标宇称投影、方差消融与允许区间最近幅值真空彼得罗夫封口",
+        f"- 阶段 1：Nariai/ppWave 各 10 个 n=6000 菱形；阶段 A：3 宇宙各 16 个 n=6000；"
+        f"阶段 B：共形 3x3 每格 12；阶段 C：n=10000 四宇宙各 {data['configs']['samples_per_class_C']}。",
+        f"- 8 变体：{list(VARIANT_NAMES)}；自动选择冠军 `{best}`，Top-2={B['TOP_OPS']}。\n"
+        f"- 随机节点置换审计（{data['audit']['permutation']['feature_count']} 特征）：最大误差="
+        f"{data['audit']['permutation']['max_abs_error']:.3e}；通过={data['audit']['permutation']['pass']}。",
+        tables, diagnosis, _timing(data), _artifacts("exp09_variance_and_parity_projection"), _finite_scan(data),
+    )
+
+
 RENDERERS = {
     "exp04": ("exp04_ppwave_weyl", "exp04_report.md", render_exp04),
     "exp05": ("exp05_ricci_weyl_orthogonal", "exp05_report.md", render_exp05),
     "exp06": ("exp06_deep_weyl_scaling_and_mixed", "exp06_report.md", render_exp06),
     "exp07": ("exp07_petrov_and_bbp_phase", "exp07_report.md", render_exp07),
     "exp08": ("exp08_vacuum_kasner_and_scaling_law", "exp08_report.md", render_exp08),
+    "exp09": ("exp09_variance_and_parity_projection", "exp09_report.md", render_exp09),
 }
 
 
