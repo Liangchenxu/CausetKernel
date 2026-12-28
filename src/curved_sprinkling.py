@@ -40,6 +40,8 @@ __all__ = [
     "sprinkle_desitter_4d",
     "sprinkle_desitter_diamond_4d",
     "sprinkle_nariai_diamond_4d",
+    "sprinkle_kasner_typeD_4d",
+    "sprinkle_kasner_typeI_4d",
 ]
 
 DEFAULT_DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
@@ -385,3 +387,283 @@ def sprinkle_nariai_diamond_4d(
 
     coords = {"eta": eta, "chi": chi, "nx": nx, "ny": ny, "nz": nz}
     return D_np, coords
+
+
+_KASNER_GL_ORDER = 24
+
+
+def _kasner_type_d_directions() -> np.ndarray:
+    return np.linspace(0.0, 0.5 * math.pi, 96, dtype=np.float64)
+
+
+def _kasner_type_i_directions() -> np.ndarray:
+    axes = np.eye(3, dtype=np.float64)
+    rng = np.random.default_rng(2028)
+    points = np.abs(rng.standard_normal((253, 3)))
+    points /= np.linalg.norm(points, axis=1, keepdims=True)
+    return np.vstack([axes, points])
+
+
+def _kasner_support_torch(
+    t_np: np.ndarray,
+    rho: float,
+    directions: np.ndarray,
+    kind: str,
+    dev: torch.device,
+    gl_order: int = _KASNER_GL_ORDER,
+    chunk: int = 256,
+) -> torch.Tensor:
+    """Evaluate Gauss-Legendre cumulative support functions in FP64."""
+    nodes_np, weights_np = np.polynomial.legendre.leggauss(int(gl_order))
+    nodes = torch.as_tensor(nodes_np, dtype=torch.float64, device=dev)
+    weights = torch.as_tensor(weights_np, dtype=torch.float64, device=dev)
+    t = torch.as_tensor(np.asarray(t_np, dtype=np.float64), dtype=torch.float64, device=dev)
+    t = torch.clamp(t, min=rho, max=1.0)
+    if kind == "D":
+        a = rho ** (1.0 / 3.0)
+        power = 1.0 / 3.0
+        phi = torch.as_tensor(directions, dtype=torch.float64, device=dev)
+        cos2 = torch.cos(phi) ** 2
+        sin2 = torch.sin(phi) ** 2
+    else:
+        a = rho ** (1.0 / 7.0)
+        power = 1.0 / 7.0
+        k = torch.as_tensor(directions, dtype=torch.float64, device=dev)
+        k12 = (k[:, 0] ** 2)[None, :, None]
+        k22 = (k[:, 1] ** 2)[None, :, None]
+        k32 = (k[:, 2] ** 2)[None, :, None]
+    b = torch.pow(t, power)
+    out = torch.empty((t.numel(), len(directions)), dtype=torch.float64, device=dev)
+    for start in range(0, t.numel(), chunk):
+        stop = min(start + chunk, t.numel())
+        half = 0.5 * (b[start:stop] - a)
+        mid = 0.5 * (b[start:stop] + a)
+        w = mid[:, None, None] + half[:, None, None] * nodes[None, None, :]
+        w2 = w * w
+        if kind == "D":
+            w6 = w2 * w2 * w2
+            integrand = 3.0 * torch.sqrt(
+                cos2[None, :, None] * w6 + sin2[None, :, None]
+            )
+        else:
+            w6 = w2 * w2 * w2
+            w16 = (w2 * w2) ** 4
+            integrand = 7.0 * torch.sqrt(
+                k12 * w16 + k22 * w6 + k32
+            )
+        out[start:stop] = half[:, None] * torch.sum(
+            integrand * weights[None, None, :], dim=2
+        )
+    return out
+
+
+def _sample_kasner_points(
+    n: int,
+    rho: float,
+    kind: str,
+    rng: np.random.Generator,
+    device: Optional[str] = None,
+) -> Tuple[np.ndarray, np.ndarray, np.ndarray, torch.device]:
+    dev = _resolve_device(device)
+    if kind == "D":
+        x_max = (3.0 / 8.0) * (1.0 - rho ** (4.0 / 3.0))
+        r_max = (3.0 / 2.0) * (1.0 - rho ** (1.0 / 3.0))
+        directions = _kasner_type_d_directions()
+    else:
+        x_max = (7.0 / 18.0) * (1.0 - rho ** (9.0 / 7.0))
+        y_max = (7.0 / 8.0) * (1.0 - rho ** (4.0 / 7.0))
+        z_max = (7.0 / 2.0) * (1.0 - rho ** (1.0 / 7.0))
+        directions = _kasner_type_i_directions()
+
+    f_end = _kasner_support_torch(
+        np.ones(1, dtype=np.float64), rho, directions, kind, dev, chunk=1
+    )[0]
+    chunks = []
+    accepted = 0
+    while accepted < n:
+        m = max(4 * (n - accepted), 4096)
+        u_t = rng.random(m)
+        t = np.sqrt(rho * rho + u_t * (1.0 - rho * rho))
+        x = rng.uniform(-x_max, x_max, m)
+        if kind == "D":
+            radius = r_max * np.sqrt(rng.random(m))
+            angle = rng.uniform(0.0, 2.0 * math.pi, m)
+            y = radius * np.cos(angle)
+            z = radius * np.sin(angle)
+        else:
+            y = rng.uniform(-y_max, y_max, m)
+            z = rng.uniform(-z_max, z_max, m)
+        f = _kasner_support_torch(t, rho, directions, kind, dev)
+        margin = torch.minimum(f, f_end[None, :] - f)
+        if kind == "D":
+            xt = torch.as_tensor(np.abs(x), dtype=torch.float64, device=dev)[:, None]
+            rt = torch.as_tensor(
+                np.sqrt(y * y + z * z), dtype=torch.float64, device=dev
+            )[:, None]
+            phi = torch.as_tensor(directions, dtype=torch.float64, device=dev)
+            content = xt * torch.cos(phi)[None, :] + rt * torch.sin(phi)[None, :]
+        else:
+            xt = torch.as_tensor(np.abs(x), dtype=torch.float64, device=dev)[:, None]
+            yt = torch.as_tensor(np.abs(y), dtype=torch.float64, device=dev)[:, None]
+            zt = torch.as_tensor(np.abs(z), dtype=torch.float64, device=dev)[:, None]
+            k = torch.as_tensor(directions, dtype=torch.float64, device=dev)
+            content = (
+                xt * k[None, :, 0] + yt * k[None, :, 1] + zt * k[None, :, 2]
+            )
+        ok = torch.all(content <= margin, dim=1).cpu().numpy()
+        if ok.any():
+            chunks.append(np.column_stack([t[ok], x[ok], y[ok], z[ok]]))
+            accepted += int(ok.sum())
+    pts = np.concatenate(chunks, axis=0)[:n]
+    order = np.argsort(pts[:, 0], kind="stable")
+    pts = pts[order]
+    t = np.ascontiguousarray(pts[:, 0], dtype=np.float64)
+    x = np.ascontiguousarray(pts[:, 1], dtype=np.float64)
+    y = np.ascontiguousarray(pts[:, 2], dtype=np.float64)
+    z = np.ascontiguousarray(pts[:, 3], dtype=np.float64)
+    f_final = _kasner_support_torch(t, rho, directions, kind, dev)
+    return pts, f_final, directions, dev
+
+
+def _kasner_causal_matrix(
+    pts: np.ndarray,
+    support: torch.Tensor,
+    directions: np.ndarray,
+    kind: str,
+    dev: torch.device,
+    check: bool,
+) -> np.ndarray:
+    n = int(pts.shape[0])
+    t = torch.as_tensor(pts[:, 0], dtype=torch.float64, device=dev)
+    x = torch.as_tensor(pts[:, 1], dtype=torch.float64, device=dev)
+    y = torch.as_tensor(pts[:, 2], dtype=torch.float64, device=dev)
+    z = torch.as_tensor(pts[:, 3], dtype=torch.float64, device=dev)
+    cand_i = []
+    cand_j = []
+    if kind == "D":
+        f0 = support[:, 0]
+        f90 = support[:, -1]
+    else:
+        f0, f1, f2 = support[:, 0], support[:, 1], support[:, 2]
+    for start in range(0, n, ROW_CHUNK):
+        stop = min(start + ROW_CHUNK, n)
+        dt = t[None, :] - t[start:stop, None]
+        dx = torch.abs(x[None, :] - x[start:stop, None])
+        dy = y[None, :] - y[start:stop, None]
+        dz = z[None, :] - z[start:stop, None]
+        if kind == "D":
+            dr = torch.sqrt(dy * dy + dz * dz)
+            mask = (
+                (dt > 0.0)
+                & (dx <= f0[None, :] - f0[start:stop, None])
+                & (dr <= f90[None, :] - f90[start:stop, None])
+            )
+        else:
+            mask = (
+                (dt > 0.0)
+                & (dx <= f0[None, :] - f0[start:stop, None])
+                & (torch.abs(dy) <= f1[None, :] - f1[start:stop, None])
+                & (torch.abs(dz) <= f2[None, :] - f2[start:stop, None])
+            )
+        pos = torch.nonzero(mask, as_tuple=False)
+        if pos.numel():
+            cand_i.append(pos[:, 0] + start)
+            cand_j.append(pos[:, 1])
+    if not cand_i:
+        return np.zeros((n, n), dtype=bool)
+    ci = torch.cat(cand_i)
+    cj = torch.cat(cand_j)
+    dx_abs = torch.abs(x[cj] - x[ci])
+    dy_abs = torch.abs(y[cj] - y[ci])
+    dz_abs = torch.abs(z[cj] - z[ci])
+    if kind == "D":
+        dr = torch.sqrt(dy_abs * dy_abs + dz_abs * dz_abs)
+        k = torch.as_tensor(directions, dtype=torch.float64, device=dev)
+        cos_phi = torch.cos(k)
+        sin_phi = torch.sin(k)
+        ok = torch.ones(ci.numel(), dtype=torch.bool, device=dev)
+        for m in range(1, len(directions) - 1):
+            delta = support[cj, m] - support[ci, m]
+            ok &= dx_abs * cos_phi[m] + dr * sin_phi[m] <= delta
+            if (m - 1) % 8 == 7 and ci.numel() and not bool(ok.all().item()):
+                keep = ok
+                ci, cj, dx_abs, dy_abs, dz_abs, dr = (
+                    ci[keep], cj[keep], dx_abs[keep], dy_abs[keep],
+                    dz_abs[keep], dr[keep],
+                )
+                ok = torch.ones(ci.numel(), dtype=torch.bool, device=dev)
+    else:
+        k = torch.as_tensor(directions, dtype=torch.float64, device=dev)
+        ok = torch.ones(ci.numel(), dtype=torch.bool, device=dev)
+        for m in range(3, len(directions)):
+            delta = support[cj, m] - support[ci, m]
+            content = dx_abs * k[m, 0] + dy_abs * k[m, 1] + dz_abs * k[m, 2]
+            ok &= content <= delta
+            if (m - 3) % 8 == 7 and ci.numel() and not bool(ok.all().item()):
+                keep = ok
+                ci, cj, dx_abs, dy_abs, dz_abs = (
+                    ci[keep], cj[keep], dx_abs[keep], dy_abs[keep], dz_abs[keep]
+                )
+                ok = torch.ones(ci.numel(), dtype=torch.bool, device=dev)
+    D = torch.zeros((n, n), dtype=torch.bool, device=dev)
+    if ci.numel():
+        D[ci[ok], cj[ok]] = True
+    D = torch.triu(D, diagonal=1)
+    D_np = D.cpu().numpy().astype(bool, copy=False)
+    if check:
+        Df = D.to(torch.float32)
+        bad = ((Df @ Df) > 0) & (~D)
+        n_bad = int(bad.sum().item())
+        if n_bad != 0:
+            raise AssertionError(f"causal matrix is not transitive: {n_bad} violations")
+    return D_np
+
+
+def sprinkle_kasner_typeD_4d(
+    n: int,
+    rho: float = 0.12,
+    seed: int = 42,
+    device: Optional[str] = None,
+    check: bool = True,
+) -> Tuple[np.ndarray, dict]:
+    """Exact vacuum Kasner Type D diamond with zero Ricci curvature."""
+    if n < 2:
+        raise ValueError("n must be >= 2")
+    rho = float(rho)
+    if not (0.05 <= rho < 1.0):
+        raise ValueError("rho must satisfy 0.05 <= rho < 1")
+    rng = np.random.default_rng(seed)
+    pts, support, directions, dev = _sample_kasner_points(
+        n, rho, "D", rng, device=device
+    )
+    D = _kasner_causal_matrix(pts, support, directions, "D", dev, check)
+    coords = {
+        "t": pts[:, 0].copy(), "x": pts[:, 1].copy(),
+        "y": pts[:, 2].copy(), "z": pts[:, 3].copy(),
+    }
+    return D, coords
+
+
+def sprinkle_kasner_typeI_4d(
+    n: int,
+    rho: float = 0.15,
+    seed: int = 42,
+    device: Optional[str] = None,
+    check: bool = True,
+) -> Tuple[np.ndarray, dict]:
+    """Exact vacuum Kasner Type I diamond with zero Ricci curvature."""
+    if n < 2:
+        raise ValueError("n must be >= 2")
+    rho = float(rho)
+    if not (0.05 <= rho < 1.0):
+        raise ValueError("rho must satisfy 0.05 <= rho < 1")
+    rng = np.random.default_rng(seed)
+    pts, support, directions, dev = _sample_kasner_points(
+        n, rho, "I", rng, device=device
+    )
+    D = _kasner_causal_matrix(pts, support, directions, "I", dev, check)
+    coords = {
+        "t": pts[:, 0].copy(), "x": pts[:, 1].copy(),
+        "y": pts[:, 2].copy(), "z": pts[:, 3].copy(),
+    }
+    return D, coords

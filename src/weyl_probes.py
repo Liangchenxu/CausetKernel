@@ -35,6 +35,7 @@ __all__ = [
     "extract_advanced_weyl_features",
     "extract_exp06_deep_weyl_features",
     "extract_exp07_petrov_features",
+    "extract_exp08_multiscale_petrov",
     "legacy_extract_exp05_cpu_fp64",
 ]
 
@@ -910,4 +911,162 @@ def extract_exp07_petrov_features(
         "causal_shear_mu": np.asarray(shear_eigs, dtype=np.float64),
         "eigvecs": eigvecs,
         "waist_idx": support,
+    }
+
+
+def _exp08_default_rules(n: int) -> Dict[str, int]:
+    return {
+        "fixed_k48": 48,
+        "sqrt_k": max(3, int(round(0.8 * math.sqrt(n)))),
+        "frac_12": max(24, int(round(0.012 * n))),
+        "frac_20": max(32, int(round(0.020 * n))),
+    }
+
+
+def extract_exp08_multiscale_petrov(
+    D,
+    k_list: Optional[Sequence[int]] = None,
+    waist_frac: float = 0.50,
+    svd_niter: int = 8,
+    include_sjC: bool = False,
+    device: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Exp 08 multiscale IR engine sharing one high-order ``A_L`` SVD.
+
+    The first requested cutoff (or fixed k=48 by default) is the fusion target.
+    Each cutoff is evaluated on the canonical wide waist and returns its first
+    six dipole eigenvectors.  Fusion takes the robust median over 3 IR windows
+    (0.75x, 1.0x, 1.5x) and 3 thick nested waists (0.40, 0.50, 0.60).
+    """
+    if int(svd_niter) < 1:
+        raise ValueError("svd_niter must be >= 1")
+    torch.backends.cuda.matmul.allow_tf32 = False
+    dev = torch.device(device or DEFAULT_DEVICE)
+    Dn = _validate_D(D)
+    n = int(Dn.shape[0])
+    _tau, _hp, _hf, _slices, wide_idx, canon = _exp06_geometry(
+        Dn, waist_frac=float(waist_frac)
+    )
+    tau_c = _tau
+    Dn = Dn[np.ix_(canon, canon)]
+
+    if k_list is None:
+        rules = _exp08_default_rules(n)
+    else:
+        values = [int(x) for x in k_list]
+        if not values:
+            raise ValueError("k_list must be non-empty")
+        rules = {f"k_{k}": k for k in values}
+    base_label = next(iter(rules))
+    base_k = int(rules[base_label])
+    max_k = max(rules.values())
+
+    waist_order = np.argsort(np.abs(tau_c - 0.5), kind="stable")
+    waist_indices: Dict[float, np.ndarray] = {}
+    for frac in (0.40, 0.50, 0.60):
+        m = max(4, int(round(frac * n)))
+        waist_indices[frac] = waist_order[:m].astype(np.int64)
+    waist_indices[float(waist_frac)] = wide_idx
+
+    cache: Dict[Tuple[int, int, float], Tuple[np.ndarray, np.ndarray]] = {}
+    features: Dict[str, float] = {}
+    scales: Dict[str, Any] = {}
+
+    with torch.no_grad():
+        Db = torch.as_tensor(Dn, device=dev, dtype=torch.bool)
+        AL = _link_pauli_jordan_chunked(Db)
+        q_low = min(n, max_k + 24)
+        _u, s_lr, V_lr = _deterministic_svd_lowrank(AL, q_low, niter=int(svd_niter))
+        del _u, AL
+
+        def spectrum_from_modes(
+            V: torch.Tensor,
+            s: torch.Tensor,
+            k: int,
+            frac: float,
+        ) -> Tuple[np.ndarray, np.ndarray]:
+            key = (int(V.data_ptr()), int(k), float(frac))
+            if key in cache:
+                return cache[key]
+            idx = waist_indices[float(frac)]
+            S = _spectral_submatrix(V, s, idx, rank=int(k))
+            dtype = torch.float64 if idx.size <= 512 else torch.float32
+            vals, vecs = _double_centered_top_eigs_batch([S], k=6, dtype=dtype)
+            del S
+            out = (vals[0].copy(), vecs[0].copy())
+            cache[key] = out
+            return out
+
+        for label, k in rules.items():
+            vals, vecs = spectrum_from_modes(V_lr, s_lr, k, float(waist_frac))
+            metrics = _petrov_metrics(vals[:3])
+            for suffix in (
+                "dipole_cv", "split13", "quad_var", "petrov_skew", "log_gap_ratio"
+            ):
+                features[f"{label}_{suffix}"] = float(metrics[suffix])
+            scales[label] = {
+                "k": int(k),
+                "mu": [float(x) for x in vals[:6]],
+                "features": {key: float(metrics[key]) for key in metrics},
+                "eigvecs": tuple(vecs[:, i].copy() for i in range(6)),
+                "support_frac": float(waist_frac),
+            }
+
+        # 3 IR windows x 3 nested thick waists around the target cutoff.
+        fusion_ks = sorted(set(max(3, int(round(base_k * mult))) for mult in (0.75, 1.0, 1.5)))
+        fusion_rows: List[Dict[str, float]] = []
+        for frac in (0.40, 0.50, 0.60):
+            for k in fusion_ks:
+                vals, _vecs = spectrum_from_modes(V_lr, s_lr, k, frac)
+                fusion_rows.append(_petrov_metrics(vals[:3]))
+        fusion_features = {}
+        for suffix in ("dipole_cv", "quad_var", "petrov_skew"):
+            fusion_features[suffix] = float(
+                np.median([row[suffix] for row in fusion_rows])
+            )
+        features["W_ms_dipole_cv"] = fusion_features["dipole_cv"]
+        features["W_ms_quad_var"] = fusion_features["quad_var"]
+        features["W_ms_petrov_skew"] = fusion_features["petrov_skew"]
+
+        if include_sjC:
+            AC = Db.to(torch.float32) - Db.to(torch.float32).t()
+            _au, s_c, V_c = _deterministic_svd_lowrank(
+                AC, min(n, 48 + 24), niter=int(svd_niter)
+            )
+            del _au, AC
+            vals_c, vecs_c = spectrum_from_modes(V_c, s_c, 48, 0.50)
+            metrics_c = _petrov_metrics(vals_c[:3])
+            for suffix in (
+                "dipole_cv", "split13", "quad_var", "petrov_skew", "log_gap_ratio"
+            ):
+                features[f"IR48_wide_sjC_{suffix}"] = float(metrics_c[suffix])
+            scales["IR48_wide_sjC"] = {
+                "k": 48,
+                "mu": [float(x) for x in vals_c[:6]],
+                "features": {key: float(metrics_c[key]) for key in metrics_c},
+                "eigvecs": tuple(vecs_c[:, i].copy() for i in range(6)),
+                "support_frac": 0.50,
+            }
+            del s_c, V_c
+
+        del Db, V_lr, s_lr
+
+    for key, value in list(features.items()):
+        features[key] = _finite(float(value))
+    if n >= 6000 and dev.type == "cuda":
+        torch.cuda.empty_cache()
+    support = canon[waist_indices[float(waist_frac)]]
+    return {
+        "features": features,
+        "scales": scales,
+        "rules": rules,
+        "waist_idx": support,
+        "fusion": {
+            "base_label": base_label,
+            "base_k": int(base_k),
+            "k_windows": fusion_ks,
+            "waist_fracs": [0.40, 0.50, 0.60],
+            "rows": fusion_rows,
+            "median": fusion_features,
+        },
     }
