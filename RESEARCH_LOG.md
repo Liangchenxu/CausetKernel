@@ -680,3 +680,13 @@ Nariai 的径向轴主要落在 v4，Kasner D 主要落在 v3，证实两类 Typ
 - n=2000->20000：平直底噪 gamma=0.4763，SNR 幂律 beta=0.8475（R2=0.9473），去偏信号平台均值 0.09609（CV=0.1293）。
 - 五宇宙普适律：全局线性 R2=0.8765，过原点 R2=0.8491，幂指数 alpha=0.9955，log-R2=0.9289，Spearman=0.9818。
 - 总耗时 1080.2 s；显存峰值 4.241 GB。
+<!-- EXP11_RESULTS -->
+### Exp 11 — RNC 腰围椭球定理、高信噪比史瓦西 Type D 与 Kasner 圆连续彼得罗夫律
+
+- 完整战报：`reports/exp11_report.md`；原始数据：`results/exp11_analytic_theory_and_closure/summary.json`。
+- 前置审计：独立 20×64 光学测地线最大相对误差 2.639e-16；Kasner 4×32 复合 GL 最大误差 4.441e-16；Schwarzschild/Kasner 传递性违例均为 0。
+- 几何控制：Milne CV=1.636e-13；Kasner rho=0.98 最大 CV=1.071e-05。
+- 新 CV_geom 普适坍缩：eta_J=0.9069，c_cont=0.3023，过原点 R2=0.9846；各时空族 eta 的跨时空 CV=0.0517。
+- 史瓦西 n=15000 强场：petrov_skew=-0.3221+/-0.2679，Delta/mu_flat=1.729；对同幅值 ppWave 盲测准确率=67.857%。
+- Kasner 圆：u=4 vs u=1 盲测准确率 64.286%，Cohen d=0.8522，Welch p=0.04208；四类真空混淆矩阵准确率 58.929%。
+- 总耗时 3663.9 s；显存峰值 2.507 GB。

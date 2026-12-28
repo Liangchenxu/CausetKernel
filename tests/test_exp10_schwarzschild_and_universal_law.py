@@ -9,9 +9,9 @@ import numpy as np
 import torch
 
 from experiments.exp10_schwarzschild_and_universal_law import (
-    _optical_reference_5mode,
     _theory_weyl_invariants,
 )
+from experiments.exp11_analytic_theory_and_closure import _reference_optical_20x64
 from src.curved_sprinkling import (
     _schwarzschild_radius,
     _schwarzschild_tortoise,
@@ -36,7 +36,7 @@ class Exp10SchwarzschildAndV7Test(unittest.TestCase):
         b = np.array([[1.8, 0.9, 0.25], [2.9, 0.75, -0.3]])
         vals = np.asarray(schwarzschild_optical_distance(a, b, M=1.0, device="cuda"))
         for i in range(2):
-            ref = _optical_reference_5mode(a[i], b[i], 1.0)
+            ref = _reference_optical_20x64(a[i], b[i], 1.0)
             self.assertLess(abs(float(vals[i]) - ref) / ref, 1.0e-10)
 
         D, coords = sprinkle_schwarzschild_diamond_4d(

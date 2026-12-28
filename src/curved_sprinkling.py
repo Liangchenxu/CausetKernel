@@ -43,7 +43,9 @@ __all__ = [
     "sprinkle_nariai_diamond_4d",
     "sprinkle_kasner_typeD_4d",
     "sprinkle_kasner_typeI_4d",
+    "sprinkle_kasner_u_4d",
     "schwarzschild_optical_distance",
+    "schwarzschild_waist_half_widths",
     "sprinkle_schwarzschild_diamond_4d",
 ]
 
@@ -672,6 +674,143 @@ def sprinkle_kasner_typeI_4d(
     return D, coords
 
 
+def _kasner_circle_exponents(u: float) -> np.ndarray:
+    """Lifshitz-Khalatnikov Kasner-circle exponents for ``u >= 1``."""
+    u = float(u)
+    if u < 1.0:
+        raise ValueError("Kasner-circle parameter u must satisfy u >= 1")
+    denom = 1.0 + u + u * u
+    return np.array([
+        -u / denom,
+        (1.0 + u) / denom,
+        u * (1.0 + u) / denom,
+    ], dtype=np.float64)
+
+
+def _composite_gl_4x32() -> Tuple[np.ndarray, np.ndarray]:
+    """Four equal panels of 32-point Gauss-Legendre on [0, 1]."""
+    nodes, weights = np.polynomial.legendre.leggauss(32)
+    base_x = 0.5 * (nodes + 1.0)
+    base_w = 0.5 * weights
+    xs, ws = [], []
+    for panel in range(4):
+        xs.append((panel + base_x) / 4.0)
+        ws.append(base_w / 4.0)
+    return np.concatenate(xs), np.concatenate(ws)
+
+
+_KASNER_U_X128, _KASNER_U_W128 = _composite_gl_4x32()
+
+
+def _kasner_u_support_torch(
+    t_np: np.ndarray,
+    u: float,
+    rho: float,
+    directions: np.ndarray,
+    dev: torch.device,
+    chunk: int = 128,
+) -> torch.Tensor:
+    """Exact Kasner-circle lightcone support with 4x32 composite GL in time."""
+    p = _kasner_circle_exponents(u)
+    times = torch.as_tensor(
+        np.asarray(t_np, dtype=np.float64), dtype=torch.float64, device=dev
+    )
+    xnodes = torch.as_tensor(_KASNER_U_X128, dtype=torch.float64, device=dev)
+    weights = torch.as_tensor(_KASNER_U_W128, dtype=torch.float64, device=dev)
+    k = torch.as_tensor(directions, dtype=torch.float64, device=dev)
+    out = torch.empty((times.numel(), len(directions)), dtype=torch.float64, device=dev)
+    for start in range(0, times.numel(), int(chunk)):
+        stop = min(start + int(chunk), times.numel())
+        upper = times[start:stop]
+        width = torch.clamp(upper - rho, min=0.0)
+        tt = rho + width[:, None] * xnodes[None, :]
+        speed2 = torch.zeros(
+            (stop - start, xnodes.numel(), len(directions)),
+            dtype=torch.float64, device=dev,
+        )
+        for axis in range(3):
+            speed2 += (tt ** (-2.0 * p[axis]))[:, :, None] * (k[:, axis] ** 2)[None, None, :]
+        speed = torch.sqrt(torch.clamp_min(speed2, 0.0))
+        out[start:stop] = width[:, None] * torch.sum(
+            weights[None, :, None] * speed, dim=1
+        )
+    return out
+
+
+def _sample_kasner_u_points(
+    n: int,
+    u: float,
+    rho: float,
+    rng: np.random.Generator,
+    device: Optional[str] = None,
+) -> Tuple[np.ndarray, torch.Tensor, np.ndarray, torch.device]:
+    p = _kasner_circle_exponents(u)
+    directions = _kasner_type_i_directions()
+    axes = p
+    half_widths = np.array([
+        0.5 * (1.0 - rho ** (1.0 - pi)) / (1.0 - pi) for pi in axes
+    ], dtype=np.float64)
+    dev = _resolve_device(device)
+    f_end = _kasner_u_support_torch(
+        np.ones(1, dtype=np.float64), u, rho, directions, dev, chunk=1
+    )[0]
+    chunks = []
+    accepted = 0
+    while accepted < n:
+        m = max(4 * (n - accepted), 4096)
+        draw = rng.random(m)
+        t = np.sqrt(rho * rho + draw * (1.0 - rho * rho))
+        x = rng.uniform(-half_widths[0], half_widths[0], m)
+        y = rng.uniform(-half_widths[1], half_widths[1], m)
+        z = rng.uniform(-half_widths[2], half_widths[2], m)
+        support = _kasner_u_support_torch(t, u, rho, directions, dev)
+        margin = torch.minimum(support, f_end[None, :] - support)
+        k = torch.as_tensor(directions, dtype=torch.float64, device=dev)
+        coords_t = torch.as_tensor(
+            np.column_stack([np.abs(x), np.abs(y), np.abs(z)]),
+            dtype=torch.float64, device=dev,
+        )
+        content = coords_t @ k.t()
+        ok = torch.all(content <= margin, dim=1).cpu().numpy()
+        if ok.any():
+            chunks.append(np.column_stack([t[ok], x[ok], y[ok], z[ok]]))
+            accepted += int(ok.sum())
+    pts = np.concatenate(chunks, axis=0)[:n]
+    pts = pts[np.argsort(pts[:, 0], kind="stable")]
+    t = np.ascontiguousarray(pts[:, 0], dtype=np.float64)
+    f_final = _kasner_u_support_torch(t, u, rho, directions, dev)
+    return pts, f_final, directions, dev
+
+
+def sprinkle_kasner_u_4d(
+    n: int,
+    u: float = 1.0,
+    rho: float = 0.08,
+    seed: int = 42,
+    device: Optional[str] = None,
+    check: bool = True,
+) -> Tuple[np.ndarray, dict]:
+    """Exact vacuum Kasner-circle causal diamond for the full family ``u >= 1``."""
+    if n < 2:
+        raise ValueError("n must be >= 2")
+    u = float(u)
+    rho = float(rho)
+    if u < 1.0:
+        raise ValueError("u must satisfy u >= 1")
+    if not (0.005 < rho < 1.0):
+        raise ValueError("rho must satisfy 0.005 < rho < 1")
+    rng = np.random.default_rng(seed)
+    pts, support, directions, dev = _sample_kasner_u_points(
+        n, u, rho, rng, device=device
+    )
+    D = _kasner_causal_matrix(pts, support, directions, "I", dev, check)
+    coords = {
+        "t": pts[:, 0].copy(), "x": pts[:, 1].copy(),
+        "y": pts[:, 2].copy(), "z": pts[:, 3].copy(),
+    }
+    return D, coords
+
+
 def _schwarzschild_radius(rho, M: float = 1.0):
     rho = np.asarray(rho, dtype=np.float64)
     return rho * (1.0 + M / (2.0 * rho)) ** 2
@@ -810,10 +949,23 @@ def _optical_grad_hess_batch(
 def _optical_geodesic_batch(
     x1: torch.Tensor, x2: torch.Tensor, M: torch.Tensor
 ) -> torch.Tensor:
-    """Five-mode FP64 variational optical geodesics for non-collinear pairs."""
+    """High-precision FP64 variational optical geodesics for non-collinear pairs."""
+    return _optical_geodesic_solve_batch(x1, x2, M)[0]
+
+
+def _optical_geodesic_solve_batch(
+    x1: torch.Tensor,
+    x2: torch.Tensor,
+    M: torch.Tensor,
+    n_modes: int = 20,
+    gl_order: int = 64,
+):
+    """Solve the 20-mode x 64-point optical variational master equation."""
     batch = int(x1.shape[0])
     if batch == 0:
-        return torch.empty(0, dtype=torch.float64, device=x1.device)
+        empty = torch.empty(0, dtype=torch.float64, device=x1.device)
+        c0 = torch.empty((0, n_modes), dtype=torch.float64, device=x1.device)
+        return empty, c0, empty, empty, empty, empty, empty, empty, empty
     dx = x2 - x1
     L = torch.linalg.vector_norm(dx, dim=1)
     normal = torch.cross(x1, x2, dim=1)
@@ -822,10 +974,10 @@ def _optical_geodesic_batch(
     e2 = torch.cross(normal / torch.clamp(nlen, min=1e-15)[:, None], e1, dim=1)
     e2 = e2 / torch.clamp(torch.linalg.vector_norm(e2, dim=1), min=1e-15)[:, None]
 
-    nodes_np, weights_np = np.polynomial.legendre.leggauss(16)
+    nodes_np, weights_np = np.polynomial.legendre.leggauss(int(gl_order))
     s_np = 0.5 * (nodes_np + 1.0)
     w_np = 0.5 * weights_np
-    mode_np = np.arange(1, 6, dtype=np.float64)
+    mode_np = np.arange(1, int(n_modes) + 1, dtype=np.float64)
     sin_np = np.sin(math.pi * s_np[:, None] * mode_np[None, :])
     cos_np = np.cos(math.pi * s_np[:, None] * mode_np[None, :])
     s_nodes = torch.as_tensor(s_np, dtype=torch.float64, device=x1.device)
@@ -834,11 +986,11 @@ def _optical_geodesic_batch(
     cos_mat = torch.as_tensor(cos_np, dtype=torch.float64, device=x1.device)
     mode_k = torch.as_tensor(math.pi * mode_np, dtype=torch.float64, device=x1.device)
 
-    c = torch.zeros((batch, 5), dtype=torch.float64, device=x1.device)
+    c = torch.zeros((batch, int(n_modes)), dtype=torch.float64, device=x1.device)
     alphas = torch.pow(0.5, torch.arange(8, dtype=torch.float64, device=x1.device))
-    eye = torch.eye(5, dtype=torch.float64, device=x1.device)[None, :, :]
+    eye = torch.eye(int(n_modes), dtype=torch.float64, device=x1.device)[None, :, :]
     active = torch.arange(batch, device=x1.device)
-    for _ in range(15):
+    for _ in range(30):
         if active.numel() == 0:
             break
         ax1, ax2 = x1[active], x2[active]
@@ -880,7 +1032,7 @@ def _optical_geodesic_batch(
         )
         trial = c[active, None, :] + alphas[None, :, None] * direction[:, None, :]
         active_count = int(active.numel())
-        flat = trial.reshape(active_count * alphas.numel(), 5)
+        flat = trial.reshape(active_count * alphas.numel(), int(n_modes))
         trial_e = _optical_action_plain(
             flat,
             ax1.repeat_interleave(alphas.numel(), dim=0),
@@ -899,18 +1051,20 @@ def _optical_geodesic_batch(
         c_new = trial[torch.arange(active_count, device=x1.device), chosen_idx]
         c[updating] = c_new[accept]
         active = updating
-    return _optical_action_plain(
+    energy = _optical_action_plain(
         c, x1, x2, e2, L, M, s_nodes, weights, sin_mat, cos_mat, mode_k
     )
+    return energy, c, e2, L, s_nodes, weights, sin_mat, cos_mat, mode_k
 
 
 def schwarzschild_optical_distance(x1, x2, M: float = 1.0, device: Optional[str] = None):
     """Exact exterior optical distance between isotropic points.
 
     Collinear pairs use the closed-form tortoise difference.  Other pairs use
-    the prescribed five-mode variational geodesic with 16-point Gauss-Legendre
-    quadrature, solved in batched FP64 damped-Newton iterations to gradient
-    < 1e-13.
+    the high-precision 20-mode variational geodesic with 64-point
+    Gauss-Legendre quadrature, solved in batched FP64 damped-Newton iterations
+    to gradient < 1e-13.  This is the Exp 11 refinement of the Exp 10 five-mode
+    gate and is independently audited against a SciPy reference.
     """
     numpy_input = not torch.is_tensor(x1)
     dev = _resolve_device(device)
@@ -942,6 +1096,92 @@ def schwarzschild_optical_distance(x1, x2, M: float = 1.0, device: Optional[str]
     if single:
         out = out[0]
     return out.cpu().numpy() if numpy_input else out
+
+
+def schwarzschild_waist_half_widths(
+    r0: float = 4.0,
+    tau_half: float = 2.5,
+    M: float = 1.0,
+    device: Optional[str] = None,
+) -> dict:
+    """Physical radial/transverse half-widths of the Schwarzschild waist.
+
+    The radial geodesic uses the exact proper-length integrals to both
+    optical-radius-bounded walls and retains half of the full radial chord as
+    the semi-axis.  The transverse geodesic endpoint is located by the 20-mode optical distance,
+    and the physical proper length is integrated along that same variational
+    geodesic using ``g_spatial = (1 + M / (2 rho))^4 dx^2``.
+    """
+    geom = _schwarzschild_rho_bounds(float(M), float(r0), float(tau_half))
+    dt = geom["dt"]
+    rho0 = geom["rho0"]
+    r_lo, r_hi = geom["r_min"], geom["r_max"]
+
+    def radial_antiderivative(r: float) -> float:
+        f = max(r - 2.0 * M, 0.0)
+        return math.sqrt(r * f) + 2.0 * M * math.log(
+            (math.sqrt(r) + math.sqrt(f)) / math.sqrt(2.0 * M)
+        )
+
+    radial_in = radial_antiderivative(r0) - radial_antiderivative(r_lo)
+    radial_out = radial_antiderivative(r_hi) - radial_antiderivative(r0)
+    # The ellipsoid center is the midpoint of the radial chord, so its radial
+    # semi-axis is half the full proper diameter between opposite walls.
+    L_radial = 0.5 * (radial_in + radial_out)
+
+    dev = _resolve_device(device)
+    center = torch.tensor([[rho0, 0.0, 0.0]], dtype=torch.float64, device=dev)
+    M_t = torch.full((1,), float(M), dtype=torch.float64, device=dev)
+
+    def transverse_distance(lam: float) -> float:
+        endpoint = torch.tensor(
+            [[rho0, float(lam), 0.0]], dtype=torch.float64, device=dev
+        )
+        return float(_optical_geodesic_batch(center, endpoint, M_t)[0].item())
+
+    hi = max(2.0 * dt, 1.0)
+    while transverse_distance(hi) < dt:
+        hi *= 2.0
+    lam = brentq(
+        lambda value: transverse_distance(value) - dt,
+        1.0e-10, hi, xtol=1.0e-13, rtol=1.0e-13,
+    )
+    endpoint = torch.tensor(
+        [[rho0, float(lam), 0.0]], dtype=torch.float64, device=dev
+    )
+    solution = _optical_geodesic_solve_batch(center, endpoint, M_t)
+    _energy, c, e2, L, nodes, weights, sin_mat, cos_mat, mode_k = solution
+    dx = endpoint - center
+    E = c @ sin_mat.t()
+    Ep = (c * mode_k[None, :]) @ cos_mat.t()
+    q = center[:, None, :] + nodes[None, :, None] * dx[:, None, :]
+    q = q + (L[:, None] * E)[:, :, None] * e2[:, None, :]
+    qp = dx[:, None, :] + (L[:, None] * Ep)[:, :, None] * e2[:, None, :]
+    rho = torch.linalg.vector_norm(q, dim=-1)
+    A = 1.0 + float(M) / (2.0 * rho)
+    speed = torch.linalg.vector_norm(qp, dim=-1)
+    L_transverse = float(torch.sum(weights[None, :] * A**2 * speed).item())
+
+    lengths = np.array([L_radial, L_transverse, L_transverse], dtype=np.float64)
+    axes_sq = lengths * lengths
+    cv_geom = float(np.std(axes_sq) / np.mean(axes_sq))
+    tau2 = float(tau_half) ** 2
+    E_weyl = np.array([-2.0 / float(r0) ** 3, 1.0 / float(r0) ** 3, 1.0 / float(r0) ** 3])
+    weak_axes_sq = 1.0 + (tau2 / 3.0) * E_weyl
+    weak_cv = float(np.std(weak_axes_sq) / np.mean(weak_axes_sq))
+    return {
+        "radial_inward": float(radial_in),
+        "radial_outward": float(radial_out),
+        "radial_full_diameter": float(radial_in + radial_out),
+        "radial": float(L_radial),
+        "transverse_y": float(L_transverse),
+        "transverse_z": float(L_transverse),
+        "lengths": [float(x) for x in lengths],
+        "axes_squared": [float(x) for x in axes_sq],
+        "cv_geom": cv_geom,
+        "weak_field_cv": weak_cv,
+        "transverse_endpoint_lambda": float(lam),
+    }
 
 
 def _schwarzschild_chord_up_to_date(
@@ -1001,6 +1241,7 @@ def _schwarzschild_rho_bounds(M: float, r0: float, tau_half: float):
     rho_max = float(_schwarzschild_isotropic_from_radius(r_max, M))
     return {
         "dt": float(dt), "rho0": rho0, "rho_min": rho_min, "rho_max": rho_max,
+        "r_min": float(r_min), "r_max": float(r_max),
         "n_min": float(_schwarzschild_optical_index(rho_max, M)),
         "n_max": float(_schwarzschild_optical_index(rho_min, M)),
         "w_max": float(_schwarzschild_volume_weight(rho_min, M)),
