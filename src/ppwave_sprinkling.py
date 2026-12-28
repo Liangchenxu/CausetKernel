@@ -113,30 +113,55 @@ def _box_half_widths(omega: float) -> Tuple[float, float]:
     )
 
 
-def _rejection_sample(n: int, omega: float, rng: np.random.Generator) -> np.ndarray:
+def _rejection_sample(
+    n: int,
+    omega: float,
+    rng: np.random.Generator,
+    theta: float = 0.0,
+) -> np.ndarray:
     """Exact uniform rejection sampling of ``n`` points inside the pp-wave diamond.
 
-    Proposals are uniform on the tight enclosing box
-    ``(0,1) x (0,1) x [-x_max, x_max] x [-y_max, y_max]`` and are accepted iff
-    both exact null inequalities hold, so the accepted set is *exactly* uniform
-    over the diamond volume (zero volume bias).
+    For ``theta == 0`` proposals are uniform on the tight enclosing box
+    ``(0,1) x (0,1) x [-x_max, x_max] x [-y_max, y_max]`` in the wave eigen
+    coordinates.  For ``theta != 0`` proposals are uniform on the lab
+    transverse square of half width ``R_box = sqrt(x_max^2 + y_max^2)`` and
+    rotated back into the wave eigen frame via
+    ``x~ = x_lab cos(theta) + y_lab sin(theta)``,
+    ``y~ = -x_lab sin(theta) + y_lab cos(theta)``.
+    In both cases a proposal is accepted iff the two exact null inequalities
+    hold in the eigen frame, so the accepted set is *exactly* uniform over the
+    diamond volume (zero volume bias).  Columns returned are
+    ``[u, v, x_tilde, y_tilde, x_lab, y_lab]``.
     """
     x_max, y_max = _box_half_widths(omega)
+    use_rot = (float(theta) != 0.0)
+    if use_rot:
+        cos_t, sin_t = math.cos(float(theta)), math.sin(float(theta))
+        r_box = math.sqrt(x_max * x_max + y_max * y_max)
     chunks = []
     have = 0
     while have < n:
         m = max(4 * (n - have), 1024)
         u = rng.random(m)
         v = rng.random(m)
-        x = rng.uniform(-x_max, x_max, m)
-        y = rng.uniform(-y_max, y_max, m)
+        if not use_rot:
+            x = rng.uniform(-x_max, x_max, m)
+            y = rng.uniform(-y_max, y_max, m)
+            x_lab, y_lab = x, y
+        else:
+            x_lab = rng.uniform(-r_box, r_box, m)
+            y_lab = rng.uniform(-r_box, r_box, m)
+            x = x_lab * cos_t + y_lab * sin_t
+            y = -x_lab * sin_t + y_lab * cos_t
         w1 = omega * u
         w2 = omega * (1.0 - u)
         ok = (2.0 * u * v > f_coth(w1) * x**2 + f_cot(w1) * y**2) & (
             2.0 * (1.0 - u) * (1.0 - v) > f_coth(w2) * x**2 + f_cot(w2) * y**2
         )
         if ok.any():
-            chunks.append(np.column_stack([u[ok], v[ok], x[ok], y[ok]]))
+            chunks.append(np.column_stack([
+                u[ok], v[ok], x[ok], y[ok], x_lab[ok], y_lab[ok],
+            ]))
             have += int(ok.sum())
     pts = np.concatenate(chunks, axis=0)[:n]
     order = np.argsort(pts[:, 0], kind="stable")          # strictly ascending u
@@ -185,14 +210,23 @@ def sprinkle_ppwave_diamond_4d(
     seed: int = 42,
     device: Optional[str] = None,
     check: bool = True,
+    theta: float = 0.0,
 ) -> Tuple[np.ndarray, Dict[str, np.ndarray]]:
     """Exact vacuum pp-wave causal diamond with ``n`` sprinkled points.
 
+    ``theta`` (radians, default ``0.0``) rotates the lab transverse axes
+    relative to the wave eigen axes; proposals are drawn uniformly in the lab
+    square of half width ``R_box = sqrt(x_max^2 + y_max^2)`` and rotated back
+    into the wave eigen frame before applying the exact diamond and Synge
+    geodesic causality criteria.  The combinatorial causal matrix and all
+    feature extractors depend only on the eigen-frame causality.
+
     Returns ``(D, coords)`` where ``D`` is the strictly upper-triangular boolean
     causal matrix ``[n, n]`` ordered by ascending ``u`` and ``coords`` holds
-    ``u, v, x, y, z = (v - u) / sqrt(2)``.  ``coords`` is for post-hoc
-    polarization-axis validation only and must never be passed to a feature
-    extractor.
+    ``u, v, x_tilde, y_tilde, x_lab, y_lab, z = (v - u) / sqrt(2)`` (the
+    legacy keys ``x, y`` equal ``x_tilde, y_tilde``).  ``coords`` is for
+    post-hoc polarization-axis validation only and must never be passed to a
+    feature extractor.
 
     ``check=True`` asserts strict transitivity of ``D`` (zero violations), the
     physical self-test of the closed-form Synge construction.
@@ -204,8 +238,9 @@ def sprinkle_ppwave_diamond_4d(
         raise ValueError(f"omega must satisfy 0 <= omega <= {OMEGA_MAX} (no caustic)")
 
     rng = np.random.default_rng(seed)
-    pts = _rejection_sample(n, omega, rng)
+    pts = _rejection_sample(n, omega, rng, theta=theta)
     u, v, x, y = pts[:, 0], pts[:, 1], pts[:, 2], pts[:, 3]
+    x_lab, y_lab = pts[:, 4], pts[:, 5]
 
     two_sigma = synge_2sigma(u, v, x, y, omega)
     du = u[None, :] - u[:, None]
@@ -217,6 +252,8 @@ def sprinkle_ppwave_diamond_4d(
 
     coords = {
         "u": u, "v": v, "x": x, "y": y,
+        "x_tilde": x, "y_tilde": y,
+        "x_lab": x_lab, "y_lab": y_lab,
         "z": (v - u) / math.sqrt(2.0),
     }
     return D, coords

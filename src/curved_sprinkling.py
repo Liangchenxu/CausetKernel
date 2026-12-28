@@ -35,7 +35,11 @@ from typing import Optional, Tuple
 import numpy as np
 import torch
 
-__all__ = ["sprinkle_minkowski_torus_4d", "sprinkle_desitter_4d"]
+__all__ = [
+    "sprinkle_minkowski_torus_4d",
+    "sprinkle_desitter_4d",
+    "sprinkle_desitter_diamond_4d",
+]
 
 DEFAULT_DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 ROW_CHUNK = 512
@@ -185,3 +189,86 @@ def sprinkle_desitter_4d(
 
     R_tilde = 24.0 * math.pi / math.sqrt(N) * math.sqrt(y_max + y_max**3 / 3.0)
     return C_np, np.asarray(T, dtype=np.float64), float(R_tilde)
+
+
+def sprinkle_desitter_diamond_4d(
+    n: int,
+    alpha: float = 0.5,
+    seed: int = 42,
+    device: Optional[str] = None,
+    check: bool = True,
+) -> Tuple[np.ndarray, float]:
+    """Exact single causal diamond in 4D de Sitter (Poincare conformal coords).
+
+    Metric::
+
+        ds^2 = (H eta)^{-2} (-d eta^2 + dx^2 + dy^2 + dz^2),
+
+    diamond ``|eta + 1| + ||x||_2 < alpha`` with ``0 < alpha <= 0.75``
+    (``eta in [-1 - alpha, -1 + alpha]``, hence ``eta < 0``).  The metric is
+    conformally flat with constant positive Ricci curvature and strictly zero
+    Weyl curvature; the exact dimensionless curvature scalar is::
+
+        R tau^2 = 12 [ln((1 + alpha) / (1 - alpha))]^2.
+
+    Sampling is exact vectorised rejection sampling on the enclosing box
+    ``[-1 - alpha, -1 + alpha] x [-alpha, alpha]^3``: points are kept iff the
+    geometric diamond criterion and the exact volume-element weight
+    ``w < ((1 - alpha) / |eta|)^4`` both hold (``sqrt(-g) ~ |eta|^{-4}``), so
+    exactly ``n`` points are returned with zero volume bias.  Causality in
+    conformal coordinates is exactly ``eta_j - eta_i > ||x_j - x_i||_2`` and
+    the returned matrix is strictly upper triangular; strict transitivity is
+    asserted (zero violations).
+
+    Returns ``(D, R_tau2)`` with ``D`` boolean ``[n, n]`` and ``R_tau2`` the
+    exact dimensionless curvature scalar.
+    """
+    if n < 2:
+        raise ValueError("n must be >= 2")
+    alpha = float(alpha)
+    if not (0.0 < alpha <= 0.75):
+        raise ValueError("alpha must satisfy 0 < alpha <= 0.75")
+
+    rng = np.random.default_rng(seed)
+    eta_lo, eta_hi = -1.0 - alpha, -1.0 + alpha
+    chunks = []
+    have = 0
+    while have < n:
+        m = max(4 * (n - have), 1024)
+        eta = rng.uniform(eta_lo, eta_hi, m)
+        x = rng.uniform(-alpha, alpha, (m, 3))
+        geom = (np.abs(eta + 1.0) + np.linalg.norm(x, axis=1)) < alpha
+        w = rng.random(m)
+        accept = geom & (w < ((1.0 - alpha) / np.abs(eta)) ** 4)
+        if accept.any():
+            chunks.append(np.column_stack([eta[accept], x[accept]]))
+            have += int(accept.sum())
+    pts = np.concatenate(chunks, axis=0)[:n]
+    order = np.argsort(pts[:, 0], kind="stable")
+    pts = pts[order]
+    eta = np.ascontiguousarray(pts[:, 0], dtype=np.float64)
+    x = np.ascontiguousarray(pts[:, 1:], dtype=np.float64)
+
+    dev = _resolve_device(device)
+    with torch.no_grad():
+        eta_t = torch.as_tensor(eta, dtype=torch.float64, device=dev)
+        x_t = torch.as_tensor(x, dtype=torch.float64, device=dev)
+        out = torch.empty((n, n), dtype=torch.bool, device=dev)
+        for start in range(0, n, ROW_CHUNK):
+            stop = min(start + ROW_CHUNK, n)
+            diff = x_t[start:stop, None, :] - x_t[None, :, :]
+            dist = torch.sqrt((diff * diff).sum(dim=-1))
+            deta = eta_t[None, :] - eta_t[start:stop, None]
+            out[start:stop] = deta > dist
+        D = torch.triu(out, diagonal=1)
+        D_np = D.cpu().numpy().astype(bool, copy=False)
+        if check:
+            Df = torch.as_tensor(D_np, device=dev).to(torch.float32)
+            bad = ((Df @ Df) > 0) & (~torch.as_tensor(D_np, device=dev))
+            n_bad = int(bad.sum().item())
+            if n_bad != 0:
+                raise AssertionError(f"causal matrix is not transitive: {n_bad} violations")
+        del eta_t, x_t, out, D
+
+    R_tau2 = 12.0 * (math.log((1.0 + alpha) / (1.0 - alpha))) ** 2
+    return D_np, float(R_tau2)
