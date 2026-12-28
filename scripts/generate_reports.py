@@ -18,33 +18,103 @@ RESULTS = ROOT / "results"
 REPORTS = ROOT / "reports"
 
 
-def _num(value: Any, digits: int = 6) -> str:
+def _num(value: Any, digits: int = 4) -> str:
     if isinstance(value, (int,)) and not isinstance(value, bool):
         return str(value)
     if isinstance(value, float):
-        return f"{value:.{digits}g}"
+        return f"{value:.4g}"
     return str(value)
 
 
-def _stat(pair: Sequence[float], digits: int = 5) -> str:
+def _stat(pair: Sequence[float], digits: int = 4) -> str:
     if isinstance(pair, dict) and "mean" in pair and "std" in pair:
         pair = [pair["mean"], pair["std"]]
     return f"{_num(pair[0], digits)}+/-{_num(pair[1], digits)}"
 
 
 def _pct(value: float) -> str:
-    return f"{100.0 * value:.1f}%"
+    return f"{100.0 * value:.4g}%"
 
 
 def _cell(value: Any) -> str:
+    if isinstance(value, bool):
+        value = "通过" if value else "失败"
+    elif isinstance(value, float):
+        value = _num(value)
     text = str(value).replace("\r", " ").replace("\n", " ")
     return text.replace("|", r"\|")
+
+
+HEADER_ZH = {
+    "Accuracy": "准确率", "Alpha": "共形参数 alpha", "Audit": "审计项",
+    "True/Pred": "真实/预测",
+    "Audit item": "审计项", "Axis metric": "轴指标",
+    "Best abs(corr)": "最佳绝对相关", "Cell": "格点", "Classifier": "分类器",
+    "Cohen d": "Cohen d", "Control": "对照特征", "Correct": "正确数",
+    "Count per Omega": "每 Omega 样本数", "Decoder": "解码器",
+    "Delta 10k": "去偏信号(n=10000)", "Delta 2k": "去偏信号(n=2000)",
+    "Delta CV": "去偏信号变异系数", "Delta slope": "去偏信号对数斜率",
+    "Delta_unbiased": "去偏净信号", "Elapsed s": "耗时(s)",
+    "Family": "流派", "Feature": "特征", "Feature count": "特征数",
+    "Feature set": "特征组", "Flat gamma": "平直噪声 gamma",
+    "Flat mean": "平直均值", "Flat mean n=max": "平直均值(n=max)",
+    "Flat mean n=min": "平直均值(n=min)", "Gate item": "闸门项目",
+    "Item": "项目", "Kernel": "核", "Label": "宇宙标签",
+    "Max abs error": "最大绝对误差", "Mean SNR": "平均 SNR",
+    "Mean flat": "平直均值", "Mean wave 1.3": "波 Omega=1.3 均值",
+    "Metric": "指标", "Mink": "Mink", "Mode": "模式", "Model": "模型",
+    "Monotone fraction": "单调步比例", "Observable": "观测特征",
+    "Omega": "Omega", "Omega_W": "Omega_W", "Operator": "算子",
+    "Order winner": "阶数胜者", "Pass": "是否通过", "Peak GB": "峰值显存(GB)",
+    "Petrov type": "彼得罗夫类型", "R2": "R²", "R2 Omega": "R²(Omega)",
+    "R2 SNR": "SNR 拟合 R²", "R2 alpha": "R²(alpha)",
+    "R2 flat": "平直拟合 R²", "R2(Omega^2)": "R²(Omega²)",
+    "R2(Omega^4)": "R²(Omega⁴)", "RMSE": "RMSE", "RMSE Omega": "RMSE(Omega)",
+    "RMSE alpha": "RMSE(alpha)", "Rank": "排名", "Raw abs drift": "原始绝对漂移",
+    "Raw relative": "原始相对漂移", "Route": "路线", "SNR": "SNR",
+    "SNR 1.0": "SNR(Omega=1.0)", "SNR 1.3": "SNR(Omega=1.3)",
+    "SNR 2k/4k/6k/8k/10k": "SNR(2k/4k/6k/8k/10k)",
+    "SNR Omega=1.0": "SNR(Omega=1.0)", "SNR Omega=1.3": "SNR(Omega=1.3)",
+    "SNR beta": "SNR 幂律 beta", "SNR dS4": "SNR(dS4)",
+    "SNR dipole_cv": "SNR(dipole_cv)", "SNR mean": "平均 SNR",
+    "SNR ppW 1.3": "SNR(ppW 1.3)", "SNR split13": "SNR(split13)",
+    "SNR(0.4)": "SNR(0.4)", "SNR(0.7)": "SNR(0.7)",
+    "SNR(1.0)": "SNR(1.0)", "SNR(1.3)": "SNR(1.3)",
+    "Seconds/sample": "秒/样本", "Selectivity": "选择比", "Spearman": "Spearman",
+    "Theta 0deg": "theta=0°", "Theta 37deg": "theta=37°",
+    "Universe": "宇宙", "Value": "数值", "W": "Weyl 特征",
+    "W_perp abs drift": "W_perp 绝对漂移", "W_perp relative": "W_perp 相对漂移",
+    "Wave 1.0 mean": "波 Omega=1.0 均值", "Wave 1.3 mean": "波 Omega=1.3 均值",
+    "Welch p dipole_cv": "Welch p(dipole_cv)", "Welch p split13": "Welch p(split13)",
+    "Worst feature": "最差特征", "abs(corr(v1,chi))": "绝对相关 v1-chi",
+    "abs(corr(v1,y_W))": "绝对相关 v1-y_W", "abs(corr(v1,y_W)) 37": "绝对相关 v1-y_W(37°)",
+    "abs(corr(v1,y_lab)) 37": "绝对相关 v1-y_lab(37°)",
+    "abs(corr(v2,z))": "绝对相关 v2-z", "abs(corr(v2,z_W))": "绝对相关 v2-z_W",
+    "abs(corr(v3,chi))": "绝对相关 v3-chi", "abs(corr(v3,x_W))": "绝对相关 v3-x_W",
+    "abs(corr(v3,x_W)) 37": "绝对相关 v3-x_W(37°)",
+    "abs(corr(v3,x_lab)) 37": "绝对相关 v3-x_lab(37°)",
+    "beta": "beta", "chain_chi2": "chain_chi2", "coef Omega^2": "Omega² 系数",
+    "coef Omega^4": "Omega⁴ 系数", "cross Omega-alpha": "串扰 Omega<-alpha",
+    "cross alpha-Omega": "串扰 alpha<-Omega", "dS4 Ricci": "dS4 Ricci",
+    "dipole max error": "dipole 最大误差", "dipole mean error": "dipole 平均误差",
+    "dipole_cv": "dipole_cv", "gamma": "gamma", "gap_ratio": "gap_ratio",
+    "log_gap_ratio": "log_gap_ratio", "max(v3,v4)": "max(v3,v4)",
+    "mu1 ratio": "μ1/μ̄", "mu2 ratio": "μ2/μ̄", "mu3 ratio": "μ3/μ̄",
+    "mu_flat": "平直均值", "mu_obs": "波观测均值", "mu_obs(1.3)": "波观测均值(1.3)",
+    "n": "n", "niter": "迭代数 niter", "petrov_skew": "petrov_skew",
+    "ppW 1.0": "ppW 1.0", "ppW 1.3": "ppW 1.3", "split13 0deg": "split13(0°)",
+    "split13 37deg": "split13(37°)", "v1": "v1", "v1 max": "v1 最大误差",
+    "v2": "v2", "v2 max": "v2 最大误差", "v3": "v3", "v3 max": "v3 最大误差",
+    "v4": "v4", "v4>v3 rate": "v4>v3 发生率", "v5": "v5", "v6": "v6",
+}
 
 
 def _table(headers: Sequence[Any], rows: Iterable[Sequence[Any]]) -> str:
     body = [[_cell(cell) for cell in row] for row in rows]
     lines = [
-        "| " + " | ".join(_cell(header) for header in headers) + " |",
+        "| " + " | ".join(
+            _cell(HEADER_ZH.get(str(header), header)) for header in headers
+        ) + " |",
         "|" + "---|" * len(headers),
     ]
     lines.extend("| " + " | ".join(row) + " |" for row in body)
@@ -577,51 +647,194 @@ def render_exp08(data: Dict[str, Any]) -> str:
                 _num(x["cross_alpha_pred_omega"], 5),
                 _num(x["cross_omega_pred_alpha"], 5),
             ])
+    c_cell_rows = []
+    for key, cell in C["cell_stats"].items():
+        alpha_text, omega_text = key.split("_", 1)
+        c_cell_rows.append([
+            key, alpha_text, omega_text,
+            _stat(cell["chain_chi2"]), _stat(cell["dipole_cv"]),
+            _stat(cell["W_ms_dipole_cv"]),
+        ])
     ref = C["exp07_reference"]
     tables = "\n\n".join([
-        "### 前置审计闸门\n\n" + _table(["Audit", "Value"], gate_rows),
-        "### 表 0：full-eigh 对 svd_lowrank\n\n" + _table(
-            ["niter", "dipole mean error", "dipole max error", "v1 max", "v2 max", "v3 max"],
-            svd_rows),
-        "### 表 1：五路线标度拟合\n\n" + _table(
-            ["Route", "SNR 2k/4k/6k/8k/10k", "beta", "R2 SNR", "gamma", "R2 flat",
-             "Delta slope", "Delta CV", "Spearman", "Monotone fraction"], route_fit_rows),
-        "### 表 1b：五路线逐尺度完整曲线\n\n" + _table(
-            ["Route", "n", "mu_flat", "mu_obs", "Delta_unbiased", "SNR"], route_curve_rows),
-        "### 表 1c：最优路线偏振轴\n\n" + _table(
-            ["n", "abs(corr(v1,y_W))", "abs(corr(v2,z))", "abs(corr(v3,x_W))"], pol_rows),
-        "### 表 2：七宇宙完整谱统计\n\n" + _table(
-            ["Universe", "Label", "Petrov type", "mu1 ratio", "mu2 ratio", "mu3 ratio",
-             "dipole_cv", "petrov_skew", "log_gap_ratio", "chain_chi2"], universe_rows),
-        "### 表 2b：Vacuum Type N vs Type D 盲测\n\n" + _table(
-            ["Feature", "Accuracy", "Correct", "Cohen d"], nd_rows),
-        "### 表 3：v1..v6 径向轴与能级交叉\n\n" + _table(
-            ["Universe", "v1", "v2", "v3", "v4", "v5", "v6",
-             "max(v3,v4)", "v4>v3 rate"], cross_rows),
-        "### 表 3b：五分类混淆矩阵\n\n" + _table(
-            ["True/Pred"] + five["classes"], five_rows),
-        "### 表 4：多尺度共形 5-fold 盲测\n\n" + _table(
-            ["Feature set", "Mode", "R2 alpha", "R2 Omega", "RMSE alpha", "RMSE Omega",
-             "cross alpha-Omega", "cross Omega-alpha"], c_rows)
-        + f"\n\n- Exp 07 参照值（JSON `exp07_reference`）：orthogonal W_perp Omega R²="
-        f"{ref['orthogonal_W_perp_omega_r2']:.5f}，cross Omega-alpha="
-        f"{ref['orthogonal_W_perp_cross_omega_pred_alpha']:+.5f}。",
+        "### 前置审计闸门\n\n"
+        "说明：本组给出 Kasner 支撑函数积分、严格因果传递性、平直极限、"
+        "n=6000 性能与最终选定的低秩 SVD 迭代数。所有数值均直接来自 `pregate`。\n\n"
+        + _table(["审计项", "数值"], gate_rows),
+        "### 表 0：精确 full-eigh 对比 svd_lowrank\n\n"
+        "说明：在 3 个 n=4000、Omega=1.3 菱形上，将精确 `torch.linalg.eigh(A_L.T A_L)` "
+        "得到的 dipole_cv 与 v1-v3 作为参照，报告不同 niter 下的平均误差与最大误差；"
+        "`dipole mean error` 为 3 个菱形的平均绝对误差，其余误差列为最大值。\n\n"
+        + _table(["niter", "dipole 平均误差", "dipole 最大误差", "v1 最大误差",
+                  "v2 最大误差", "v3 最大误差"], svd_rows),
+        "### 表 1：五路线标度拟合\n\n"
+        "说明：比较 fixed_k48、sqrt_k、frac_12、多尺度融合与 A_C 对照在 n=2000 到 10000 的"
+        "SNR 幂律、平直噪声底幂律、去偏净信号斜率和单调性。beta>0 表示 SNR 随 n 增长；"
+        "Delta slope 接近 0 表示去偏后的净信号更接近尺度不变量。\n\n"
+        + _table(["路线", "SNR(2k/4k/6k/8k/10k)", "beta", "SNR 拟合 R²", "gamma",
+                  "平直拟合 R²", "去偏信号斜率", "去偏信号变异系数", "Spearman",
+                  "单调步比例"], route_fit_rows),
+        "### 表 1b：五路线逐尺度完整曲线\n\n"
+        "说明：本表保留每条路线在五个尺度上的平直均值、Omega=1.3 观测均值、去偏净信号和"
+        "盲测 SNR，用于复核表 1 的拟合，不允许只读取拟合斜率而省略原始五档值。\n\n"
+        + _table(["路线", "n", "平直均值", "波观测均值", "去偏净信号", "SNR"], route_curve_rows),
+        "### 表 1c：最优路线偏振轴\n\n"
+        "说明：列出 JSON 自动选出的最佳路线在不同 n 下与真实波本征轴的三个绝对相关；"
+        "数值为样本均值与标准差。坐标只在特征提取之后用于本表审计。\n\n"
+        + _table(["n", "绝对相关 v1-y_W", "绝对相关 v2-z", "绝对相关 v3-x_W"], pol_rows),
+        "### 表 2：七宇宙完整谱统计\n\n"
+        "说明：每类 14 个 n=6000 独立菱形。谱表同时保留 mu1/mu_mean、mu2/mu_mean、"
+        "mu3/mu_mean、dipole_cv、petrov_skew、log_gap_ratio 与链关系率，避免仅凭单一预测量判断类型。\n\n"
+        + _table(["宇宙", "宇宙标签", "彼得罗夫类型", "μ1/μ̄", "μ2/μ̄", "μ3/μ̄",
+                  "dipole_cv", "petrov_skew", "log_gap_ratio", "chain_chi2"], universe_rows),
+        "### 表 2b：Vacuum Type N vs Vacuum Type D 盲测\n\n"
+        "说明：比较 pp-Wave 1.3 与 Kasner Type D rho=0.12；每折仅在训练数据上确定阈值，"
+        "报告盲测准确率、正确数和两类 Cohen d。\n\n"
+        + _table(["特征", "准确率", "正确数", "Cohen d"], nd_rows),
+        "### 表 3：v1-v6 径向轴与能级交叉\n\n"
+        "说明：Kasner 使用独特潮汐轴 x，Nariai 使用径向坐标 chi；每个数值为 6 个本征向量"
+        "与对应径向轴的绝对相关均值。`v4>v3 rate` 直接衡量能级交叉发生率。\n\n"
+        + _table(["宇宙", "v1", "v2", "v3", "v4", "v5", "v6",
+                  "max(v3,v4)", "v4>v3 发生率"], cross_rows),
+        "### 表 3b：五分类混淆矩阵\n\n"
+        "说明：输入三元组为 `(chain_chi2, W_best_dipole_cv, W_best_petrov_skew)`，"
+        "在训练折内标准化后做 5-fold kNN；行为真实类，列为预测类。\n\n"
+        + _table(["真实/预测"] + five["classes"], five_rows),
+        "### 表 4a：多尺度共形 3x3 原始格点\n\n"
+        "说明：每个格点 12 个独立菱形。`dipole_cv` 是 BEST_K_RULE 的单尺度结果，"
+        "`W_ms_dipole_cv` 是 3 个红外窗口乘 3 个厚腰围后的稳健中位数结果。\n\n"
+        + _table(["格点", "alpha", "Omega_W", "chain_chi2", "dipole_cv", "W_ms_dipole_cv"],
+                 c_cell_rows),
+        "### 表 4b：多尺度共形 5-fold 盲测\n\n"
+        "说明：`coupled` 同时用两个特征预测两个目标；`orthogonal` 让 alpha 只读 chain_chi2，"
+        "Omega 只读 Weyl 特征；`W_perp` 由训练折平直列拟合的基线去除后得到。表中同时保留"
+        "R²、RMSE 与双向串扰相关。\n\n"
+        + _table(["特征组", "模式", "R²(alpha)", "R²(Omega)", "RMSE(alpha)",
+                  "RMSE(Omega)", "串扰 alpha<-Omega", "串扰 Omega<-alpha"], c_rows)
+        + f"\n\n- Exp 07 参照值（JSON `exp07_reference`）：正交 W_perp 的 Omega R²="
+        f"{_num(ref['orthogonal_W_perp_omega_r2'])}，Omega<-alpha 串扰="
+        f"{_num(ref['orthogonal_W_perp_cross_omega_pred_alpha'])}。",
     ])
     best_rule = A["analysis"]["BEST_K_RULE"]
     best_route = A["analysis"]["routes"][best_rule]
     nd = B["vacuum_typeN_vs_typeD"]["petrov_skew"]
+    nd_log = B["vacuum_typeN_vs_typeD"]["log_gap_ratio"]
+    fixed = A["analysis"]["routes"]["fixed_k48"]
+    sqrt_route = A["analysis"]["routes"]["sqrt_k"]
+    frac_route = A["analysis"]["routes"]["frac_12"]
+    ms_route = A["analysis"]["routes"]["ms_fused"]
+    ac_route = A["analysis"]["routes"]["IR48_wide_sjC"]
+    pol_last = A["analysis"]["polarization_curve"][-1]
+    kasner = B["group_stats"]["KasnerD_0.12"]
+    kasner_30 = B["group_stats"]["KasnerD_0.30"]
+    nariai = B["group_stats"]["Nariai_1.02"]
+    type_i = B["group_stats"]["KasnerI_0.15"]
+    ppwave = B["group_stats"]["ppWave_1.3"]
+    cross_k = B["level_crossing"]["KasnerD_0.12"]
+    cross_n = B["level_crossing"]["Nariai_1.02"]
+    c_sel = C["selected_rule_decode"]
+    c_ms = C["ms_fused_decode"]
+    recall_text = "; ".join(
+        f"{name} {five['confusion_matrix'][i][i]}/{sum(five['confusion_matrix'][i])}"
+        for i, name in enumerate(five["classes"])
+    )
+    nariai_idx = five["classes"].index("Nariai_TypeD")
+    nariai_row_text = ", ".join(
+        f"{name}={count}"
+        for name, count in zip(five["classes"], five["confusion_matrix"][nariai_idx])
+    )
     diagnosis = "\n".join([
-        f"- 自动选择的 K 规则为 `{best_rule}`：SNR beta={best_route['snr_fit']['beta']:.4f}，"
-        f"R²={best_route['snr_fit']['r2']:.4f}，Spearman={best_route['spearman']:.4f}。",
-        f"- 前置 SVD 审计最低通过迭代数为 {pre['svd_audit']['selected_niter']}；"
-        "所有误差与未通过迭代均保留在表 0，而不是只报最终选定值。",
-        f"- 真空 Type N/D 的 `petrov_skew` 盲测准确率 {100*nd['accuracy']:.1f}%，"
-        f"Cohen d={nd['cohen_d']:.4f}；该分离能力按 JSON 原值报告，不因理论预期而拔高。",
-        f"- 五分类准确率 {100*five['accuracy']:.1f}%（{five['correct']}/{five['total']}）；"
-        "四类误分方向完整保留在混淆矩阵。",
-        "- 多尺度融合的严格正交 Omega R²="
-        f"{C['ms_fused_decode']['orthogonal_W_perp']['omega_r2']:.5f}；"
-        "与 Exp 07 参照值及 selected rule 的差异见上表。",
+        "### 1. SVD 真因与计算审计",
+        f"- 4/8/12 次迭代时，最大 dipole_cv 误差分别为 "
+        f"{_num(pre['svd_audit']['by_niter']['4']['max']['dipole_cv_abs_error'])}、"
+        f"{_num(pre['svd_audit']['by_niter']['8']['max']['dipole_cv_abs_error'])}、"
+        f"{_num(pre['svd_audit']['by_niter']['12']['max']['dipole_cv_abs_error'])}，均未达到 1e-4；"
+        f"16 次迭代首次满足全部误差阈值，自动选定 niter={pre['svd_audit']['selected_niter']}。",
+        "- 因此 Exp 07 的 n=8000/10000 回落不能仅归因于固定的 k=48 截断。"
+        "旧实现使用较低迭代数，在 q 接近所需秩时没有把关键奇异子空间收敛到 1e-4；"
+        "提高迭代数后，fixed_k48 自身恢复稳定响应。",
+        f"- n=6000 Kasner 生成器实测 Type D={_num(pre['performance_n6000']['D']['elapsed_sec'])} s/"
+        f"{_num(pre['performance_n6000']['D']['peak_gpu_memory_gb'])} GB，"
+        f"Type I={_num(pre['performance_n6000']['I']['elapsed_sec'])} s/"
+        f"{_num(pre['performance_n6000']['I']['peak_gpu_memory_gb'])} GB；均在 5 s 与 4 GB 阈值内。",
+        "",
+        "### 2. 五路线标度与回落归因",
+        f"- JSON 自动选择的 BEST_K_RULE 为 `{best_rule}`：SNR beta="
+        f"{_num(best_route['snr_fit']['beta'])}，R²={_num(best_route['snr_fit']['r2'])}，"
+        f"Spearman={_num(best_route['spearman'])}，单调步比例={_pct(best_route['monotonic_fraction'])}。",
+        f"- 没有路线做到完全单调：fixed_k48 的 Spearman={_num(fixed['spearman'])}，"
+        f"sqrt_k={_num(sqrt_route['spearman'])}，frac_12={_num(frac_route['spearman'])}，"
+        f"ms_fused={_num(ms_route['spearman'])}。所有 Link 路线在 8k→10k 都出现不同程度的末档回落，"
+        "因此“过 8k 后 SNR 必定继续上升”不是本数据支持的结论。",
+        f"- fixed_k48 在 niter=16 下的 SNR 序列为 "
+        f"{ ' / '.join(_num(fixed['by_n'][key]['snr']) for key in ('2000','4000','6000','8000','10000')) }；"
+        f"其在 n=10000 的值仍为 {_num(fixed['by_n']['10000']['snr'])}，说明固定截断不是崩塌根因。",
+        f"- 去偏信号最稳定的是 `{A['analysis']['best_unbiased_rule']}`：Delta slope="
+        f"{_num(best_route['unbiased_fit']['slope'])}，Delta CV={_num(best_route['delta_cv'])}；"
+        "这支持以去偏净信号而非原始均值作为连续量估计，但并未证明所有尺度都严格收敛到同一个常数。",
+        f"- A_C 对照 SNR beta={_num(ac_route['snr_fit']['beta'])}、R²={_num(ac_route['snr_fit']['r2'])}，"
+        f"Spearman={_num(ac_route['spearman'])}；其响应低于 (A_L) 的 Link 家族，"
+        "表明连续因果矩阵在 n=10000 之前的有限尺度误差更大，不能替代 Link 谱。",
+        f"- 最优路线在 n=10000 的三轴相关为 v1-yW {_num(pol_last['v1_y_tilde'][0])}±"
+        f"{_num(pol_last['v1_y_tilde'][1])}、v2-z {_num(pol_last['v2_z'][0])}±"
+        f"{_num(pol_last['v2_z'][1])}、v3-xW {_num(pol_last['v3_x_tilde'][0])}±"
+        f"{_num(pol_last['v3_x_tilde'][1])}；三轴均保留显著锁定。",
+        "",
+        "### 3. Kasner 的里奇/外尔区分",
+        f"- 前置 n=2000 同种子链关系率：Kasner D rho=0.30 为 "
+        f"{_num(pre['n2000_chain_chi2']['0.30'])}，rho=0.12 为 "
+        f"{_num(pre['n2000_chain_chi2']['0.12'])}；但 B 的 n=6000 大样本均值为 "
+        f"{_num(kasner_30['chain_chi2'][0])} 与 {_num(kasner['chain_chi2'][0])}，均在平直涨落范围内。",
+        "- 这并不违反纯真空 Kasner 的 R_mu_nu=0 定义：链关系率不是连续里奇标量的精确估计，"
+        "有限离散实现会混入高阶 Weyl/Kretschmann 信息与抽样涨落。因此不能把 n=2000 的单种子偏移宣称为"
+        "里奇曲率已经恢复；强档 Kasner D 的稳定里奇信号在本次数据中未被证实。",
+        f"- 谱统计中，Kasner D rho=0.12 的 petrov_skew={_num(kasner['petrov_skew'][0])}±"
+        f"{_num(kasner['petrov_skew'][1])}、log_gap_ratio={_num(kasner['log_gap_ratio'][0])}±"
+        f"{_num(kasner['log_gap_ratio'][1])}；Nariai 1.02 的 petrov_skew="
+        f"{_num(nariai['petrov_skew'][0])}±{_num(nariai['petrov_skew'][1])}，"
+        "说明纯真空 Kasner 的负偏度方向存在，但幅度和方差均弱于 S^2 部分占主导的 Nariai Type D。",
+        f"- Kasner Type I rho=0.15 的 petrov_skew={_num(type_i['petrov_skew'][0])}±"
+        f"{_num(type_i['petrov_skew'][1])}、dipole_cv={_num(type_i['dipole_cv'][0])}±"
+        f"{_num(type_i['dipole_cv'][1])}；当前离散 IR48 谱没有呈现严格的 Type N→I→D 单调偏度阶梯。",
+        f"- Vacuum Type N（pp-wave）对 Vacuum Type D（Kasner rho=0.12）盲测："
+        f"petrov_skew 准确率={_pct(nd['accuracy'])}、Cohen d={_num(nd['cohen_d'])}；"
+        f"log_gap_ratio 准确率={_pct(nd_log['accuracy'])}、Cohen d={_num(nd_log['cohen_d'])}。"
+        "这是一项明确的负结果：真空 Kasner Type D 尚未在当前样本量与 IR48 定义下与 pp-wave 可靠分离。",
+        "",
+        "### 4. v3/v4 能级交叉",
+        f"- Kasner Type D rho=0.12 的径向轴相关谱为 "
+        f"{ ' / '.join(_num(x) for x in cross_k['v1_to_v6']) } (v1..v6)，"
+        f"v3={_num(cross_k['v1_to_v6'][2])} 远高于 v4={_num(cross_k['v1_to_v6'][3])}，"
+        f"v4>v3 发生率={_pct(cross_k['v4_over_v3_rate'])}。",
+        f"- Nariai 1.02 的径向轴相关谱为 "
+        f"{ ' / '.join(_num(x) for x in cross_n['v1_to_v6']) } (v1..v6)，"
+        f"v4={_num(cross_n['v1_to_v6'][3])} 显著高于 v3={_num(cross_n['v1_to_v6'][2])}，"
+        f"v4>v3 发生率={_pct(cross_n['v4_over_v3_rate'])}。",
+        "- 两类宇宙都属于 Type D，但离散径向信息落在不同本征序：Nariai 主要是 v4，Kasner 主要是 v3。"
+        "这解释了 Exp 07 中只看 v3 时 Nariai 径向相关偏低，也证明物理分类不能假定“唯一径向轴永远对应 v3”。",
+        "",
+        "### 5. 五分类几何相空间",
+        f"- 五分类 kNN 总体准确率={_pct(five['accuracy'])}（{five['correct']}/{five['total']}）；"
+        f"各类召回为：{recall_text}。",
+        "- 混淆矩阵显示：dS4 与 Nariai 相对易分；Mink 与低幅值 Kasner 混淆；Kasner Type D 有显著比例被误判为"
+        "pp-Wave Type N。该误分与 petrov_skew 分布重叠一致，而不是一个偶然的总准确率问题。",
+        f"- Nariai Type D 作为真实类时的预测计数为：{nariai_row_text}。",
+        "",
+        "### 6. 多尺度共形正交复测",
+        f"- Exp 07 参照：正交 W_perp 的 Omega R²={_num(ref['orthogonal_W_perp_omega_r2'])}，"
+        f"Omega<-alpha 串扰={_num(ref['orthogonal_W_perp_cross_omega_pred_alpha'])}。",
+        f"- selected `{best_rule}` raw 正交：Omega R²={_num(c_sel['orthogonal_raw']['omega_r2'])}，"
+        f"串扰={_num(c_sel['orthogonal_raw']['cross_omega_pred_alpha'])}；W_perp 后 Omega R²="
+        f"{_num(c_sel['orthogonal_W_perp']['omega_r2'])}，串扰="
+        f"{_num(c_sel['orthogonal_W_perp']['cross_omega_pred_alpha'])}。",
+        f"- multiscale fused raw 正交：Omega R²={_num(c_ms['orthogonal_raw']['omega_r2'])}，"
+        f"串扰={_num(c_ms['orthogonal_raw']['cross_omega_pred_alpha'])}；W_perp 后 Omega R²="
+        f"{_num(c_ms['orthogonal_W_perp']['omega_r2'])}，串扰="
+        f"{_num(c_ms['orthogonal_W_perp']['cross_omega_pred_alpha'])}。",
+        "- 结论不是“多尺度融合解决了共形解码”，而是：selected frac_12 的 W_perp 只比其自身 raw 略增 Omega R²，"
+        f"仍显著低于 Exp 07 的 {_num(ref['orthogonal_W_perp_omega_r2'])}；"
+        "multiscale median 既未提高 Omega R²，也未稳定压低串扰。"
+        "这说明均值/中位数压方差会在降低方差的同时削弱对 Omega 的响应，不能把“更平滑”自动等同于“更正交”。",
     ])
     return _shell(
         "Exp 08 战报：真空 Kasner Type D/I、SVD/标度破案与共形正交复测",
@@ -658,10 +871,6 @@ def main() -> None:
         target = REPORTS / filename
         target.write_text(text, encoding="utf-8")
         print(f"wrote {target.relative_to(ROOT)}")
-        if exp_id == "exp08":
-            canonical = REPORTS / "exp08_einstein_petrov_report.md"
-            canonical.write_text(text, encoding="utf-8")
-            print(f"wrote {canonical.relative_to(ROOT)}")
 
 
 if __name__ == "__main__":

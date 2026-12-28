@@ -6,5 +6,6 @@
 4. **可复现与输出**：所有实验固定随机种子；原始 JSON 数据与 300 DPI 图片输出到 `results/<experiment_name>/`，同时在终端打印汇总表，并保证所有指标有限（无 NaN/Inf）。
 5. **纯组合探针**：特征提取器只允许接收布尔因果矩阵 `D`；坐标仅用于事后偏振轴还原校验，绝不传入任何特征提取器。
 6. **代码风格**：保持代码极简扁平，不写任何 Web/UI 样板代码。
-7. **战报归档（从 Exp 08 起强制）**：每次实验完成后，必须由脚本直接读取对应 `results/.../summary.json`，自动生成完整、结构化的 Markdown 战报 `reports/expXX_<slug>_report.md`；战报必须与代码、JSON、300 DPI 图片、`RESEARCH_LOG.md` 一起 `git add`、`git commit`，并按授权同步 `git push`。Exp 08 同时保留兼容文件名 `reports/exp08_report.md` 与规范文件名 `reports/exp08_einstein_petrov_report.md`。
-8. **战报表格防错硬红线**：战报中的所有数据表必须由脚本从 finalized `summary.json` 程序化生成，严禁人工抄写或编造字段；表格单元格禁止用未转义 `|` 表示绝对值，必须写成 `abs(corr(v1, y_W))`，或由统一表格函数转义为 `\|`。每份战报固定包含：实验摘要与审计闸门、全部核心数据表（完整列与明确精度）、实事求是的物理诊断、耗时/显存峰值、产物文件路径。统一生成入口为 `scripts/generate_reports.py`。
+7. **战报归档唯一命名（铁律）**：每次实验完成后，必须由脚本直接读取对应 `results/.../summary.json`，自动生成且只生成一份 `reports/expXX_report.md`；严禁在 `reports/` 下增加带额外中间词、别名或重复内容的 Exp `XX` 报告。战报必须与代码、JSON、300 DPI 图片、`RESEARCH_LOG.md` 一起 `git add`、`git commit`，并按授权同步 `git push`。
+8. **战报内容与精度铁律**：每份 `reports/expXX_report.md` 必须完整包含实验摘要与审计闸门、全部核心数据表、实事求是的完整物理诊断、耗时/显存峰值及产物文件路径。所有数据表必须由脚本从 finalized `summary.json` 程序化生成，统一使用 **4 位有效数字** 和中文可读表头；严禁人工抄写、编造字段或只保留摘要表。表格单元格禁止使用未转义 `|` 表示绝对值，统一写为 `abs(corr(v1, y_W))`，并由统一表格函数将其他竖线转义为 `\|`。
+9. **单一事实来源**：完整数据表与完整物理诊断只维护在 `reports/expXX_report.md`；聊天回复最多输出 5 行核心结论摘要，并附报告文件路径与 Git 状态。禁止在聊天框与报告文件中维护两套不一致或详略倒置的文本。统一生成入口为 `scripts/generate_reports.py`。
