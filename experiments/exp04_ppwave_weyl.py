@@ -169,7 +169,7 @@ def cohen_d(a: np.ndarray, b: np.ndarray) -> float:
     """Single-diamond SNR = |mu_a - mu_b| / sqrt(0.5 (var_a + var_b))."""
     denom = math.sqrt(0.5 * (float(a.var()) + float(b.var())))
     if denom <= 0.0:
-        return float("nan")
+        return 0.0
     return abs(float(a.mean()) - float(b.mean())) / denom
 
 
@@ -272,10 +272,12 @@ def fit_order(omega_vals: Sequence[float], delta_mu: Sequence[float]) -> Dict[st
     out: Dict[str, Any] = {}
     for p in (2, 4):
         x = om**p
-        c = float(np.sum(x * y) / np.sum(x * x))
+        deno = float(np.sum(x * x))
+        c = float(np.sum(x * y) / deno) if deno > 0.0 else 0.0
         ss_res = float(np.sum((y - c * x) ** 2))
         ss_tot = float(np.sum(y**2))
-        out[f"p{p}"] = {"coef": c, "r2_origin": float(1.0 - ss_res / ss_tot)}
+        r2 = float(1.0 - ss_res / ss_tot) if ss_tot > 0.0 else 0.0
+        out[f"p{p}"] = {"coef": c, "r2_origin": r2}
     return out
 
 
@@ -419,12 +421,12 @@ def polar_table(polar: Dict[str, Any]):
     header = (["Omega", "kernel", "|corr(v1, y_W)|", "|corr(v3, x_W)|", "|corr(v2, z_W)|"]
               + ["best |corr| over the 3 axes"])
     rows = []
-    for om in sorted(polar):
+    for om in sorted(polar, key=float):
         for tag in WEYL_KERNELS:
             d = polar[om][tag]
             v1y, v3x, v2z = d["v1_y"], d["v3_x"], d["v2_z"]
             best = max(d[k][0] for k in d)
-            rows.append([f"{om:.2f}", tag,
+            rows.append([f"{float(om):.2f}", tag,
                          f"{v1y[0]:.3f}+/-{v1y[1]:.3f}", f"{v3x[0]:.3f}+/-{v3x[1]:.3f}",
                          f"{v2z[0]:.3f}+/-{v2z[1]:.3f}", f"{best:.3f}"])
     return header, rows
