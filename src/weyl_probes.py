@@ -22,6 +22,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 import torch
+from scipy.sparse.linalg import eigsh
 
 from src.diamond_probes import _longest_chain_lengths
 
@@ -38,6 +39,7 @@ __all__ = [
     "extract_exp08_multiscale_petrov",
     "parity_project_gram",
     "extract_exp09_ablation_suite",
+    "extract_v7_jac_parity_fast",
     "legacy_extract_exp05_cpu_fp64",
 ]
 
@@ -1079,17 +1081,21 @@ def parity_project_gram(
     tau_vol_sub,
     u_rad_sub,
     mode: str = "parity_full",
+    precision: str = "auto",
 ):
     """Project a kernel orthogonally to combinatorial time/radius parity modes.
 
     The basis is built and QR-orthonormalised in FP64.  The two-sided
-    projection is applied to the kernel afterward to keep n=10000 sweeps
-    within the CUDA memory/speed budget.  ``mode='double_center'`` uses only
-    the constant column; ``mode='parity_full'`` uses
-    ``[1, tau_vol, u_rad, u_rad**2]``.
+    projection is applied to the kernel afterward.  ``precision='auto'``
+    preserves the Exp 06-09 FP32 CUDA behaviour; ``precision='float64'``
+    keeps the projected Gram matrix in FP64 for high-accuracy eigensolvers.
+    ``mode='double_center'`` uses only the constant column;
+    ``mode='parity_full'`` uses ``[1, tau_vol, u_rad, u_rad**2]``.
     """
     if mode not in ("double_center", "parity_full"):
         raise ValueError("mode must be 'double_center' or 'parity_full'")
+    if precision not in ("auto", "float32", "float64"):
+        raise ValueError("precision must be 'auto', 'float32' or 'float64'")
     if torch.is_tensor(S_sub):
         dev = S_sub.device
         input_dtype = S_sub.dtype
@@ -1107,15 +1113,19 @@ def parity_project_gram(
     else:
         basis = torch.cat([ones, tau, urad, urad * urad], dim=1)
     Q64, _ = torch.linalg.qr(basis, mode="reduced")
-    work_dtype = (
-        torch.float64 if m <= 512 and dev.type == "cpu"
-        else torch.float32
-    )
+    if precision == "float64":
+        work_dtype = torch.float64
+    elif precision == "float32":
+        work_dtype = torch.float32
+    else:
+        work_dtype = torch.float64 if m <= 512 and dev.type == "cpu" else torch.float32
     Q = Q64.to(work_dtype)
     S = S_work.to(work_dtype)
     PS = S - Q @ (Q.t() @ S)
     G = PS - (PS @ Q) @ Q.t()
     G = 0.5 * (G + G.t())
+    if precision == "float64":
+        return G
     if input_dtype == torch.float64 and work_dtype == torch.float32:
         return G
     return G.to(input_dtype)
@@ -1225,7 +1235,10 @@ def extract_exp09_ablation_suite(
             u_sub: np.ndarray,
             mode: str,
         ) -> None:
-            G = parity_project_gram(S, tau_sub, u_sub, mode=mode)
+            precision = "float64" if name == "V7_jac_parity" else "auto"
+            G = parity_project_gram(
+                S, tau_sub, u_sub, mode=mode, precision=precision
+            )
             del S
             vals, vecs = _top_eigs_from_projected(G, k=4)
             del G
@@ -1301,4 +1314,108 @@ def extract_exp09_ablation_suite(
         "u_rad_chain": u_chain,
         "tau_vol_vol": tau_vol,
         "u_rad_vol": u_vol,
+    }
+
+
+def extract_v7_jac_parity_fast(
+    D,
+    waist_frac: float = 0.50,
+    device: Optional[str] = None,
+    force_full_eigh: bool = False,
+) -> Dict[str, Any]:
+    """High-throughput zero-SVD ``V7_jac_parity`` for n up to 20000.
+
+    The same chain-proper-time waist as the Exp 09 V7 implementation is kept
+    for strict numerical continuity.  Only the selected waist rows are
+    materialised and contracted; no full n-by-n kernel is formed.  The
+    projected Gram matrix is FP64.  For ``m > 4000`` the top six eigenpairs
+    use deterministic SciPy Lanczos (``eigsh``) with an FP64 tol of 1e-12.
+    """
+    torch.backends.cuda.matmul.allow_tf32 = False
+    dev = torch.device(device or DEFAULT_DEVICE)
+    Dn = _validate_D(D)
+    n = int(Dn.shape[0])
+    _tau, _hp, _hf, _slices, idx_c, canon = _exp06_geometry(
+        Dn, waist_frac=float(waist_frac)
+    )
+    support = canon[idx_c]
+    m = int(support.size)
+
+    past_all = Dn.sum(axis=0, dtype=np.int64).astype(np.float64)
+    future_all = Dn.sum(axis=1, dtype=np.int64).astype(np.float64)
+    p4 = np.power(past_all, 0.25)
+    f4 = np.power(future_all, 0.25)
+    denom = p4 + f4
+    tau_all = np.divide(p4, denom, out=np.zeros_like(p4), where=denom > 0.0)
+    tau_sub = tau_all[support]
+    product = np.power(past_all[support] * future_all[support], 0.25)
+    u_rad_sub = 1.0 - product / max(float(product.max()), 1e-12)
+
+    with torch.no_grad():
+        Db = torch.as_tensor(Dn, device=dev, dtype=torch.bool)
+        support_t = torch.as_tensor(support, dtype=torch.int64, device=dev)
+        B = torch.empty((m, n), dtype=torch.bool, device=dev)
+        row_chunk = 1024
+        for start in range(0, m, row_chunk):
+            stop = min(start + row_chunk, m)
+            cols = support_t[start:stop]
+            Bp = Db[:, cols].t()
+            Bf = Db[cols, :]
+            block = Bp | Bf
+            local = torch.arange(stop - start, device=dev)
+            block[local, cols] = True
+            B[start:stop] = block
+            del Bp, Bf, block
+        del Db
+        F = B.to(torch.float32)
+        del B
+        sizes = F.sum(dim=1, keepdim=True).to(torch.float32)
+        S = torch.empty((m, m), dtype=torch.float32, device=dev)
+        # A single GEMM up to m=4096 preserves the exact Exp 09 FP32 summation
+        # order at n=6000 while still bounding scratch memory at < 0.5 GB.
+        mat_chunk = 4096
+        for start in range(0, m, mat_chunk):
+            stop = min(start + mat_chunk, m)
+            inter = F[start:stop] @ F.t()
+            union = sizes[start:stop] + sizes.t() - inter
+            S[start:stop] = inter / torch.clamp(union, min=1.0)
+        del F, sizes
+        G = parity_project_gram(
+            S, tau_sub, u_rad_sub, mode="parity_full", precision="float64"
+        )
+        del S
+        if m <= 4000 or force_full_eigh:
+            vals_all, vecs_all = torch.linalg.eigh(G)
+            vals = vals_all[-6:].flip(0)
+            vecs = vecs_all[:, -6:].flip(1)
+            del vals_all, vecs_all
+        else:
+            G_np = G.cpu().numpy().astype(np.float64, copy=True)
+            v0 = np.linspace(1.0, 2.0, m, dtype=np.float64)
+            v0 /= np.linalg.norm(v0)
+            vals_np, vecs_np = eigsh(
+                G_np, k=6, which="LA", tol=1.0e-12,
+                maxiter=3000, ncv=48, v0=v0,
+            )
+            order = np.argsort(vals_np)[::-1]
+            eigvals = vals_np[order].astype(np.float64)
+            eigvecs = vecs_np[:, order].astype(np.float64)
+            del G_np, vals_np, vecs_np
+        if m <= 4000 or force_full_eigh:
+            eigvals = vals.cpu().to(torch.float64).numpy()
+            eigvecs = vecs.cpu().to(torch.float64).numpy()
+        del G
+
+    metrics = _petrov_metrics(eigvals[:3])
+    features = {f"V7_jac_parity_{key}": float(value) for key, value in metrics.items()}
+    features.update({key: float(value) for key, value in metrics.items()})
+    if n >= 6000 and dev.type == "cuda":
+        torch.cuda.empty_cache()
+    return {
+        "features": features,
+        "mu": [float(x) for x in eigvals],
+        "eigvecs": tuple(eigvecs[:, i].copy() for i in range(6)),
+        "waist_idx": support,
+        "waist_frac": float(waist_frac),
+        "solver": "eigh" if (m <= 4000 or force_full_eigh) else "eigsh",
     }

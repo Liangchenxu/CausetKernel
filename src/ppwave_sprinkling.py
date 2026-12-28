@@ -55,6 +55,7 @@ __all__ = [
     "synge_general_2sigma",
     "sprinkle_general_ppwave_4d",
     "sprinkle_conformal_ds_ppwave_4d",
+    "sprinkle_ppwave_diamond_4d_chunked",
 ]
 
 DEFAULT_DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
@@ -193,6 +194,57 @@ def synge_2sigma(u, v, x, y, omega: float) -> np.ndarray:
         -2.0 * du * dv
         + g_sinh(w) * (dx**2 + 2.0 * x2 * np.sinh(w / 2.0) ** 2)
         + g_sin(w) * (dy**2 - 2.0 * y2 * np.sin(w / 2.0) ** 2)
+    )
+
+
+def _synge_2sigma_rows(
+    u, v, x, y, omega: float, start: int, stop: int
+) -> np.ndarray:
+    u = np.asarray(u, dtype=np.float64)
+    v = np.asarray(v, dtype=np.float64)
+    x = np.asarray(x, dtype=np.float64)
+    y = np.asarray(y, dtype=np.float64)
+    du = u[None, :] - u[start:stop, None]
+    dv = v[None, :] - v[start:stop, None]
+    dx = x[None, :] - x[start:stop, None]
+    dy = y[None, :] - y[start:stop, None]
+    w = omega * du
+    x2 = x[start:stop, None] ** 2 + x[None, :] ** 2
+    y2 = y[start:stop, None] ** 2 + y[None, :] ** 2
+    return (
+        -2.0 * du * dv
+        + g_sinh(w) * (dx * dx + 2.0 * x2 * np.sinh(w / 2.0) ** 2)
+        + g_sin(w) * (dy * dy - 2.0 * y2 * np.sin(w / 2.0) ** 2)
+    )
+
+
+def _g_sinh_torch(w: torch.Tensor) -> torch.Tensor:
+    small = torch.abs(w) < 1e-4
+    safe = torch.where(small, torch.ones_like(w), w)
+    return torch.where(small, 1.0 - w**2 / 6.0 + 7.0 * w**4 / 360.0, safe / torch.sinh(safe))
+
+
+def _g_sin_torch(w: torch.Tensor) -> torch.Tensor:
+    small = torch.abs(w) < 1e-4
+    safe = torch.where(small, torch.ones_like(w), w)
+    return torch.where(small, 1.0 + w**2 / 6.0 + 7.0 * w**4 / 360.0, safe / torch.sin(safe))
+
+
+def _synge_2sigma_rows_torch(
+    u: torch.Tensor, v: torch.Tensor, x: torch.Tensor, y: torch.Tensor,
+    omega: float, start: int, stop: int,
+) -> torch.Tensor:
+    du = u[None, :] - u[start:stop, None]
+    dv = v[None, :] - v[start:stop, None]
+    dx = x[None, :] - x[start:stop, None]
+    dy = y[None, :] - y[start:stop, None]
+    w = omega * du
+    x2 = x[start:stop, None] ** 2 + x[None, :] ** 2
+    y2 = y[start:stop, None] ** 2 + y[None, :] ** 2
+    return (
+        -2.0 * du * dv
+        + _g_sinh_torch(w) * (dx * dx + 2.0 * x2 * torch.sinh(w / 2.0) ** 2)
+        + _g_sin_torch(w) * (dy * dy - 2.0 * y2 * torch.sin(w / 2.0) ** 2)
     )
 
 
@@ -501,3 +553,54 @@ def sprinkle_conformal_ds_ppwave_4d(
         "eta": eta, "phi": phi,
     }
     return D, coords
+
+
+def sprinkle_ppwave_diamond_4d_chunked(
+    n: int,
+    omega: float = 0.0,
+    seed: int = 42,
+    device: Optional[str] = None,
+    theta: float = 0.0,
+    chunk: int = 512,
+    check: bool = True,
+) -> Tuple[np.ndarray, Dict[str, np.ndarray]]:
+    """Memory-safe chunked equivalent of the exact pp-wave diamond."""
+    if n < 2:
+        raise ValueError("n must be >= 2")
+    omega = float(omega)
+    if not (0.0 <= omega <= OMEGA_MAX):
+        raise ValueError(f"omega must satisfy 0 <= omega <= {OMEGA_MAX}")
+    rng = np.random.default_rng(seed)
+    pts = _rejection_sample(n, omega, rng, theta=theta)
+    u, v, x, y = pts[:, 0], pts[:, 1], pts[:, 2], pts[:, 3]
+    x_lab, y_lab = pts[:, 4], pts[:, 5]
+    use_gpu = torch.cuda.is_available() and (device is None or str(device) != "cpu")
+    dev = torch.device("cuda" if use_gpu else "cpu")
+    D = torch.zeros((n, n), dtype=torch.bool, device=dev)
+    u_t = torch.as_tensor(u, dtype=torch.float64, device=dev)
+    v_t = torch.as_tensor(v, dtype=torch.float64, device=dev)
+    x_t = torch.as_tensor(x, dtype=torch.float64, device=dev)
+    y_t = torch.as_tensor(y, dtype=torch.float64, device=dev)
+    for start in range(0, n, int(chunk)):
+        stop = min(start + int(chunk), n)
+        block = _synge_2sigma_rows_torch(u_t, v_t, x_t, y_t, omega, start, stop)
+        du = u_t[None, :] - u_t[start:stop, None]
+        D[start:stop] = (du > 0.0) & (block < 0.0)
+    D = torch.triu(D, diagonal=1)
+    D_np = D.cpu().numpy().astype(bool, copy=False)
+    if check:
+        Db = torch.as_tensor(D_np, device=dev, dtype=torch.bool)
+        Df = Db.to(torch.float32)
+        torch.backends.cuda.matmul.allow_tf32 = False
+        for start in range(0, n, int(chunk)):
+            stop = min(start + int(chunk), n)
+            bad = ((Df[start:stop] @ Df) > 0) & (~Db[start:stop])
+            if bool(bad.any().item()):
+                raise AssertionError("causal matrix is not transitive")
+    coords = {
+        "u": u, "v": v, "x": x, "y": y,
+        "x_tilde": x, "y_tilde": y,
+        "x_lab": x_lab, "y_lab": y_lab,
+        "z": (v - u) / math.sqrt(2.0),
+    }
+    return D_np, coords

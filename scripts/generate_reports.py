@@ -148,6 +148,7 @@ def _artifacts(experiment_dir: str) -> List[str]:
         "exp07_petrov_and_bbp_phase": "experiments/exp07_petrov_and_bbp_phase.py",
         "exp08_vacuum_kasner_and_scaling_law": "experiments/exp08_vacuum_kasner_and_scaling_law.py",
         "exp09_variance_and_parity_projection": "experiments/exp09_variance_and_parity_projection.py",
+        "exp10_schwarzschild_and_universal_law": "experiments/exp10_schwarzschild_and_universal_law.py",
     }[experiment_dir]
     paths = [code, "RESEARCH_LOG.md", f"results/{experiment_dir}/summary.json"]
     paths.extend(
@@ -1064,6 +1065,300 @@ def render_exp09(data: Dict[str, Any]) -> str:
     )
 
 
+def render_exp10(data: Dict[str, Any]) -> str:
+    audits = data["audits"]
+    A = data["subexperiment_A"]
+    B = data["subexperiment_B"]
+    C = data["subexperiment_C"]
+    opt = audits["optical_geodesic"]
+    flat_gate = audits["flat_limit"]
+    gen6 = audits["n6000_generation"]
+    v7_6 = audits["v7_n6000_vs_exp09"]
+    v7_10 = audits["v7_n10000_eigsh_vs_full"]
+    v7_20 = audits["v7_n20000"]
+    trans = audits["schwarzschild_transitivity"]
+    trans_text = ", ".join(f"{k}:{v}" for k, v in trans.items())
+    gate_rows = [
+        ["光学测地线 50 对大角度点对最大相对误差", _num(opt["max_relative_error"]),
+         "< 1e-10", opt["pass"]],
+        ["史瓦西传递性违例", trans_text, "全部 = 0", all(v == 0 for v in trans.values())],
+        ["平直极限 30 样本 chain_chi2", _stat(flat_gate["chain_chi2"]),
+         "0.100 +/- 0.004", flat_gate["pass"]],
+        ["n=6000 生成耗时 / 显存", f"{_num(gen6['time_sec'])} s / {_num(gen6['peak_gpu_memory_gb'])} GB",
+         "< 8 s / < 4 GB", gen6["pass"]],
+        ["V7 n=6000 vs Exp 09 原版最大误差", _num(v7_6["max_abs_error"]),
+         "< 1e-6", v7_6["pass"]],
+        ["V7 n=10000 eigsh vs 全量 eigh", _num(v7_10["max_abs_error"]),
+         "< 1e-6", v7_10["pass"]],
+        ["V7 n=20000 特征耗时 / 峰值显存",
+         f"{_num(v7_20['feature_sec'])} s / {_num(v7_20['peak_gpu_memory_gb'])} GB",
+         "< 15 s / < 5 GB", v7_20["time_pass"] and v7_20["memory_pass"]],
+        ["V7 n=20000 随机节点置换误差", _num(v7_20["permutation_max_abs_error"]),
+         "< 1e-5", v7_20["permutation_pass"]],
+    ]
+
+    cal = A["calibration"]
+    vs_target = A["amplitude_match"]["vs_target_relative_differences"]
+    a_cal_rows = [
+        ["ppWave Type N", "Omega=1.3", _num(cal["target_mean"]), "0%",
+         _stat(A["group_stats"]["ppWave"]["dipole_cv"]), _pct(vs_target["ppWave"])],
+        ["Kasner Type D", _num(cal["kasnerD"]["rho"]), _num(cal["kasnerD"]["mean"]),
+         _pct(cal["kasnerD"]["relative_difference"]),
+         _stat(A["group_stats"]["KasnerD"]["dipole_cv"]), _pct(vs_target["KasnerD"])],
+    ]
+    if "kasnerI_initial_best" in cal:
+        initial_i = cal["kasnerI_initial_best"]
+        a_cal_rows.append([
+            "Kasner Type I（初选最近 6 种子）", _num(initial_i["rho"]),
+            _num(initial_i["mean"]), _pct(initial_i["relative_difference"]),
+            "-", "-",
+        ])
+    a_cal_rows.append([
+        "Kasner Type I（最终幅值修正）", _num(cal["kasnerI"]["rho"]),
+        _num(cal["kasnerI"]["mean"]), _pct(cal["kasnerI"]["relative_difference"]),
+        _stat(A["group_stats"]["KasnerI"]["dipole_cv"]), _pct(vs_target["KasnerI"]),
+    ])
+
+    a_kind_order = ("Mink", "ppWave", "KasnerI", "KasnerD")
+    a_names = {"Mink": "Mink Type O", "ppWave": "ppWave Type N",
+               "KasnerI": "Kasner Type I", "KasnerD": "Kasner Type D"}
+    a_group_rows = []
+    for kind in a_kind_order:
+        g = A["group_stats"][kind]
+        row = [
+            a_names[kind], _num(g["param"]), _stat(g["chain_chi2"]),
+            _stat(g["dipole_cv"]), _stat(g["petrov_skew"]),
+            _stat(g["log_gap_ratio"]),
+            *(_num(x) for x in g["mu_ratio_mean"]),
+        ]
+        if kind == "KasnerD":
+            row.extend([_stat(g["v3_axis"]), _stat(g["v4_axis"]), _pct(g["v4_over_v3_rate"])])
+        else:
+            row.extend(["-", "-", "-"])
+        a_group_rows.append(row)
+
+    pair_order = (
+        ("ppWave_vs_KasnerI", "Type N vs Type I"),
+        ("ppWave_vs_KasnerD", "Type N vs Type D"),
+        ("KasnerI_vs_KasnerD", "Type I vs Type D"),
+    )
+    a_pair_rows = []
+    for key, label in pair_order:
+        p = A["pairwise_tests"][key]
+        a_pair_rows.append([
+            label, _pct(p["accuracy"]), f"{p['correct']}/{p['total']}",
+            _num(p["cohen_d"]), _num(p["welch_p"]),
+        ])
+    four = A["four_class"]
+    a_cm_rows = [[label] + list(row) for label, row in zip(four["classes"], four["confusion_matrix"])]
+
+    b_rows = []
+    for tag in ["Mink"] + [f"r{r0:.1f}" for r0 in B["r0_values"]]:
+        g = B["group_stats"][tag]
+        row = [
+            "Mink 对照" if tag == "Mink" else "Schwarzschild",
+            "-" if tag == "Mink" else _num(g["param"]),
+            _stat(g["chain_chi2"]), _stat(g["dipole_cv"]),
+            _stat(g["petrov_skew"]), _stat(g["log_gap_ratio"]),
+            *(_num(x) for x in g["mu_ratio_mean"]),
+        ]
+        if tag == "Mink":
+            row.extend(["-", "-", "-", "-", "-"])
+        else:
+            row.extend([
+                _num(g["delta_weyl"]), _num(g["theory"]["W_theory"]),
+                _stat(g["v3_axis"]), _stat(g["v4_axis"]), _pct(g["v4_over_v3_rate"]),
+            ])
+        b_rows.append(row)
+    tide = B["tide_law"]
+    tide_rows = [
+        ["幂律指数 p（Delta_Weyl ~ r0^-p）", _num(tide["power_fit"]["p"])],
+        ["幂律拟合 R2 / 正信号点数", f"{_num(tide['power_fit']['r2'])} / {tide['power_fit']['n_positive']}"],
+        ["幂律前因子", _num(tide["power_fit"]["prefactor"])],
+        ["对 M*tau^2/r0^3 线性斜率 / 截距 / R2",
+         f"{_num(tide['linear_fit']['slope'])} / {_num(tide['linear_fit']['intercept'])} / {_num(tide['linear_fit']['r2'])}"],
+        ["过原点线性斜率 / R2",
+         f"{_num(tide['origin_fit']['slope'])} / {_num(tide['origin_fit']['r2'])}"],
+        ["广义相对论理论指数", _num(tide["theoretical_p"])],
+    ]
+
+    sc = C["scaling"]
+    c_scale_rows = []
+    for n, _count in [(cfg["n"], cfg["samples_per_universe"]) for cfg in sc["configs"]]:
+        s = sc["by_n"][str(n)]
+        c_scale_rows.append([
+            str(n), str(s["samples_per_universe"]),
+            _stat(s["flat_dipole_cv"]), _stat(s["wave_dipole_cv"]),
+            _num(s["snr"]), _num(s["delta_unbiased"]),
+        ])
+    ff = sc["fits"]["flat_fit"]
+    sf = sc["fits"]["snr_fit"]
+    df = sc["fits"]["delta_unbiased"]
+    c_fit_rows = [
+        ["平直底噪 mu_flat ~ n^-gamma", _num(ff["gamma"]), _num(ff["r2"]), _num(ff["prefactor"])],
+        ["SNR ~ n^beta", _num(sf["beta"]), _num(sf["r2"]), _num(sf["prefactor"])],
+        ["去偏平台 Delta_unbiased（均值/标准差/CV）",
+         f"{_num(df['mean'])} / {_num(df['std'])} / {_num(df['cv'])}",
+         _num(df["log_n_slope"]), _num(df["spearman_n"])],
+    ]
+    ax20 = sc["n20000_axis_locking"]
+    c_axis_rows = [
+        ["abs(corr(v1, y_W))", _stat(ax20["v1_y"])],
+        ["abs(corr(v2, z_W))", _stat(ax20["v2_z"])],
+        ["abs(corr(v3, x_W))", _stat(ax20["v3_x"])],
+    ]
+
+    uni = C["universal_law"]
+    u_point_rows = []
+    for p in uni["points"]:
+        theory = p["theory"]
+        u_point_rows.append([
+            p["label"], _num(p["param"]), str(p["samples"]),
+            *(_num(x) for x in theory["eigenvalues"]),
+            _num(theory["tau_half"]), _num(theory["W_theory"]),
+            _num(p["mu_obs"]), _num(p["delta_weyl"]),
+            _num(p["slope_delta_over_W"]),
+        ])
+    pow_u = uni["power_fit"]
+    u_fit_rows = [
+        ["全局线性 Delta = a W_theory + b（a / b / R2）",
+         f"{_num(uni['linear_fit']['slope'])} / {_num(uni['linear_fit']['intercept'])} / {_num(uni['linear_fit']['r2'])}"],
+        ["过原点线性斜率 / R2",
+         f"{_num(uni['origin_fit']['slope'])} / {_num(uni['origin_fit']['r2'])}"],
+        ["幂律指数 alpha / kappa_univ / log-R2",
+         f"{_num(pow_u['alpha'])} / {_num(pow_u['kappa_univ'])} / {_num(pow_u['log_r2'])}"],
+        ["幂律正信号点数 / 总工作点数", f"{pow_u['n_positive']} / {pow_u['n_total']}"],
+        ["Spearman(W_theory, Delta_Weyl)", _num(uni["spearman"])],
+    ]
+    family_rows = [
+        [family, _stat(pair)] for family, pair in uni["family_slopes"].items()
+    ]
+
+    tables = "\n\n".join([
+        "### 表 0：前置硬闸门审计\n\n"
+        "说明：光学测地线参考解独立优化脚本规定的 5 模 × 16 点 Gauss-Legendre 离散变分泛函。\n\n"
+        + _table(["审计项", "实测值", "闸门", "是否通过"], gate_rows),
+        "### 表 1A：n=10000 真空等幅标定\n\n"
+        "说明：目标 A* 为 8 个独立 ppWave Omega=1.3 样本的均值；Kasner 参数由 6 个固定种子二分搜索。\n\n"
+        + _table(["标定对象", "参数", "6 种子标定均值", "标定相对目标差",
+                  "最终 14 样本 dipole_cv", "最终相对目标差"], a_cal_rows),
+        "### 表 1B：n=10000 四级真空天梯完整统计\n\n"
+        "说明：每类 14 个独立菱形；mu 比值为三主特征值逐样本除以自身均值后的组均值。\n\n"
+        + _table(["宇宙", "参数", "chain_chi2", "dipole_cv", "petrov_skew", "log_gap_ratio",
+                  "mu1/bar", "mu2/bar", "mu3/bar", "v3 轴向相关", "v4 轴向相关", "v4>v3"],
+                 a_group_rows),
+        "### 表 1C：严格等幅真空两两盲测\n\n"
+        "说明：5-fold 仅用训练折确定阈值，特征为 petrov_skew。\n\n"
+        + _table(["比较", "准确率", "正确数", "Cohen d", "Welch p"], a_pair_rows),
+        f"### 表 1D：四级真空 5-fold kNN 混淆矩阵（准确率 {_pct(four['accuracy'])}）\n\n"
+        + _table(["真实/预测"] + four["classes"], a_cm_rows),
+        "### 表 2A：n=8000 史瓦西 M/r^3 潮汐扫描完整统计\n\n"
+        "说明：M=1，tau_half=2.5；Delta_Weyl = sqrt(max(0, mu_obs^2 - mu_flat^2))。\n\n"
+        + _table(["时空", "r0", "chain_chi2", "dipole_cv", "petrov_skew", "log_gap_ratio",
+                  "mu1/bar", "mu2/bar", "mu3/bar", "Delta_Weyl", "W_theory",
+                  "v3-dr", "v4-dr", "v4>v3"], b_rows),
+        "### 表 2B：史瓦西反立方潮汐拟合\n\n"
+        + _table(["拟合/理论项", "数值"], tide_rows),
+        "### 表 3A：V7_jac_parity 从 n=2000 到 n=20000 渐近标度\n\n"
+        + _table(["n", "每宇宙样本", "平直 dipole_cv", "ppWave dipole_cv", "SNR", "Delta_unbiased"],
+                 c_scale_rows),
+        "### 表 3B：标度幂律与去偏平台\n\n"
+        + _table(["拟合项", "主要数值", "R2/斜率", "前因子/Spearman"], c_fit_rows),
+        "### 表 3C：n=20000 三轴偏振锁定\n\n"
+        + _table(["轴观测量", "均值+/-标准差"], c_axis_rows),
+        "### 表 3D：五类爱因斯坦时空 11 个工作点\n\n"
+        "说明：E1/E2/E3 为解析电外尔中心本征值；W_theory = tau^2 sqrt((E1^2+E2^2+E3^2)/3)。\n\n"
+        + _table(["工作点", "参数", "样本数", "E1", "E2", "E3", "tau_half",
+                  "W_theory", "mu_obs", "Delta_Weyl", "Delta/W"], u_point_rows),
+        "### 表 3E：普适坍缩定律拟合\n\n"
+        + _table(["拟合项", "数值"], u_fit_rows),
+        "### 表 3F：各时空 Delta_Weyl/W_theory 斜率\n\n"
+        + _table(["时空族", "Delta/W 均值+/-标准差"], family_rows),
+    ])
+
+    a_diff = A["amplitude_match"]["max_pairwise_relative_difference"]
+    pn_i = A["pairwise_tests"]["ppWave_vs_KasnerI"]
+    pn_d = A["pairwise_tests"]["ppWave_vs_KasnerD"]
+    pi_d = A["pairwise_tests"]["KasnerI_vs_KasnerD"]
+    gA = A["group_stats"]
+    diagnosis = "\n".join([
+        "### 1. 真空等幅 Type O/N/I/D 天梯",
+        f"- 最终三类真空的 dipole_cv 均值分别为 ppWave={_num(gA['ppWave']['dipole_cv'][0])}、"
+        f"Kasner I={_num(gA['KasnerI']['dipole_cv'][0])}、Kasner D={_num(gA['KasnerD']['dipole_cv'][0])}，"
+        f"最大两两相对差 {_pct(a_diff)}，通过严格 5% 等幅闸门；"
+        f"6 种子标定均值与 8 样本目标 A*={_num(cal['target_mean'])} 的偏差均在 5% 内。",
+        *(([f"- 幅值修正追溯：初选 Kasner I 最近 6 种子 trial 为 rho={_num(cal['kasnerI_initial_best']['rho'])}；"
+            f"为避免最终 14 样本漂移，从同一二分轨迹改用 rho={_num(cal['kasnerI']['rho'])}（其 6 种子偏差仍为 "
+            f"{_pct(cal['kasnerI']['relative_difference'])}），只重跑 Kasner I 最终组，最终最大两两差降至 {_pct(a_diff)}。"])
+           if "kasnerI_initial_best" in cal else []),
+        f"- `petrov_skew` 的组均值呈现清楚的符号层级：ppWave Type N={_num(gA['ppWave']['petrov_skew'][0])}，"
+        f"Kasner Type I={_num(gA['KasnerI']['petrov_skew'][0])}，"
+        f"Kasner Type D={_num(gA['KasnerD']['petrov_skew'][0])}。"
+        f"Type N vs Type I 与 Type N vs Type D 的 5-fold 准确率均为 "
+        f"{_pct(pn_i['accuracy'])}/{_pct(pn_d['accuracy'])}，Cohen d={_num(pn_i['cohen_d'])}/{_num(pn_d['cohen_d'])}。",
+        f"- 关键失败点在 Type I vs Type D：`petrov_skew` 仅 {_pct(pi_d['accuracy'])}、"
+        f"Cohen d={_num(pi_d['cohen_d'])}、Welch p={_num(pi_d['welch_p'])}，未形成统计显著分离。"
+        f"四类 kNN 总体准确率仅 {_pct(four['accuracy'])}，混淆矩阵中 Type I 与 Type D 大量互判，"
+        "说明单独的 `petrov_skew` 不能完成完整四级彼得罗夫分类。",
+        f"- Type D 径向轴仍非常干净：Kasner D 的 abs(corr(v3, x))={_num(gA['KasnerD']['v3_axis'][0])}，"
+        f"abs(corr(v4, x))={_num(gA['KasnerD']['v4_axis'][0])}，v4>v3 发生率 {_pct(gA['KasnerD']['v4_over_v3_rate'])}。"
+        "因此“主特征向量顺序稳定 + Type I/D 标量偏度重叠”同时成立，不能把轴向成功误写成四级标量分类成功。",
+        "",
+        "### 2. 史瓦西外视界 M/r^3 潮汐律",
+        f"- 四个黑洞档的 chain_chi2 为 "
+        + "/".join(_num(B['group_stats'][f'r{r0:.1f}']['chain_chi2'][0]) for r0 in B["r0_values"])
+        + f"，与平直对照 {_num(B['group_stats']['Mink']['chain_chi2'][0])} 同量级，未见里奇标量污染，符合真空外视界。",
+        f"- 正信号三项得到 Delta_Weyl ~ r0^-({_num(tide['power_fit']['p'])})，拟合 R2={_num(tide['power_fit']['r2'])}，"
+        f"与 M/r^3 理论指数 3.0 高度一致；对 M*tau^2/r0^3 的四点线性 R2={_num(tide['linear_fit']['r2'])}，"
+        f"过原点 R2={_num(tide['origin_fit']['r2'])}。",
+        f"- 必须保留的限制：r0=8.0 时观测均值 {_num(B['group_stats']['r8.0']['dipole_cv'][0])} 低于平直底噪 "
+        f"{_num(B['group_stats']['Mink']['dipole_cv'][0])}，按定义 Delta_Weyl=0。因此幂律实际由 3 个正信号点拟合，"
+        "r0=8.0 是探测下限截零数据；这支持反立方趋势，但不能宣称四点都独立测到了信号。",
+        f"- 纯组合径向锁定随距离增大而单调减弱，但主方向不翻转：abs(corr(v3,dr_local)) 从 r0=4.0 的 "
+        f"{_num(B['group_stats']['r4.0']['v3_axis'][0])} 降到 r0=8.0 的 {_num(B['group_stats']['r8.0']['v3_axis'][0])}，"
+        "且所有档 v4>v3=0，径向主方向稳定落在 v3。与此形成对照，本实验的 `petrov_skew` 在 Schwarzschild 上"
+        "接近 0 到弱正值，没有复现 Kasner Type D 的强负偏度；这说明该离散标量对“真空 Type D 的唯一轴强度”"
+        "并非时空无关，是 Exp 10 暴露出的真实模型依赖。",
+        "",
+        "### 3. n=20000 标度与三轴锁定",
+        f"- 平直底噪 mu_flat(n) ~ n^-({_num(ff['gamma'])})（R2={_num(ff['r2'])}），逼近顺序统计 1/sqrt(n) 的预期衰减；"
+        f"SNR ~ n^({_num(sf['beta'])})（R2={_num(sf['r2'])}），从 n=2000 的 {_num(sc['by_n']['2000']['snr'])} "
+        f"升到 n=20000 的 {_num(sc['by_n']['20000']['snr'])}。",
+        f"- 去偏净信号从 n=2000 的 {_num(df['values'][0])} 升至 n=20000 的 {_num(df['values'][-1])}，"
+        f"平台均值 {_num(df['mean'])}、CV={_num(df['cv'])}、对数斜率 {_num(df['log_n_slope'])}；存在有限样本上升而非完全平坦，"
+        "但与 SNR 的快速抬升不再同比例，表明主要收益来自底噪压低与矩阵分辨率提升。",
+        f"- n=20000 三轴锁定分别为 abs(corr(v1,y_W))={_num(ax20['v1_y'][0])}、"
+        f"abs(corr(v2,z_W))={_num(ax20['v2_z'][0])}、abs(corr(v3,x_W))={_num(ax20['v3_x'][0])}；"
+        f"单样本特征耗时 {_num(v7_20['feature_sec'])} s，峰值显存 {_num(v7_20['peak_gpu_memory_gb'])} GB。",
+        "",
+        "### 4. 五宇宙普适外尔坍缩定律",
+        f"- 11 个工作点中 10 个 Delta_Weyl>0，得到幂指数 alpha={_num(pow_u['alpha'])}、"
+        f"kappa_univ={_num(pow_u['kappa_univ'])}、log-R2={_num(pow_u['log_r2'])}；全局线性 R2={_num(uni['linear_fit']['r2'])}、"
+        f"过原点 R2={_num(uni['origin_fit']['r2'])}、Spearman={_num(uni['spearman'])}。",
+        "- 结论是“近线性指数具有跨时空普适性，但统一常数斜率并不严格成立”。各时空族 Delta/W 均值分别为："
+        + "；".join(
+            f"{fam}={_num(pair[0])}+/-{_num(pair[1])}" for fam, pair in uni["family_slopes"].items()
+        ) + "。",
+        "- Kasner D 与 Kasner I 的斜率约 0.45，ppWave 约 0.29，Nariai 约 0.24，Schwarzschild 约 0.22 且随弱信号档"
+        "波动最大。统一线性拟合的截距为正，说明弱信号截零、离散核饱和和不同彼得罗夫类型的谱响应差异共同造成非普适偏差；"
+        "不能把 log-R2≈0.93 写成严格守恒定律。",
+    ])
+
+    return _shell(
+        "Exp 10 战报：严格等幅真空彼得罗夫四级、史瓦西 M/r^3 潮汐律、n=20000 标度与五宇宙外尔坍缩",
+        f"- 阶段 A：n=10000，Type O/N/I/D 各 14 个独立菱形；三类真空最终幅值最大相对差 {_pct(a_diff)}。\n"
+        f"- 阶段 B：n=8000，Schwarzschild r0={B['r0_values']} 与 Mink 各 12 个菱形；\n"
+        f"- 阶段 C：Mink/ppWave 标度 n={data['configs']['C_scales']}；另补 11 个工作点检验五类爱因斯坦时空普适律。",
+        f"- 光学测地线最大相对误差 {_num(opt['max_relative_error'])}；史瓦西传递性违例全部为 0；"
+        f"平直极限 chain_chi2={_stat(flat_gate['chain_chi2'])}。\n"
+        f"- V7_jac_parity：n=6000 对 Exp 09 原版误差 {_num(v7_6['max_abs_error'])}，"
+        f"n=20000 特征 {_num(v7_20['feature_sec'])} s / {_num(v7_20['peak_gpu_memory_gb'])} GB，"
+        f"置换误差 {_num(v7_20['permutation_max_abs_error'])}。",
+        tables, diagnosis, _timing(data),
+        _artifacts("exp10_schwarzschild_and_universal_law"), _finite_scan(data),
+    )
+
+
 RENDERERS = {
     "exp04": ("exp04_ppwave_weyl", "exp04_report.md", render_exp04),
     "exp05": ("exp05_ricci_weyl_orthogonal", "exp05_report.md", render_exp05),
@@ -1071,6 +1366,7 @@ RENDERERS = {
     "exp07": ("exp07_petrov_and_bbp_phase", "exp07_report.md", render_exp07),
     "exp08": ("exp08_vacuum_kasner_and_scaling_law", "exp08_report.md", render_exp08),
     "exp09": ("exp09_variance_and_parity_projection", "exp09_report.md", render_exp09),
+    "exp10": ("exp10_schwarzschild_and_universal_law", "exp10_report.md", render_exp10),
 }
 
 
