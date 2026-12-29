@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "Please cite this software using the metadata below."
+type: software
+title: "CausetKernel: Coordinate-Free Electric Weyl Tidal Spectroscopy and Discrete Petrov Classification in Four-Dimensional Causal Sets"
+abstract: "A reproducible causal-set closure package for coordinate-free electric-Weyl spectral observables, discrete Petrov invariants, curved-spacetime audits, publication figures, numerical verification, and arXiv source packaging."
+authors:
+  - family-names: Liang
+    given-names: Chenxu
+    affiliation: Independent Researcher
+version: 1.0.0
+date-released: 2026-12-30
+license: MIT
+repository-code: "https://github.com/Liangchenxu/CausetKernel"
+url: "https://github.com/Liangchenxu/CausetKernel"
+keywords:
+  - causal sets
+  - discrete gravity
+  - Weyl tensor
+  - Petrov classification
+  - spectral geometry
+  - causal-set curvature
+  - reproducible research

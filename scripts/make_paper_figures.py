@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime
 import json
 import math
 from pathlib import Path
@@ -82,14 +83,23 @@ def _save(fig: plt.Figure, stem: str, title: str) -> Tuple[Path, Path]:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     pdf = OUT_DIR / f"{stem}.pdf"
     png = OUT_DIR / f"{stem}.png"
-    metadata = {
+    common_metadata = {
         "Title": title,
         "Author": "Chenxu Liang",
         "Subject": "CausetKernel publication figure generated from finalized JSON",
         "Creator": "CausetKernel scripts/make_paper_figures.py",
     }
-    fig.savefig(pdf, format="pdf", bbox_inches="tight", metadata=metadata)
-    fig.savefig(png, format="png", dpi=300, bbox_inches="tight", metadata=metadata)
+    pdf_metadata = {
+        **common_metadata,
+        "CreationDate": datetime.datetime(
+            2026, 12, 30, 0, 0, 0, tzinfo=datetime.timezone.utc
+        ),
+        "ModDate": datetime.datetime(
+            2026, 12, 30, 0, 0, 0, tzinfo=datetime.timezone.utc
+        ),
+    }
+    fig.savefig(pdf, format="pdf", bbox_inches="tight", metadata=pdf_metadata)
+    fig.savefig(png, format="png", dpi=300, bbox_inches="tight", metadata=common_metadata)
     plt.close(fig)
     if pdf.stat().st_size == 0 or png.stat().st_size == 0:
         raise AssertionError(f"Empty figure output for {stem}")

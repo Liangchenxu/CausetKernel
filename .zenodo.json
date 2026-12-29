@@ -1,0 +1,32 @@
+{
+  "title": "CausetKernel: Coordinate-Free Electric Weyl Tidal Spectroscopy and Discrete Petrov Classification in Four-Dimensional Causal Sets",
+  "upload_type": "software",
+  "publication_date": "2026-12-30",
+  "version": "v1.0.0",
+  "creators": [
+    {
+      "name": "Liang, Chenxu",
+      "affiliation": "Independent Researcher"
+    }
+  ],
+  "description": "CausetKernel v1.0.0 provides a reproducible causal-set analysis pipeline for coordinate-free electric-Weyl tidal spectroscopy, discrete Petrov invariants, curved-spacetime numerical audits, experiment reports, publication figures, a verified LaTeX manuscript source, and an arXiv/Overleaf source bundle.",
+  "access_right": "open",
+  "license": "mit",
+  "language": "eng",
+  "keywords": [
+    "causal sets",
+    "discrete gravity",
+    "electric Weyl tensor",
+    "Petrov classification",
+    "spectral geometry",
+    "causal-set curvature",
+    "reproducible research"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "https://github.com/Liangchenxu/CausetKernel",
+      "relation": "isSupplementTo",
+      "scheme": "url"
+    }
+  ]
+}
