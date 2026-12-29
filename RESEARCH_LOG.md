@@ -690,3 +690,15 @@ Nariai 的径向轴主要落在 v4，Kasner D 主要落在 v3，证实两类 Typ
 - 史瓦西 n=15000 强场：petrov_skew=-0.3221+/-0.2679，Delta/mu_flat=1.729；对同幅值 ppWave 盲测准确率=67.857%。
 - Kasner 圆：u=4 vs u=1 盲测准确率 64.286%，Cohen d=0.8522，Welch p=0.04208；四类真空混淆矩阵准确率 58.929%。
 - 总耗时 3663.9 s；显存峰值 2.507 GB。
+<!-- EXP12_RESULTS -->
+### Exp 12 — 投稿前审稿人防弹实验：Binet BVP、连续 eta、J3、5 点史瓦西、Boost 与 CST/Eichhorn 基线
+
+- 完整战报：`reports/exp12_report.md`；原始数据：`results/exp12_referee_proofing_closure/summary.json`。
+- Binet 独立审计：50 对最大相对误差 4.103e-16；首次积分涨落 6.921e-15。
+- 连续极限：eta_Jac^cont=0.8804+/-0.1580；Mink CV=0.0048。
+- J3 去偏：u=4=-0.1053，u=2=-0.6486，u=1=-0.9438。
+- 史瓦西 5 点：p=1.3068，R2=0.9296；对 CV_geom 过原点 R2=-0.1697。
+- Boost：Mink ANOVA p(dip)=0.7254；ppWave Doppler 对数斜率=2.0250（理论 2）。
+- CST/Eichhorn：Mink d_MM=3.9942；ppWave/KasnerD V7 盲测=91.667%。
+- 共形 3×3：n=15000 orthogonal_W_perp Omega R2=0.7246（Exp09=0.5783）。
+- 累计样本计算耗时 7378.6 s；显存峰值 2.507 GB。

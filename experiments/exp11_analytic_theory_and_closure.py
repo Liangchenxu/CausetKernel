@@ -292,10 +292,22 @@ def _reference_optical_20x64(xa: np.ndarray, xb: np.ndarray, M: float = 1.0) -> 
     s = 0.5 * (nodes + 1.0)
     w = 0.5 * weights
     K = 20
-    k = np.arange(1, K + 1, dtype=np.float64)
-    ks = math.pi * k
-    sinm = np.sin(math.pi * s[:, None] * k[None, :])
-    cosm = np.cos(math.pi * s[:, None] * k[None, :])
+    cheb_x = 2.0 * s - 1.0
+    T = np.zeros((len(s), K), dtype=np.float64)
+    dT = np.zeros_like(T)
+    for k in range(K):
+        coef = np.zeros(k + 1, dtype=np.float64)
+        coef[-1] = 1.0
+        T[:, k] = np.polynomial.chebyshev.chebval(cheb_x, coef)
+        dT[:, k] = 2.0 * np.polynomial.chebyshev.chebval(
+            cheb_x, np.polynomial.chebyshev.chebder(coef)
+        )
+    sinm = s[:, None] * (1.0 - s[:, None]) * T
+    cosm = (
+        (1.0 - 2.0 * s[:, None]) * T
+        + s[:, None] * (1.0 - s[:, None]) * dT
+    )
+    ks = np.ones(K, dtype=np.float64)
     delta = xb - xa
     L = float(np.linalg.norm(delta))
     e1 = delta / L

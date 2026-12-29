@@ -55,7 +55,9 @@ __all__ = [
     "synge_general_2sigma",
     "sprinkle_general_ppwave_4d",
     "sprinkle_conformal_ds_ppwave_4d",
+    "sprinkle_conformal_ds_ppwave_4d_chunked",
     "sprinkle_ppwave_diamond_4d_chunked",
+    "sprinkle_boosted_ppwave_diamond_4d",
 ]
 
 DEFAULT_DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
@@ -602,5 +604,124 @@ def sprinkle_ppwave_diamond_4d_chunked(
         "x_tilde": x, "y_tilde": y,
         "x_lab": x_lab, "y_lab": y_lab,
         "z": (v - u) / math.sqrt(2.0),
+    }
+    return D_np, coords
+
+
+def sprinkle_conformal_ds_ppwave_4d_chunked(
+    n: int,
+    alpha: float = 0.0,
+    omega_W: float = 0.0,
+    theta: float = 0.0,
+    seed: int = 42,
+    device: Optional[str] = None,
+    check: bool = True,
+    chunk: int = 512,
+) -> Tuple[np.ndarray, Dict[str, np.ndarray]]:
+    """Chunked exact conformal ``dS4 x pp-wave`` causal diamond."""
+    if n < 2:
+        raise ValueError("n must be >= 2")
+    alpha, omega_W = float(alpha), float(omega_W)
+    if not (0.0 <= alpha <= 0.65):
+        raise ValueError("alpha must satisfy 0 <= alpha <= 0.65")
+    if not (0.0 <= omega_W <= OMEGA_MAX):
+        raise ValueError(f"omega_W must satisfy 0 <= omega_W <= {OMEGA_MAX}")
+    rng = np.random.default_rng(seed)
+    pts = _conformal_rejection_sample(n, alpha, omega_W, rng, theta=theta)
+    u, v, x, y, x_lab, y_lab = (pts[:, i] for i in range(6))
+    use_gpu = torch.cuda.is_available() and (device is None or str(device) != "cpu")
+    dev = torch.device("cuda" if use_gpu else "cpu")
+    D = torch.zeros((n, n), dtype=torch.bool, device=dev)
+    u_t = torch.as_tensor(u, dtype=torch.float64, device=dev)
+    v_t = torch.as_tensor(v, dtype=torch.float64, device=dev)
+    x_t = torch.as_tensor(x, dtype=torch.float64, device=dev)
+    y_t = torch.as_tensor(y, dtype=torch.float64, device=dev)
+    for start in range(0, n, int(chunk)):
+        stop = min(start + int(chunk), n)
+        block = _synge_2sigma_rows_torch(u_t, v_t, x_t, y_t, omega_W, start, stop)
+        du = u_t[None, :] - u_t[start:stop, None]
+        D[start:stop] = (du > 0.0) & (block < 0.0)
+    D = torch.triu(D, diagonal=1)
+    D_np = D.cpu().numpy().astype(bool, copy=False)
+    if check:
+        Db = torch.as_tensor(D_np, device=dev, dtype=torch.bool)
+        Df = Db.to(torch.float32)
+        torch.backends.cuda.matmul.allow_tf32 = False
+        for start in range(0, n, int(chunk)):
+            stop = min(start + int(chunk), n)
+            bad = ((Df[start:stop] @ Df) > 0) & (~Db[start:stop])
+            if bool(bad.any().item()):
+                raise AssertionError("conformal causal matrix is not transitive")
+    eta = -1.0 - alpha + alpha * (u + v)
+    phi = (1.0 - alpha) / np.abs(eta)
+    coords = {
+        "u": u, "v": v, "x": x, "y": y,
+        "x_tilde": x, "y_tilde": y,
+        "x_lab": x_lab, "y_lab": y_lab,
+        "z": (v - u) / math.sqrt(2.0), "eta": eta, "phi": phi,
+    }
+    return D_np, coords
+
+
+def sprinkle_boosted_ppwave_diamond_4d(
+    n: int,
+    omega: float = 0.85,
+    eta_boost: float = 0.0,
+    seed: int = 42,
+    device: Optional[str] = None,
+    check: bool = True,
+    chunk: int = 512,
+) -> Tuple[np.ndarray, Dict[str, np.ndarray]]:
+    """Exact Lorentz-boosted pp-wave diamond in original Brinkmann coords.
+
+    The unboosted diamond is sampled exactly, then null coordinates are mapped
+    by ``u -> exp(eta) u`` and ``v -> exp(-eta) v``.  The metric frequency in
+    the original Brinkmann frame stays ``omega``, while the boosted diamond
+    samples the effective frequency ``omega * exp(eta)``.  Causality is
+    evaluated row-wise with the exact Synge world function.
+    """
+    if n < 2:
+        raise ValueError("n must be >= 2")
+    omega = float(omega)
+    eta_boost = float(eta_boost)
+    if not (0.0 <= omega <= OMEGA_MAX):
+        raise ValueError(f"omega must satisfy 0 <= omega <= {OMEGA_MAX}")
+    rng = np.random.default_rng(seed)
+    pts0 = _rejection_sample(n, omega, rng, theta=0.0)
+    scale_u = math.exp(eta_boost)
+    scale_v = math.exp(-eta_boost)
+    u = pts0[:, 0] * scale_u
+    v = pts0[:, 1] * scale_v
+    x, y = pts0[:, 2], pts0[:, 3]
+    use_gpu = torch.cuda.is_available() and (device is None or str(device) != "cpu")
+    dev = torch.device("cuda" if use_gpu else "cpu")
+    D = torch.zeros((n, n), dtype=torch.bool, device=dev)
+    u_t = torch.as_tensor(u, dtype=torch.float64, device=dev)
+    v_t = torch.as_tensor(v, dtype=torch.float64, device=dev)
+    x_t = torch.as_tensor(x, dtype=torch.float64, device=dev)
+    y_t = torch.as_tensor(y, dtype=torch.float64, device=dev)
+    for start in range(0, n, int(chunk)):
+        stop = min(start + int(chunk), n)
+        block = _synge_2sigma_rows_torch(u_t, v_t, x_t, y_t, omega, start, stop)
+        du = u_t[None, :] - u_t[start:stop, None]
+        D[start:stop] = (du > 0.0) & (block < 0.0)
+    D = torch.triu(D, diagonal=1)
+    D_np = D.cpu().numpy().astype(bool, copy=False)
+    if check:
+        Db = torch.as_tensor(D_np, device=dev, dtype=torch.bool)
+        Df = Db.to(torch.float32)
+        torch.backends.cuda.matmul.allow_tf32 = False
+        for start in range(0, n, int(chunk)):
+            stop = min(start + int(chunk), n)
+            bad = ((Df[start:stop] @ Df) > 0) & (~Db[start:stop])
+            if bool(bad.any().item()):
+                raise AssertionError("boosted causal matrix is not transitive")
+    coords = {
+        "u": u, "v": v, "x": x, "y": y,
+        "x_tilde": x, "y_tilde": y,
+        "x_lab": pts0[:, 4], "y_lab": pts0[:, 5],
+        "z": (v - u) / math.sqrt(2.0),
+        "eta_boost": np.full(n, eta_boost, dtype=np.float64),
+        "omega_eff": np.full(n, omega * scale_u, dtype=np.float64),
     }
     return D_np, coords

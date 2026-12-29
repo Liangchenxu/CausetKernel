@@ -150,6 +150,7 @@ def _artifacts(experiment_dir: str) -> List[str]:
         "exp09_variance_and_parity_projection": "experiments/exp09_variance_and_parity_projection.py",
         "exp10_schwarzschild_and_universal_law": "experiments/exp10_schwarzschild_and_universal_law.py",
         "exp11_analytic_theory_and_closure": "experiments/exp11_analytic_theory_and_closure.py",
+        "exp12_referee_proofing_closure": "experiments/exp12_referee_proofing_closure.py",
     }[experiment_dir]
     paths = [code, "RESEARCH_LOG.md", f"results/{experiment_dir}/summary.json"]
     paths.extend(
@@ -1625,6 +1626,225 @@ def render_exp11(data: Dict[str, Any]) -> str:
     )
 
 
+def render_exp12(data: Dict[str, Any]) -> str:
+    m0, A, B = data["module0"], data["moduleA"], data["moduleB"]
+    C, D, E = data["moduleC"], data["moduleD"], data["moduleE"]
+    audit = m0["audit"]
+    audit_rows = [
+        ["独立 Binet BVP 最大相对误差", _num(audit["max_relative_error"]), "< 1e-10", audit["pass"]],
+        ["Binet 首次积分相对涨落", _num(audit["max_first_integral_fluctuation"]), "< 1e-11", audit["pass"]],
+        ["连续 Mink dipole_cv（N_bg=1e5）", _num(m0["points"][0]["dipole_cv_cont"][0]), "< 0.005", m0["mink_noise_pass"]],
+    ]
+    m0_rows = []
+    for p in m0["points"]:
+        m0_rows.append([
+            p["kind"], _num(p["omega"]), _num(p["eta0"]),
+            _stat(p["dipole_cv_cont"]), _num(p["cv_geom"]),
+            _stat(p["eta_jac_cont"]), _stat(p["petrov_skew_cont"]), _stat(p["J3_cont"]),
+        ])
+    a_rows = []
+    for label in ("Mink", "ppWave_C", "KasnerI_u4", "KasnerI_u2", "KasnerD_u1"):
+        g = A["group_stats"][label]
+        deb = g["J3_debiased"]
+        a_rows.append([
+            label, _stat(g["dipole_cv"]), _stat(g["petrov_skew"]), _stat(g["J3"]),
+            f"{_num(deb['estimate'])} [{_num(deb['ci95'][0])}, {_num(deb['ci95'][1])}]",
+            _num(g["J3_theory"]), _stat(g["I2"]), _stat(g["I3"]),
+        ])
+    a_pair_rows = []
+    for key, label in (
+        ("TypeN_vs_TypeI", "Type N vs Type I u=4"),
+        ("TypeI_vs_TypeD", "Type I u=4 vs Type D u=1"),
+        ("TypeN_vs_TypeD", "Type N vs Type D u=1"),
+    ):
+        for feat in ("J3", "petrov_skew"):
+            p = A["pairwise_tests"][key][feat]
+            a_pair_rows.append([
+                label, feat, _pct(p["accuracy"]), f"{p['correct']}/{p['total']}",
+                _num(p["cohen_d"]), _num(p["welch_p"]),
+            ])
+    b_rows = []
+    for r0 in B["r0_values"]:
+        g = B["group_stats"][f"r{r0:.2f}"]
+        deb = g["J3_debiased"]
+        b_rows.append([
+            _num(r0), _stat(g["chain_chi2"]), _stat(g["dipole_cv"]), _num(g["Delta_Weyl"]),
+            _num(g["W_theory"]), _num(g["CV_geom"]), _num(g["eta_jac"]),
+            _stat(g["J3"]), f"{_num(deb['estimate'])} [{_num(deb['ci95'][0])}, {_num(deb['ci95'][1])}]",
+            _stat(g["petrov_skew"]), _stat(g["v3_dr"]), _pct(g["v4_over_v3_rate"]),
+        ])
+    power = B["fits"]["power"]
+    b_fit_rows = [
+        ["幂律 p（95% CI）", f"{_num(power['p'])} [{_num(power['p_ci95'][0])}, {_num(power['p_ci95'][1])}]", _num(power["r2"])],
+        ["对 M*tau^2/r0^3 过原点线性", _num(B["fits"]["M_tau2_r3_origin"]["slope"]), _num(B["fits"]["M_tau2_r3_origin"]["r2"])],
+        ["对 CV_geom 过原点线性", _num(B["fits"]["CV_geom_origin"]["slope"]), _num(B["fits"]["CV_geom_origin"]["r2"])],
+    ]
+    c_mink_rows = []
+    for feat in ("chain_chi2", "dipole_cv", "J3"):
+        x = C["mink_anova"][feat]
+        c_mink_rows.append([
+            feat, *(_stat(x["by_eta"][key]) for key in ("-0.4", "+0.0", "+0.4")),
+            _num(x["f_stat"]), _num(x["p_value"]),
+        ])
+    c_dop_rows = []
+    for x in C["pp_doppler"]:
+        c_dop_rows.append([
+            _num(x["eta_boost"]), _num(x["omega_eff"]), _stat(x["dipole_cv"]),
+            _num(x["Delta_Weyl"]), _num(x["CV_geom"]), _num(x["prediction"]),
+            _num(x["ratio_obs_pred"]), _stat(x["J3"]), _stat(x["petrov_skew"]),
+        ])
+    d_base_rows = []
+    for label in ("Mink", "dS4", "ppWave", "KasnerD", "Nariai", "Schwarzschild"):
+        s = D["baseline_stats"][label]
+        d_base_rows.append([
+            label, _stat(s["d_mm"]), _stat(s["interval_sbdg_0.05"]), _stat(s["interval_sbdg_0.1"]),
+            _stat(s["chain_chi2"]), _stat(s["hasse_deg_mean"]), _stat(s["hasse_deg_cv"]),
+            _stat(s["hasse_lap_low5"]), _stat(s["hasse_lap_top5"]),
+            _stat(s["v7_050_dipole_cv"]), _stat(s["v7_050_J3"]), _stat(s["v7_050_petrov_skew"]),
+        ])
+    d_blind_rows = []
+    for pair, pdata in D["blind_comparisons"].items():
+        for set_name, v in pdata.items():
+            d_blind_rows.append([
+                pair, set_name, _pct(v["accuracy"]), f"{v['correct']}/{v['total']}", _num(v["cohen_d"]),
+            ])
+    d_ab_rows = []
+    for x in D["waist_frac_ablation"]:
+        d_ab_rows.append([
+            _num(x["waist_frac"]), _num(x["SNR_pp_vs_Mink"]), _num(x["SNR_Schw_vs_Mink"]),
+            _pct(x["pp_vs_KasnerD_J3_acc"]), _pct(x["pp_vs_KasnerD_petrov_acc"]),
+            _pct(x["Nariai_v4_gt_v3_rate"]), _stat(x["Nariai_v3_chi"]), _stat(x["Schwarz_v3_dr"]),
+        ])
+    e_cell_rows = []
+    for key, x in E["cell_stats"].items():
+        e_cell_rows.append([
+            key, _num(x["alpha"]), _num(x["omega"]), _stat(x["chain_chi2"]),
+            _stat(x["dipole_cv"]), _stat(x["J3"]), _stat(x["petrov_skew"]),
+        ])
+    e_dec_rows = []
+    for name in ("coupled_raw", "orthogonal_raw", "orthogonal_W_perp"):
+        x = E["decoders"][name]
+        e_dec_rows.append([
+            name, _num(x["alpha_r2"]), _num(x["omega_r2"]), _num(x["alpha_rmse"]),
+            _num(x["omega_rmse"]), _num(x["cross_alpha_pred_omega"]), _num(x["cross_omega_pred_alpha"]),
+        ])
+    tables = "\n\n".join([
+        "### 表 0：跨体系 Binet BVP 与连续核前置闸门\n\n"
+        + _table(["审计项", "实测值", "闸门", "是否通过"], audit_rows),
+        "### 表 1：零噪声连续极限 eta_Jac^cont（N_bg=100000, M_w=2500）\n\n"
+        + _table(["时空", "Omega", "eta0", "连续 dipole_cv", "CV_geom", "eta_Jac^cont", "petrov_skew_cont", "J3_cont"], m0_rows),
+        "### 表 2A：n=15000 Kasner 圆与 J3 去偏系综统计（每类 16）\n\n"
+        + _table(["宇宙", "dipole_cv", "petrov_skew", "单样本 J3", "J3_debiased [95% CI]",
+                  "理论 J3", "I2", "I3"], a_rows),
+        "### 表 2B：单样本 J3 与 petrov_skew 两两盲测\n\n"
+        + _table(["比较", "特征", "准确率", "正确数", "Cohen d", "Welch p"], a_pair_rows),
+        "### 表 3A：5 点全正史瓦西 M/r^3 定律（n=15000，每档 16）\n\n"
+        + _table(["r0", "chain_chi2", "dipole_cv", "Delta_Weyl", "W_theory", "CV_geom", "eta_Jac",
+                  "单样本 J3", "J3_debiased [95% CI]", "petrov_skew", "v3-dr", "v4>v3"], b_rows),
+        "### 表 3B：史瓦西潮汐拟合\n\n"
+        + _table(["拟合项", "斜率/指数", "R2"], b_fit_rows),
+        "### 表 4A：Minkowski boost 不变性零检验（n=10000，每档 12）\n\n"
+        + _table(["观测量", "eta=-0.4", "eta=0", "eta=+0.4", "ANOVA F", "p 值"], c_mink_rows),
+        "### 表 4B：ppWave 洛伦兹推进多普勒标度\n\n"
+        + _table(["eta_boost", "Omega_eff", "dipole_cv", "Delta_Weyl", "CV_geom", "理论预测",
+                  "观测/预测", "J3", "petrov_skew"], c_dop_rows),
+        "### 表 5A：六宇宙 CST 全基线 + Eichhorn 2026 + V7（n=10000，每类 12）\n\n"
+        + _table(["宇宙", "d_MM", "S_BD(0.05)", "S_BD(0.10)", "chain_chi2", "Hasse deg mean",
+                  "Hasse deg CV", "Hasse Lap low", "Hasse Lap top", "V7 dipole", "V7 J3", "V7 skew"], d_base_rows),
+        "### 表 5B：基线与 V7 的 5-fold 盲测对决\n\n"
+        + _table(["比较", "特征组", "准确率", "正确数", "Cohen d"], d_blind_rows),
+        "### 表 5C：waist_frac 敏感性消融（复用同一批 72 个菱形）\n\n"
+        + _table(["waist_frac", "SNR pp/Mink", "SNR Schw/Mink", "J3 盲测 pp/Kas", "skew 盲测 pp/Kas",
+                  "Nariai v4>v3", "Nariai v3-chi", "Schwarz v3-dr"], d_ab_rows),
+        "### 表 6A：n=15000 共形 3×3 格点完整统计\n\n"
+        + _table(["格点", "alpha", "Omega_W", "chain_chi2", "dipole_cv", "J3", "petrov_skew"], e_cell_rows),
+        "### 表 6B：n=15000 共形 Ricci-Weyl 正交解码\n\n"
+        + _table(["解码器", "R2(alpha)", "R2(Omega_W)", "RMSE(alpha)", "RMSE(Omega_W)",
+                  "串扰 alpha<-Omega", "串扰 Omega<-alpha"], e_dec_rows),
+    ])
+    diagnosis = "\n".join([
+        "### 1. Binet 与连续极限",
+        f"- 20×64 Chebyshev 光学测地线与独立 equatorial Binet BVP 的 50 对最大相对误差为 "
+        f"{_num(audit['max_relative_error'])}，首次积分涨落 {_num(audit['max_first_integral_fluctuation'])}，"
+        "消除了 Exp 10/11 的变分自比自问题。",
+        f"- 连续极限 7 工作点给出 eta_Jac^cont={_num(m0['eta_jac_cont_summary'][0])}+/-{_num(m0['eta_jac_cont_summary'][1])}；"
+        f"Mink 连续底噪 dipole_cv={_num(m0['points'][0]['dipole_cv_cont'][0])}<0.005。"
+        "ppWave 三点 eta 约 1.0，Nariai 三点约 0.70–0.76，表明连续 Jaccard 核本身仍有时空依赖，"
+        "不能把单一 eta_Jac 当作严格常数。",
+        "",
+        "### 2. 三次不变量 J3 与 Kasner 圆",
+        f"- 去偏 J3 依次为 ppWave={_num(A['group_stats']['ppWave_C']['J3_debiased']['estimate'])}、"
+        f"u=4={_num(A['group_stats']['KasnerI_u4']['J3_debiased']['estimate'])}、"
+        f"u=2={_num(A['group_stats']['KasnerI_u2']['J3_debiased']['estimate'])}、"
+        f"u=1={_num(A['group_stats']['KasnerD_u1']['J3_debiased']['estimate'])}；"
+        f"理论值为 {_num(A['group_stats']['ppWave_C']['J3_theory'])}/"
+        f"{_num(A['group_stats']['KasnerI_u4']['J3_theory'])}/"
+        f"{_num(A['group_stats']['KasnerI_u2']['J3_theory'])}/"
+        f"{_num(A['group_stats']['KasnerD_u1']['J3_theory'])}。"
+        "单调方向正确；u=4 仍有向零压缩，u=1 已接近理论 -1。",
+        f"- Type I(u=4) vs Type D(u=1) 的 J3 盲测为 {_pct(A['pairwise_tests']['TypeI_vs_TypeD']['J3']['accuracy'])}，"
+        f"petrov_skew 为 {_pct(A['pairwise_tests']['TypeI_vs_TypeD']['petrov_skew']['accuracy'])}，"
+        f"两者 Cohen d 分别 {_num(A['pairwise_tests']['TypeI_vs_TypeD']['J3']['cohen_d'])}/"
+        f"{_num(A['pairwise_tests']['TypeI_vs_TypeD']['petrov_skew']['cohen_d'])}，均达到统计显著；"
+        "但与 Type N/Type D 的接近完美分离相比，Type I/D 仍是主要误差源。",
+        "",
+        "### 3. 5 点史瓦西正信号反立方律",
+        f"- 5 档全部为正信号；幂律 p={_num(power['p'])}（95% CI "
+        f"[{_num(power['p_ci95'][0])}, {_num(power['p_ci95'][1])}]），R2={_num(power['r2'])}；"
+        f"对 M*tau^2/r0^3 过原点 R2={_num(B['fits']['M_tau2_r3_origin']['r2'])}，"
+        f"对 CV_geom 过原点 R2={_num(B['fits']['CV_geom_origin']['r2'])}。",
+        f"- 五档去偏 J3 分别为 "
+        + "/".join(_num(B['group_stats'][f'r{r0:.2f}']['J3_debiased']['estimate']) for r0 in B["r0_values"])
+        + "，已不再被人为裁剪到 [-1,1]；5/5 档的 95% CI 覆盖 Type D 理论 -1，但部分点估计小于 -1 且 CI 极宽，"
+        "表明去偏三阶量在弱信号端存在分母放大，不能用于精确区分 r0。v3 径向锁定仍保持高相关且全部档 v4>v3=0。",
+        "",
+        "### 4. Lorentz boost 与多普勒标度",
+        f"- Minkowski 三个快度下 chain/dipole/J3 的 ANOVA p 值分别为 "
+        f"{_num(C['mink_anova']['chain_chi2']['p_value'])}/"
+        f"{_num(C['mink_anova']['dipole_cv']['p_value'])}/"
+        f"{_num(C['mink_anova']['J3']['p_value'])}；未出现系统性推进漂移。",
+        f"- ppWave 观测 Delta_Weyl 对 eta_b 的对数斜率为 {_num(C['log_delta_vs_eta']['slope'])}，"
+        f"理论多普勒为 2.0，拟合 R2={_num(C['log_delta_vs_eta']['r2'])}；非线性理论 "
+        "eta_cont*CV_geom(Omega_eff) 逐点列入表 4B，高快度端 tan/tanh 非线性是斜率偏离 2 的主要来源。",
+        "",
+        "### 5. CST/Eichhorn 基线与 waist_frac 消融",
+        f"- Mink d_MM={_num(D['baseline_stats']['Mink']['d_mm'][0])}+/-{_num(D['baseline_stats']['Mink']['d_mm'][1])}，"
+        f"4D 回归闸门通过={D['mink_mm_gate']['pass']}。",
+        f"- ppWave/KasnerD 上 V7 准确率 {_pct(D['blind_comparisons']['ppWave_vs_KasnerD']['V7_parity']['accuracy'])}，"
+        f"Eichhorn 4 特征 {_pct(D['blind_comparisons']['ppWave_vs_KasnerD']['Eichhorn4']['accuracy'])}，"
+        f"d_MM+S_BD {_pct(D['blind_comparisons']['ppWave_vs_KasnerD']['dMM_SBD']['accuracy'])}；"
+        f"Mink/Schwarzschild 上三者分别为 {_pct(D['blind_comparisons']['Mink_vs_Schwarzschild']['V7_parity']['accuracy'])}/"
+        f"{_pct(D['blind_comparisons']['Mink_vs_Schwarzschild']['Eichhorn4']['accuracy'])}/"
+        f"{_pct(D['blind_comparisons']['Mink_vs_Schwarzschild']['dMM_SBD']['accuracy'])}。"
+        "V7 在两对中都占优，且 Cohen d 明显高于经典与 Eichhorn 图特征。",
+        "- waist_frac 从 0.35 到 0.65 消融表明各指标对 50% 腰围邻域的选择敏感；Nariai 与 Schwarzschild 的径向轴"
+        "仍分别落在 v3 为主，跨档稳定性可直接由表 5C 比较。",
+        "",
+        "### 6. n=15000 共形 3×3 正交解码",
+        f"- n=15000 的 orthogonal_W_perp 达到 R2(alpha)={_num(E['decoders']['orthogonal_W_perp']['alpha_r2'])}、"
+        f"R2(Omega_W)={_num(E['decoders']['orthogonal_W_perp']['omega_r2'])}，"
+        f"Exp 09 n=6000 对照为 {_num(E['exp09_reference_omega_r2'])}；"
+        f"双向串扰为 {_num(E['decoders']['orthogonal_W_perp']['cross_alpha_pred_omega'])}/"
+        f"{_num(E['decoders']['orthogonal_W_perp']['cross_omega_pred_alpha'])}。",
+        f"- 但同一 n=15000 数据的 orthogonal_raw Omega R2={_num(E['decoders']['orthogonal_raw']['omega_r2'])} "
+        f"高于 W_perp 的 {_num(E['decoders']['orthogonal_W_perp']['omega_r2'])}，且 W_perp 串扰略增；"
+        "因此提升来自 n 尺度与更强共形分离，而不是 W_perp 去偏技巧本身。",
+    ])
+    return _shell(
+        "Exp 12 战报：投稿前终极审稿人防弹实验",
+        f"- 模块 0：50 对独立 Binet BVP；7 个时空点×3 种子的 10^5 背景连续核。\n"
+        f"- A：n=15000 Kasner 圆 5 类×16；B：n=15000 史瓦西 5 档×16；\n"
+        f"- C：n=10000 boost Mink 3 档与 ppWave 5 档；D：n=10000 六宇宙×12 + 5 档 waist_frac；\n"
+        f"- E：n=15000 共形 3×3 每格 10 样本。",
+        f"- Binet 审计通过={audit['pass']}；Mink 连续底噪通过={m0['mink_noise_pass']}；"
+        f"Mink d_MM 闸门通过={D['mink_mm_gate']['pass']}；\n"
+        f"- 史瓦西 5 点幂律 p={_num(power['p'])}；ppWave Doppler 对数斜率={_num(C['log_delta_vs_eta']['slope'])}；"
+        f"共形 n=15000 orthogonal_W_perp Omega R2={_num(E['decoders']['orthogonal_W_perp']['omega_r2'])}。",
+        tables, diagnosis, _timing(data),
+        _artifacts("exp12_referee_proofing_closure"), _finite_scan(data),
+    )
+
+
 RENDERERS = {
     "exp04": ("exp04_ppwave_weyl", "exp04_report.md", render_exp04),
     "exp05": ("exp05_ricci_weyl_orthogonal", "exp05_report.md", render_exp05),
@@ -1634,6 +1854,7 @@ RENDERERS = {
     "exp09": ("exp09_variance_and_parity_projection", "exp09_report.md", render_exp09),
     "exp10": ("exp10_schwarzschild_and_universal_law", "exp10_report.md", render_exp10),
     "exp11": ("exp11_analytic_theory_and_closure", "exp11_report.md", render_exp11),
+    "exp12": ("exp12_referee_proofing_closure", "exp12_report.md", render_exp12),
 }
 
 

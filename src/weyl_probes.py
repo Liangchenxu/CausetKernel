@@ -40,6 +40,7 @@ __all__ = [
     "parity_project_gram",
     "extract_exp09_ablation_suite",
     "extract_v7_jac_parity_fast",
+    "cubic_petrov_invariants",
     "legacy_extract_exp05_cpu_fp64",
 ]
 
@@ -808,6 +809,21 @@ def _petrov_metrics(vals: Sequence[float], prefix: str = "") -> Dict[str, float]
     return {f"{prefix}{key}": float(value) for key, value in out.items()}
 
 
+def cubic_petrov_invariants(vals: Sequence[float]) -> Dict[str, float]:
+    """Second and signed third traceless Petrov invariants, plus J3."""
+    mu = np.asarray(vals[:3], dtype=np.float64)
+    mu_bar = max(float(mu.mean()), 1e-12)
+    delta = (mu - mu_bar) / mu_bar
+    I2 = float(np.sum(delta * delta))
+    I3 = float(np.sum(delta * delta * delta))
+    if I2 <= 1e-15:
+        J3 = 0.0
+    else:
+        J3 = float(math.sqrt(6.0) * I3 / max(I2 ** 1.5, 1e-15))
+        J3 = float(np.clip(J3, -1.0, 1.0))
+    return {"I2": float(I2), "I3": float(I3), "J3": J3}
+
+
 def extract_exp07_petrov_features(
     D,
     k_ir: int = 48,
@@ -1407,6 +1423,7 @@ def extract_v7_jac_parity_fast(
         del G
 
     metrics = _petrov_metrics(eigvals[:3])
+    metrics.update(cubic_petrov_invariants(eigvals[:3]))
     features = {f"V7_jac_parity_{key}": float(value) for key, value in metrics.items()}
     features.update({key: float(value) for key, value in metrics.items()})
     if n >= 6000 and dev.type == "cuda":

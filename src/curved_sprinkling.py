@@ -960,7 +960,7 @@ def _optical_geodesic_solve_batch(
     n_modes: int = 20,
     gl_order: int = 64,
 ):
-    """Solve the 20-mode x 64-point optical variational master equation."""
+    """Solve the 20-mode Chebyshev x 64-point optical master equation."""
     batch = int(x1.shape[0])
     if batch == 0:
         empty = torch.empty(0, dtype=torch.float64, device=x1.device)
@@ -977,14 +977,27 @@ def _optical_geodesic_solve_batch(
     nodes_np, weights_np = np.polynomial.legendre.leggauss(int(gl_order))
     s_np = 0.5 * (nodes_np + 1.0)
     w_np = 0.5 * weights_np
-    mode_np = np.arange(1, int(n_modes) + 1, dtype=np.float64)
-    sin_np = np.sin(math.pi * s_np[:, None] * mode_np[None, :])
-    cos_np = np.cos(math.pi * s_np[:, None] * mode_np[None, :])
+    cheb_x = 2.0 * s_np - 1.0
+    T = np.zeros((int(gl_order), int(n_modes)), dtype=np.float64)
+    dT = np.zeros_like(T)
+    for k in range(int(n_modes)):
+        coef = np.zeros(k + 1, dtype=np.float64)
+        coef[-1] = 1.0
+        T[:, k] = np.polynomial.chebyshev.chebval(cheb_x, coef)
+        dT[:, k] = 2.0 * np.polynomial.chebyshev.chebval(
+            cheb_x, np.polynomial.chebyshev.chebder(coef)
+        )
+    # phi_k(s) = s(1-s) T_k(2s-1) vanishes at both geodesic endpoints.
+    sin_np = s_np[:, None] * (1.0 - s_np[:, None]) * T
+    cos_np = (
+        (1.0 - 2.0 * s_np[:, None]) * T
+        + s_np[:, None] * (1.0 - s_np[:, None]) * dT
+    )
     s_nodes = torch.as_tensor(s_np, dtype=torch.float64, device=x1.device)
     weights = torch.as_tensor(w_np, dtype=torch.float64, device=x1.device)
     sin_mat = torch.as_tensor(sin_np, dtype=torch.float64, device=x1.device)
     cos_mat = torch.as_tensor(cos_np, dtype=torch.float64, device=x1.device)
-    mode_k = torch.as_tensor(math.pi * mode_np, dtype=torch.float64, device=x1.device)
+    mode_k = torch.ones(int(n_modes), dtype=torch.float64, device=x1.device)
 
     c = torch.zeros((batch, int(n_modes)), dtype=torch.float64, device=x1.device)
     alphas = torch.pow(0.5, torch.arange(8, dtype=torch.float64, device=x1.device))
@@ -1061,7 +1074,7 @@ def schwarzschild_optical_distance(x1, x2, M: float = 1.0, device: Optional[str]
     """Exact exterior optical distance between isotropic points.
 
     Collinear pairs use the closed-form tortoise difference.  Other pairs use
-    the high-precision 20-mode variational geodesic with 64-point
+    the high-precision 20-mode Chebyshev variational geodesic with 64-point
     Gauss-Legendre quadrature, solved in batched FP64 damped-Newton iterations
     to gradient < 1e-13.  This is the Exp 11 refinement of the Exp 10 five-mode
     gate and is independently audited against a SciPy reference.
