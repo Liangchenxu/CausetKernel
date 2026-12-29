@@ -1,0 +1,569 @@
+\documentclass[10pt,twocolumn]{article}
+\usepackage[margin=0.70in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage{microtype}
+\usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
+
+\graphicspath{{figures/}}
+\input{verified_values}
+
+\title{\bfseries Coordinate-Free Electric Weyl Tidal Spectroscopy and\\Discrete Petrov Classification in Four-Dimensional Causal Sets}
+\author{Chenxu Liang\\[2pt]\small Independent Researcher}
+\date{December 30, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Causal-set curvature probes must extract continuum geometry from an order relation alone while remaining stable at accessible causal-set sizes. We develop and audit a coordinate-free electric-Weyl spectroscopy pipeline based on the union-Jaccard parity operator V7. The operator uses a permutation-invariant waist of the causal diamond, constructs the light-cone union kernel $B_i=P_i\cup F_i$, removes the combinatorial time and radius parity subspace, and diagonalizes the projected Gram matrix in double precision. At $n\sim 10^4$, the top three spectral weights yield a three-dimensional tidal representation, a discrete Petrov skewness, and second- and third-order traceless invariants with an ensemble noise subtraction. Independent equatorial Binet boundary-value audits agree with the production 20-mode, 64-node optical solver to $\BinetMaxErr$ relative error, the first-integral fluctuation is bounded by $\BinetFluct$, and all audited Schwarzschild, Kasner, and conformal causal matrices have \TransViolations{} transitivity violations. We report both positive evidence and limitations: an analytic Riemann-normal-coordinate waist geometry raises the five-spacetime collapse $R^2$ from $\OldAxisRtwo$ to $\NewAxisRtwo$ with slope $\EtaJac$; the debiased cubic invariant follows the Kasner-circle theory and separates vacuum Type N from Type D with blind accuracy $\AccNDJthree$ (or $\AccNDskew$ from Petrov skewness); a $n=\WideN$ wide-range Schwarzschild audit yields finite-size exponents whose confidence intervals include three but are too wide to establish exact $r_0^{-3}$; and the unified coordinate-free continuum kernel does not support a universal $\eta_{\mathrm{Jac}}$ or an origin-forced $M/r^3$ law. Lorentz-boost tests, conformal Ricci--Weyl decoding, 2026 graph-observable baselines, robustness to the waist neighborhood, and reproducible code/data paths complete the closure.
+\end{abstract}
+
+\noindent\textbf{Keywords:} causal sets, discrete gravity, Weyl tensor, Petrov classification, light-cone kernel, spectral geometry
+
+\section{Introduction}
+
+The causal-set programme replaces a smooth Lorentzian manifold by a locally finite partial order in which the order relation encodes causal precedence and an element-counting measure supplies spacetime volume \citep{bombelli1987,surya2019}. Recovering local curvature from this combinatorial data is a central test of the programme. Scalar Benincasa--Dowker constructions estimate the Ricci scalar from interval abundances \citep{benincasa2010,aslanbeigi2014}, while the geometry of small causal diamonds relates interval volumes to Ricci curvature and, more generally, to the local metric expansion \citep{gibbons2007,roy2013}. In vacuum, however, the Ricci scalar vanishes and a curvature probe must respond to the electric Weyl tensor. This is a different problem from estimating one scalar trace: the observable must recover a three-dimensional traceless tidal operator, preserve its anisotropy under relabeling, and remain identifiable when only finite-order statistics are available.
+
+The 2026 literature sharpens this requirement in four complementary directions. \citet{ibrahim2026} study the Weyl tensor of gravitational-wave causal sets using geodesic analogs and show that the thickness of longest-chain collections grows with chain length; extracting a small wave amplitude with that construction faces a severe sample-size barrier. \citet{alfyorod2026} construct a parameter-free Hasse-diagram bridge observable that responds to the electric Weyl norm on vacuum causal diamonds. \citet{madsen2026} reconstruct the full Riemann tensor from causal order and element counts under uniform counting assumptions, with a controlled continuum error bound. \citet{eichhorn2026} map causal-set configuration space with graph observables, including link-degree, Hasse-Laplacian, and interval statistics. Separately, \citet{kastrati2026} show that a two-link propagator in constant-curvature $2+1$ spacetimes reproduces a scalar kernel with effective curvature coupling $\xi_{\mathrm{link}}=1/6$, a value not equal to the conformal coupling in that dimension. These works define the contemporary benchmark: a useful Weyl probe must be coordinate-free, statistically efficient at modest $n$, correct under independent continuum checks, and compared against both continuum-inspired and purely graph-theoretic baselines.
+
+This paper closes that loop for an electric-Weyl spectral operator. The construction uses only the Boolean causal matrix $D$. It forms a permutation-invariant waist from the causal order, builds a union-Jaccard kernel from causal past and future relations, projects out the low-order time and radial parity subspace, and diagonalizes the resulting Gram matrix. The resulting eigenvalues are not presented as components of a tensor at a point; rather, their three leading modes supply a discrete electric-Weyl spectrum whose symmetry, skewness, and cubic invariant are tested on exact curved sprinklings. Coordinates enter only after feature extraction, for post-hoc eigenvector alignment audits.
+
+Our contributions are as follows. First, we give the complete operator definition, the parity-projection equations, the spectral Petrov observables, and the ensemble noise-subtraction formulas for the second and third invariants. Second, we assemble nine independent numerical and causal audits, including a Binet boundary-value reference, transitivity checks, a flat Milne control, and an explicit downgrade counterexample showing why the production Schwarzschild optical solver must retain 20 modes and 64 quadrature nodes. Third, we show that replacing the old scalar tidal factor $W_{\mathrm{theory}}$ by the geometric principal-axis variability $\mathrm{CV}_{\mathrm{geom}}(L_a^2)$ improves the origin-forced collapse across $\CollapseCount$ causal diamonds from $R^2=\OldAxisRtwo$ to $R^2=\NewAxisRtwo$. Fourth, we provide an explicit continuum-kernel audit without coordinate slicing. This audit is deliberately reported with its negative results: finite-background noise and the coordinate-free waist selector leave a non-zero Minkowski continuum floor, the dimensionless ratio $\eta_{\mathrm{Jac}}$ is spacetime-dependent, and the continuum Schwarzschild amplitude does not enforce an origin-forced $M/r^3$ law. Fifth, we test the operator against five Kasner/vacuum types, Lorentz boosts, a conformal Ricci--Weyl product family, and the 2026 graph-observable baseline. The final discussion states the boundaries of the evidence rather than extrapolating a universal tensor reconstruction beyond what the measured spectra support.
+
+\section{Operator Construction and Petrov Invariants}
+\label{sec:operator}
+
+\subsection{Causal matrix, waist, and light-cone sets}
+
+Let $D_{ij}\in\{0,1\}$ be the strict causal matrix. The topological convention is $D_{ij}=1$ if and only if element $i$ precedes element $j$; all diagonal entries vanish, and exact transitivity requires
+\begin{equation}
+D_{ik}=1\ \text{and}\ D_{kj}=1\quad\Longrightarrow\quad D_{ij}=1.
+\label{eq:transitivity}
+\end{equation}
+For element $i$, define
+\begin{equation}
+\mathcal P_i=\{j:D_{ji}=1\},\qquad
+\mathcal F_i=\{j:D_{ij}=1\}.
+\end{equation}
+The cardinalities $p_i=|\mathcal P_i|$ and $f_i=|\mathcal F_i|$ define the volume-time coordinate
+\begin{equation}
+\tau_i^{\mathrm{vol}}=\frac{p_i^{1/4}}{p_i^{1/4}+f_i^{1/4}},
+\qquad
+u_i=1-\frac{(p_i f_i)^{1/4}}{\max_j (p_j f_j)^{1/4}}.
+\label{eq:tau}
+\end{equation}
+The exponent $1/4$ reflects the four-dimensional light-cone volume scaling, while $u_i$ supplies a coordinate-free radial coordinate that is non-increasing under past/future volume growth.
+
+The discrete waist is selected independently of labels. A topological ordering by past count allows an exact vectorized dynamic program for the longest chain ending at and starting from every element:
+\begin{equation}
+h_i^{\mathrm{past}}=1+\max_{j\in\mathcal P_i}h_j^{\mathrm{past}},\qquad
+h_i^{\mathrm{fut}}=1+\max_{j\in\mathcal F_i}h_j^{\mathrm{fut}},
+\label{eq:chain}
+\end{equation}
+with unit boundary conditions. The chain-proper-time coordinate is
+\begin{equation}
+\tau_i^{\mathrm{chain}}=\frac{h_i^{\mathrm{past}}}
+{h_i^{\mathrm{past}}+h_i^{\mathrm{fut}}}.
+\label{eq:tau-chain}
+\end{equation}
+The wide waist consists of the $m=\operatorname{round}(f_w n)$ elements closest to $\tau^{\mathrm{chain}}=1/2$; unless stated otherwise, $f_w=1/2$. This is the waist used by the finite-$n$ V7 operator. A label-independent colour refinement on the tuple $(h^{\mathrm{past}},h^{\mathrm{fut}},p,f)$ provides a canonical causal ordering for storage and vectorized contraction. The ordering never enters the spectrum: it is used only to make tie handling deterministic.
+
+\subsection{Union-Jaccard kernel and parity projection}
+
+The V7 kernel uses the union of the past and future light-cone sets,
+\begin{equation}
+B_i=\mathcal P_i\cup\mathcal F_i,\qquad
+S_{ij}=\frac{|B_i\cap B_j|}{|B_i\cup B_j|}
+=\frac{B_i\cdot B_j}{|B_i|+|B_j|-B_i\cdot B_j}.
+\label{eq:jaccard}
+\end{equation}
+In the implementation, the intersections in Eq.~\eqref{eq:jaccard} are integer counts obtained from Boolean matrix products with TF32 explicitly disabled. The normalized kernel is cast to FP64 for projection, and the parity projection and eigensolver run in double precision. Only the selected waist rows of $B$ are materialised; the $m\times n$ Boolean union matrix is built in row chunks, and the $m\times m$ kernel is contracted in chunks so that the largest production case remains below the declared memory ceiling.
+
+Low-order temporal and radial fluctuations dominate the unprojected Jaccard kernel. For the waist points, form the design matrix
+\begin{equation}
+Q=\operatorname{orth}\bigl[1,\ \tau^{\mathrm{vol}},\ u,\ u^2\bigr]
+\in\mathbb R^{m\times 4},
+\end{equation}
+where $\operatorname{orth}$ denotes reduced QR orthonormalization in FP64. The parity projector is
+\begin{equation}
+P_\perp=I-Q(Q^\top Q)^{-1}Q^\top,
+\qquad
+G=P_\perp S P_\perp .
+\label{eq:gram}
+\end{equation}
+The implementation uses the QR factor directly and applies the two-sided subtraction without forming an inverse. The diagonalized Gram matrix is
+\begin{equation}
+Gv_a=\mu_a v_a,\qquad a=1,\ldots,m,
+\end{equation}
+with eigenvalues sorted in non-increasing order. The leading three modes define a discrete tidal triad. The parity basis removes the constant background, the first volume-time and radial trends, and the leading radial curvature; it does not know or use the embedding coordinates.
+
+\subsection{Spectral Petrov observables}
+
+Let $\mu_1\ge\mu_2\ge\mu_3$ be the three leading weights and let $\bar\mu=(\mu_1+\mu_2+\mu_3)/3$. We use the coordinate-free spectral diagnostics
+\begin{align}
+\mathrm{dipole\_cv}&=\frac{\operatorname{std}(\mu_1,\mu_2,\mu_3)}
+{\bar\mu+\epsilon},\\
+\mathrm{split}_{13}&=\frac{\mu_1-\mu_3}
+{\mu_1+\mu_2+\mu_3+\epsilon},\\
+\mathrm{petrov\_skew}&=\frac{\mu_1-2\mu_2+\mu_3}
+{\mu_1-\mu_3+\epsilon},
+\label{eq:skew}
+\end{align}
+where $\epsilon=10^{-12}$ regularizes degenerate spectra. The first observable measures the overall spectral anisotropy, the second the edge-to-sum splitting, and the Petrov skewness measures the signed departure from the symmetric Type-D pattern $\mu_1-\mu_3=2(\mu_2-\mu_3)$.
+
+To obtain an invariant that can be compared across normalisations, define the dimensionless traceless deviations
+\begin{equation}
+\delta_a=\frac{\mu_a-\bar\mu}{\bar\mu},\qquad a=1,2,3,
+\end{equation}
+and the second and third raw invariants
+\begin{equation}
+\widetilde I_2=\sum_{a=1}^3\delta_a^2,
+\qquad
+\widetilde I_3=\sum_{a=1}^3\delta_a^3.
+\label{eq:i2i3}
+\end{equation}
+For an ensemble, the discrete noise floor is estimated on matched Minkowski causal diamonds. Write $\mathbb E_{\mathrm{flat}}$ for the corresponding expectation and define the noise-subtracted quantities
+\begin{equation}
+\Delta I_2=\mathbb E[\widetilde I_2]-\mathbb E_{\mathrm{flat}}[\widetilde I_2],
+\qquad
+\Delta I_3=\mathbb E[\widetilde I_3]-\mathbb E_{\mathrm{flat}}[\widetilde I_3].
+\end{equation}
+The debiased cubic invariant is
+\begin{equation}
+J_{3,\mathrm{debiased}}
+=\frac{\sqrt{6}\,\Delta I_3}
+{(\Delta I_2)^{3/2}},
+\label{eq:j3}
+\end{equation}
+with bootstrap resampling of the observed and flat ensembles used to obtain confidence intervals. The raw single-sample analogue clips $J_3$ to $[-1,1]$; the ensemble estimator in Eq.~\eqref{eq:j3} is deliberately not clipped because its denominator becomes large in the weak-signal tail.
+
+\subsection{Implementation invariants}
+
+Every feature extractor receives only the Boolean matrix $D$. The embedding coordinates are never passed to the waist selector, kernel, projector, or eigensolver. Coordinates are used after extraction only to audit whether the leading eigenvector aligns with a known physical direction and to compute the local radial coordinate $dr$; these audits are reported separately from the blind probe.
+
+Node relabeling leaves $D$, its longest-chain lengths, the canonical-order equivalence class, the waist spectrum, and all scalar diagnostics unchanged. The longest-chain recursion is $O(n^2)$ in the dense representation and is vectorized through predecessor and successor slices. The kernel contraction is $O(m^2 n)$ and is the dominant memory term. The production code fixes a random seed for each sample, disables TF32 before every matrix product used for integer interval counts, records device memory, and writes a finalized JSON summary before report or figure generation.
+
+\subsection{Discrete Petrov interpretation and estimator design}
+
+The three weights are a real symmetric spectrum, while a general Petrov classification uses the complex self-dual Weyl operator. The spectral diagnostics are therefore a discrete surrogate rather than a literal evaluation of the five complex Petrov classes. On a real traceless three-dimensional operator, the symmetric Type-D pattern has one distinguished axis and two equal transverse weights, so the normalized skewness is extremal. The isotropic Type-O limit has equal weights and vanishing $I_2,I_3$; the regular Type-N limit of the Kasner circle sends the normalized cubic invariant to the zero endpoint with the convention of Eq.~\eqref{eq:kasnerj3}. Intermediate Type-I geometries interpolate between these limits. This controlled ordering is why the operator is tested first on amplitude-matched vacuum families before applying it to Schwarzschild, where both the orientation and the two-dimensional noise subspace contribute.
+
+The ensemble subtraction is necessary for a different reason. For a single finite causal set, the leading eigenspace can rotate randomly inside a near-degenerate sector without changing the underlying causal geometry. If the observed weights are analysed without a matched flat ensemble, the induced random skewness can mimic a weak physical signal. The cubic estimator in Eq.~\eqref{eq:j3} subtracts the flat second and third invariants separately and normalises by $\Delta I_2^{3/2}$. When $\Delta I_2$ is well separated from zero, the ratio removes a common scale factor and approaches the shape invariant. When $\Delta I_2$ is close to zero, the same ratio becomes sensitive to the denominator; the bootstrap interval widens accordingly. We do not replace a zero denominator with a clipped finite value or select only the well-conditioned points, because that would hide exactly the weak-signal failure mode the estimator is meant to expose.
+
+For classification, the model-free representation uses standardized scalar features and reports both accuracy and Cohen's $d$; the supervised comparisons use stratified five-fold cross-validation with the fold assignment fixed by seed. Welch's two-sided test is reported as a distributional diagnostic, not as a substitute for accuracy. The $J_3$ values and their intervals always come from the same finalized ensemble arrays as the classification pairs. This separation prevents a confidence interval from one subset of samples or a figure from another subset from being mixed into the same claim.
+
+\subsection{Randomness, precision, and complexity controls}
+
+Every sprinkling, Sobol draw, bootstrap, and cross-validation split is seeded. For the 20-mode optical solver, the action, gradient, Hessian, Newton directions, and distance outputs stay in FP64; integer interval products use Boolean or rounded matrix products with TF32 disabled. FP32 is confined to the storage of the union-kernel entries before their FP64 parity projection. This mixed-precision boundary is intentional: the intersection counts and spectra must not depend on reduced-precision matmul, while the $m\times n$ binary storage remains small enough to fit within the device budget. Peak memory was logged at each production stage and checked to remain below the declared ceiling. The exact Binet BVP audit, the full-eigensolver audit, the permutation audit, and the coarse-solver error experiment are independent checks on different parts of this pipeline.
+
+\section{Waist-Ellipsoid Geometry and the Continuum Kernel}
+\label{sec:geometry}
+
+\subsection{Riemann-normal-coordinate geometry}
+
+Consider a small causal diamond centred at a point in Riemann normal coordinates (RNC). In the non-rotating frame, the electric Weyl tensor is the symmetric traceless spatial block $E_{ab}=C_{0a0b}$. Geodesic deviation makes the intersection of the past and future null cones an ellipsoid whose principal semi-axes encode the three tidal directions. If the squared principal axes are $L_a^2$, the geometric anisotropy is
+\begin{equation}
+\mathrm{CV}_{\mathrm{geom}}(L_a^2)
+=\frac{\operatorname{std}(L_1^2,L_2^2,L_3^2)}
+{\frac13(L_1^2+L_2^2+L_3^2)}.
+\label{eq:cvgeom}
+\end{equation}
+The older analytic proxy used a single scalar tidal factor
+\begin{equation}
+W_{\mathrm{theory}}=\tau_{\mathrm{half}}^2
+\sqrt{\frac13\sum_{a=1}^3 E_a^2},
+\label{eq:wtheory}
+\end{equation}
+which retains the amplitude but discards how the three principal axes differ in the RNC ellipsoid. Exp~11 constructed the axes analytically for pp-wave and Nariai geometries, by intrinsic Kasner geodesics for the Kasner circle, and by the audited optical geodesic solver for Schwarzschild. Milne and high-$\rho$ Kasner controls bound the numerical construction error: the Milne coefficient of variation is $\MilneCV$, while the largest Kasner control remains at the $10^{-5}$ scale.
+
+Across $\CollapseCount$ causal diamonds spanning pp-wave, Nariai, Kasner D, Kasner I, and Schwarzschild geometry, fitting $\Delta_{\mathrm{Weyl}}$ through the origin against $W_{\mathrm{theory}}$ gives $R^2=\OldAxisRtwo$. Replacing the scalar factor by $\mathrm{CV}_{\mathrm{geom}}(L_a^2)$ gives
+\begin{equation}
+\Delta_{\mathrm{Weyl}}
+\simeq \eta_{\mathrm{Jac}}\,\mathrm{CV}_{\mathrm{geom}},
+\qquad
+R^2=\NewAxisRtwo,\qquad
+\eta_{\mathrm{Jac}}=\EtaJac.
+\label{eq:collapse}
+\end{equation}
+The fitted coefficient corresponds to $c_{\mathrm{cont}}=\eta_{\mathrm{Jac}}/3=\Ccont$. The family means have cross-spacetime coefficient of variation $\CrossEtaCV$, which is small enough to motivate a continuum kernel but not small enough to justify calling $\eta_{\mathrm{Jac}}$ a strict constant.
+
+\subsection{Coordinate-free continuum kernel}
+
+The finite-$n$ V7 operator uses the longest-chain waist and the volume-time parity basis. A continuum calculation has no canonical finite chain length, so a literal replacement of the chain coordinate by an embedding expression such as a fixed time slice would change both the waist and the estimand. We therefore use a single coordinate-free rule for all continuum points: draw $N_{\mathrm{bg}}=\ContNbg$ volume-uniform background points, form the light-cone union Jaccard kernel, compute $\tau^{\mathrm{vol}}$ from the past/future counts against the background, and retain the central $50\%$ candidate band ordered by $|\tau^{\mathrm{vol}}-1/2|$ to obtain $M_w=\ContMw$ waist points. The same union kernel and parity basis as in Eqs.~\eqref{eq:jaccard}--\eqref{eq:gram} are then used. No coordinate expression enters the selector, kernel, or projection.
+
+For a Lorentz-invariant vacuum benchmark, the Minkowski continuum dipole floor is
+$\mathrm{dipole\_cv}=\ContMinkDip\pm\ContMinkDipStd$, which is not zero at the finite background size. The pp-wave working points give $\eta_{\mathrm{Jac}}^{\mathrm{cont}}=\PpEtaLow,\ \PpEtaMid,\ \PpEtaHigh$ at $\Omega=0.60,0.90,1.30$, while the Nariai working points give $\NarEtaLow,\ \NarEtaMid,\ \NarEtaHigh$ at $\eta_0=0.50,0.65,1.02$. For Nariai $\eta_0=1.02$, the continuum dipole is $\NarContDip\pm\NarContDipStd$ and the cubic invariant is $\NarContJthree\pm\NarContJthreeStd$. An earlier coordinate-slice prototype produced $\CoordSliceDip$; that value is retained only as a historical diagnostic and is not substituted into the production results. The difference demonstrates why a coordinate-free selector is essential, while the remaining spread in $\eta_{\mathrm{Jac}}^{\mathrm{cont}}$ shows that the selector itself leaves finite-background structure.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig1_waist_ellipsoid_collapse.pdf}
+  \caption{RNC waist-ellipsoid collapse and the unified continuum audit. (a) The old scalar axis $W_{\mathrm{theory}}$ gives an origin-forced collapse with $R^2=\OldAxisRtwo$. (b) The geometric principal-axis variable $\mathrm{CV}_{\mathrm{geom}}(L_a^2)$ across $\CollapseCount$ causal diamonds gives $R^2=\NewAxisRtwo$ and $\eta_{\mathrm{Jac}}=\EtaJac$. (c) The coordinate-free Exp~12b continuum kernel is compared with the ideal identity line and with the Nariai $\eta_0=1.02$ finite-$n$ convergence sequence.}
+  \label{fig:collapse}
+\end{figure*}
+
+\section{Curved Sprinklings and Independent Numerical Audits}
+\label{sec:sprinkling}
+
+\subsection{Exact Einstein and conformal families}
+
+The operator is tested on exact causal sprinklings of six curved Einstein families plus Minkowski and a conformal product construction. The pp-wave family is
+\begin{equation}
+ds^2=-2\,du\,dv+A(x^2-y^2)\,du^2+dx^2+dy^2,
+\qquad A=\Omega^2,
+\label{eq:ppwave}
+\end{equation}
+for which $R_{\mu\nu}=0$, $R=0$, and $\sqrt{-g}=1$; the exact Synge world function is used for rejection sampling. The de Sitter family uses the global causal diamond, with Ricci curvature controlled by the maximum time amplitude. The Nariai family uses the near-horizon product geometry $dS_2\times S^2$, with the waist radius determined by $\eta_0$. The Kasner family uses exact diagonal Bianchi-I geometries whose exponents lie on the Kasner circle,
+\begin{equation}
+ds^2=-dt^2+t^{2p_1}dx^2+t^{2p_2}dy^2+t^{2p_3}dz^2,
+\quad \sum_a p_a=\sum_a p_a^2=1.
+\label{eq:kasner}
+\end{equation}
+The Type-D representative is $u=1$; the Type-I representatives are $u=2$ and $u=4$. The Schwarzschild family is sampled in isotropic exterior coordinates,
+\begin{equation}
+ds^2=-\left(\frac{1-M/(2\rho)}{1+M/(2\rho)}\right)^2dt^2
++\left(1+\frac{M}{2\rho}\right)^4(d\rho^2+\rho^2d\Omega_2^2),
+\label{eq:schwarzschild}
+\end{equation}
+with $M=1$, areal centre $r_0$, and proper-time half-width $\tau_{\mathrm{half}}$. The conformal product construction is obtained from the pp-wave diamond by the conformal time
+\begin{equation}
+\eta(u,v)=-1-\alpha+\alpha(u+v),\qquad
+\Phi(u,v)=\frac{1-\alpha}{|\eta(u,v)|},\qquad
+0\le\alpha\le0.65.
+\label{eq:conformal}
+\end{equation}
+Because a conformal transformation preserves null geodesics, the causal relation is inherited from the pp-wave Synge function, while the volume density is modified by $\Phi^4$. This supplies an independent Ricci direction $\alpha$ and Weyl direction $\Omega_W$ for the two-dimensional decoding test.
+
+\subsection{Optical solver and independent Binet audit}
+
+Schwarzschild geodesic distances are computed from the optical metric with refractive index
+\begin{equation}
+n(\rho)=\frac{(1+M/(2\rho))^3}{1-M/(2\rho)}.
+\end{equation}
+For non-collinear points the production solver minimizes the optical action using a 20-mode Chebyshev trial curve and 64-point Gauss--Legendre quadrature in FP64. An independent equatorial reference solves the Binet equation
+\begin{equation}
+\frac{d^2u}{d\phi^2}+u=3Mu^2,\qquad u=\frac1r,
+\label{eq:binet}
+\end{equation}
+with boundary values fixed by the two areal radii and integrates the optical length along the resulting curve. For $\BinetPairs$ high-angle pairs, the maximum relative discrepancy is $\BinetMaxErr$, well below the threshold $\BinetThreshold$, and the largest first-integral fluctuation is $\BinetFluct$, below $\BinetFluctThreshold$.
+
+The production choice cannot be relaxed to a lower variational order. At $r_0=4.0$, $\tau_{\mathrm{half}}=3.1$, the largest relative errors on the same high-angle pairs are
+\begin{equation}
+\epsilon_{10\times48}=\SolverErrTen,\qquad
+\epsilon_{4\times24}=\SolverErrFour.
+\end{equation}
+Both exceed the intended strict gates, so all Schwarzschild production results in this paper use 20 modes and 64 nodes. The downgraded solvers are used only in this counterexample.
+
+The causal generation is fuzzed. For the Schwarzschild, Kasner, and conformal families, the maximum observed number of matrix-transitivity violations is $\TransViolations$. The Minkowski four-dimensional Myrheim--Meyer estimate is
+\begin{equation}
+d_{\mathrm{MM}}=\MassDimMink\pm\MassDimMinkStd,
+\end{equation}
+consistent with dimension four. A Milne control has $\mathrm{CV}_{\mathrm{geom}}=\MilneCV$, confirming that the geometric-axis audit is not dominated by numerical anisotropy in flat spacetime.
+
+\subsection{Causal sampling and validation hierarchy}
+
+The curved samples are generated by rejection or importance sampling from exact null boundaries, not by embedding a causal matrix after discretising a coordinate grid. For pp-wave and conformal samples, the Synge two-point function decides causality directly and the volume factor is imposed only in the acceptance probability. For Kasner samples, the null support is evaluated from the exact geometric-mean support function and solved by a composite Gauss--Legendre rule. For Nariai, the diamond inequalities are evaluated in the product geometry. For Schwarzschild, the sampler first draws uniform time and an enclosing optical ball, weights by $\sqrt{-g}$, then applies a three-level screen: a global optical-index lower bound, a straight-chord upper bound, and the exact variational geodesic only on the unresolved shell. The rejected shell is therefore a source of cost, not a source of biased causal edges.
+
+Each causal matrix is passed to a transitivity check before feature extraction. The Minkowski flat point is treated as the control for the noise floor, not as a zero-signal assertion. The geometric-axis controls answer a separate question: whether a computed principal-axis coefficient of variation would also appear in a flat geometry because of a numerical construction error. The Binet reference, first-integral fluctuation, transitivity, mass-dimension estimate, and solver downgrade test are therefore orthogonal audits rather than repeated measurements of the same quantity.
+
+\section{Results}
+\label{sec:results}
+
+\subsection{Waist-ellipsoid collapse and continuum diagnostics}
+
+Figure~\ref{fig:collapse} and Table~\ref{tab:continuum} summarise the continuum closure. The old tidal-axis construction still has a positive origin-forced correlation ($R^2=\OldAxisRtwo$), but it leaves a systematic residual. The analytic RNC-axis variable gives $R^2=\NewAxisRtwo$ and $\eta_{\mathrm{Jac}}=\EtaJac$. This is evidence that the principal-axis variability of the causal-diamond waist is the relevant low-order object, rather than a scalar proxy that discards directional information.
+
+The continuum audit also establishes where the evidence stops. The Minkowski background has a non-zero finite-background dipole floor $\ContMinkDip$, and the pp-wave and Nariai ratios lie in different ranges. The spread is not a numerical instability: the 20$\times$64 reference is validated independently, the kernel is computed in FP64, and the selector is coordinate-free. It is a finite-background/waist-selection effect. Therefore, the ensemble scaling coefficient $\eta_{\mathrm{Jac}}$ is useful as a calibrated predictor at fixed protocol and $N_{\mathrm{bg}}$, but it must not be advertised as a strict continuum universal constant.
+
+Nariai convergence makes the distinction explicit. Table~\ref{tab:convergence} places the existing $n=8000,10000,15000$ values beside the new $n=25000$ audit and the unified continuum point. The central value is approximately stationary rather than trending to the old coordinate-slice value, while the finite-sample uncertainty narrows. This is a physically meaningful negative result: the finite-$n$ Nariai signal is not a pure discretization error that disappears as $n$ grows under the coordinate-free protocol.
+
+The same table also clarifies what the continuum audit can and cannot decide. A continuum benchmark removes the finite sample count but does not remove the finite background, the central waist selection, or the projection residual. The Minkowski floor and the spacetime-dependent ratio are diagnostics of those remaining effects. A larger $N_{\mathrm{bg}}$ and an independent distribution of waist points would be required to separate the empirical ratio from a true continuum constant. Until then, the honest statement is that the geometry axis improves the collapse at the tested resolution, while the unified continuum kernel has a residual that cannot be absorbed into a single number.
+
+\begin{table*}[t]
+\centering
+\caption{Unified coordinate-free continuum kernel. Each row reports the mean and sample standard deviation from the finalized Exp~12b JSON. The columns are the continuum dipole CV, the continuum geometric-axis variability, the calibrated ratio, the Petrov skewness, and the debiased cubic invariant.}
+\label{tab:continuum}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}llllllll@{}}
+\toprule
+Spacetime & $\Omega$ & $\eta_0$ & dipole CV & $\mathrm{CV}_{\mathrm{geom}}$ & $\eta_{\mathrm{Jac}}^{\mathrm{cont}}$ & Petrov skew & $J_3^{\mathrm{cont}}$ \\
+\midrule
+\TableContinuumRows
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table*}[t]
+\centering
+\caption{Nariai $\eta_0=1.02$ finite-scale convergence. The first three rows reproduce the pre-existing finalized results; the $n=25000$ and continuum rows are the new closure audit. A dash means that the corresponding debiased $J_3$ was not stored in the earlier summary.}
+\label{tab:convergence}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}p{0.10\textwidth}p{0.08\textwidth}p{0.18\textwidth}p{0.18\textwidth}p{0.38\textwidth}@{}}
+\toprule
+Scale & Samples & dipole CV & $J_{3,\mathrm{debiased}}$ & Finalized source \\
+\midrule
+\TableConvergenceRows
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{Vacuum Petrov ladder and the cubic invariant}
+
+The vacuum Kasner circle tests the sign and ordering of the cubic invariant without introducing Ricci curvature. The exact analytic invariant is
+\begin{equation}
+J_3(u)=-\frac{3\sqrt{3}\,u(1+u)}
+{2(u^2+u+1)^{3/2}},
+\label{eq:kasnerj3}
+\end{equation}
+which gives $J_3(1)=\TheoryUone$, $J_3(2)=\TheoryUtwo$, $J_3(4)=\TheoryUfour$, and tends to the Type-N limit $\TheoryN$ as $u\to\infty$ with the sign convention used by the data; the curve is plotted in Fig.~\ref{fig:petrov}. At $n=15000$, the ensemble-subtracted estimates are
+\begin{equation}
+J_{3,\mathrm{debiased}}(N)=\JthreeN,\quad
+J_3(4)=\JthreeUfour,\quad
+J_3(2)=\JthreeUtwo,\quad
+J_3(1)=\JthreeUone.
+\end{equation}
+The ordering is correct, while the finite-$n$ denominator and the strong Type-I compression remain visible. In particular, Type I at $u=4$ has a confidence interval that contains zero, so the sign test at that point is weak even though the full ladder is monotone.
+
+The two-feature blind classifier separates the same amplitude-matched classes. For Type N versus Type I($u=4$), the accuracies are $\AccNIJthree$ with $J_3$ (effect size $\DNIJthree$) and $\AccNIskew$ with Petrov skewness. For Type I($u=4$) versus Type D($u=1$), they are $\AccIDJthree$ and $\AccIDskew$, with $J_3$ effect size $\DIDJthree$. For Type N versus Type D, they reach $\AccNDJthree$ and $\AccNDskew$, with effect size $\DNDJthree$. Thus the cubic invariant is already a competitive blind feature, but the middle Type-I/Type-D boundary remains the main error channel; the sign-only skewness and the rescaled cubic invariant are not interchangeable in finite samples.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.96\textwidth]{figures/fig2_petrov_kasner_j3.pdf}
+  \caption{Vacuum Petrov spectroscopy on the Kasner circle. The left panel overlays the ensemble-debiased $J_3$ values and bootstrapped 95\% intervals on the analytic function of Eq.~\eqref{eq:kasnerj3}; the right panel compares blind accuracy and Cohen's $d$ for the two spectral features.}
+  \label{fig:petrov}
+\end{figure*}
+
+\begin{table}[t]
+\centering
+\caption{Ensemble-debiased cubic invariant on the Kasner circle at $n=15000$. The exact column uses Eq.~\eqref{eq:kasnerj3}.}
+\label{tab:petrov}
+\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Type & $J_{3,\mathrm{debiased}}$ & Bootstrap 95\% CI & Exact \\
+\midrule
+\TablePetrovRows
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Schwarzschild wide-range closure and radial locking}
+
+The Schwarzschild finite-$n$ and continuum audits use different regimes and must not be conflated. For the continuum kernel with $N_{\mathrm{bg}}=\SchwContNbg$ and $M_w=\SchwContMw$, the two groups give
+\begin{equation}
+p_{\mathrm{safe}}=\SchwSafeP\quad
+[\SchwSafePlow,\SchwSafePhigh],\quad
+R^2=\SchwSafeRtwo,
+\end{equation}
+\begin{equation}
+p_{\mathrm{strong}}=\SchwStrongP\quad
+[\SchwStrongPlow,\SchwStrongPhigh],\quad
+R^2=\SchwStrongRtwo.
+\end{equation}
+Both confidence intervals exclude the naive exponent three. The origin-forced $M\tau^2/r_0^3$ fits have $R^2=\SchwSafeMOriginRtwo$ and $\SchwStrongMOriginRtwo$, and the $\mathrm{CV}_{\mathrm{geom}}$ fits have $R^2=\SchwSafeCvOriginRtwo$ and $\SchwStrongCvOriginRtwo$. These negative values are caused by a non-zero finite-background floor and the forced zero intercept. They are reported rather than hidden; the earlier five-point finite-$n$ fit had $p=\FivePointP$ with interval $[\FivePointPlow,\FivePointPhigh]$, $R^2=\FivePointRtwo$, and $\mathrm{CV}_{\mathrm{geom}}$ origin $R^2=\FivePointCvOriginRtwo$, but it used a different ensemble size and is not the new continuum closure result.
+
+The finite-$n$ audit is the appropriate place to compare the traditional amplitude subtraction with the second-order unbiased estimator. We use $n=\WideN$, $\tau_{\mathrm{half}}=3.1$, four distances $r_0=4.0,4.7,5.6,6.8$, and $\WideSamples$ independent samples per distance plus $\WideSamples$ Minkowski controls (total $\WideTotal$ samples). The traditional amplitude is
+\begin{equation}
+\Delta_{\mathrm{Weyl}}=\sqrt{\max(0,\mu_{\mathrm{obs}}^2-\mu_{\mathrm{flat}}^2)},
+\end{equation}
+while the invariant estimator is
+\begin{equation}
+\Delta_{I_2}=\sqrt{\max\left(0,\frac{\mathbb E[\widetilde I_2]-\mathbb E_{\mathrm{flat}}[\widetilde I_2]}{3}\right)}.
+\label{eq:delta-i2}
+\end{equation}
+The fits in Table~\ref{tab:wide} give
+\begin{align}
+\Delta_{\mathrm{Weyl}}&\propto r_0^{-\WideDeltaWeylP},
+& [\WideDeltaWeylPlow,\WideDeltaWeylPhigh],\quad
+R^2=\WideDeltaWeylRtwo,\\
+\Delta_{I_2}&\propto r_0^{-\WideDeltaITwoP},
+& [\WideDeltaITwoPlow,\WideDeltaITwoPhigh],\quad
+R^2=\WideDeltaITwoRtwo.
+\end{align}
+Both intervals are too wide to establish $r_0^{-3}$ with four distances. The Minkowski controls have dipole CV $\WideMinkDip$ and $I_2=\WideMinkITwo$. The axis audit is more stable than the radial exponent: the strongest distance has $v_3$--$dr$ correlation $\WideVthreeStrong$, the weakest has $\WideVthreeWeak$, and the rate of the cross-channel $v_4>v_3$ is $\WideVfourRate$. The full matrix in Fig.~\ref{fig:schwarzschild} confirms that $v_3$ is the radial mode while $v_1,v_2$ carry the transverse $S^2$ plane; the mean $S^2$ plane energy is $\SchwAxisStwo$ and the radial-gradient leakage is $\SchwAxisRadial$.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig3_schwarzschild_tidal_law.pdf}
+  \caption{Schwarzschild tidal spectroscopy. Left: Exp~12b continuum curves and the finite-$n=\WideN$ unbiased $\Delta_{I_2}$ values are shown on a log--log scale against an $r_0^{-3}$ reference; the Binet BVP audit is $\BinetMaxErr$. Right: mean absolute correlations of the six waist eigenvectors with local coordinates. The radial mode is $v_3$ with $\SchwVthree$ and zero $v_4>v_3$ crossings at the strong point, while the $S^2$ plane energy is $\SchwAxisStwo$ versus radial leakage $\SchwAxisRadial$.}
+  \label{fig:schwarzschild}
+\end{figure*}
+
+\begin{table*}[t]
+\centering
+\caption{Finite-$n=\WideN$ wide-range Schwarzschild audit. Each row uses $\WideSamples$ independent samples and reports the dipole CV, the traditional amplitude subtraction, the second-order unbiased $\Delta_{I_2}$, the debiased cubic interval, the $v_3$--$dr$ correlation, and the $v_4>v_3$ rate.}
+\label{tab:wide}
+\scriptsize
+\setlength{\tabcolsep}{2.7pt}
+\begin{tabular}{@{}ccccccc@{}}
+\toprule
+$r_0$ & dipole CV & $\Delta_{\mathrm{Weyl}}$ & $\Delta_{I_2}$ & $J_{3,\mathrm{debiased}}$ [95\% CI] & $v_3$--$dr$ & $v_4>v_3$ \\
+\midrule
+\TableWideFiniteRows
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table*}[t]
+\centering
+\caption{Exp~12b wide-range continuum measurements for the two proper-time widths. The point estimates are reported explicitly so that both exponent and origin-forced scaling tests can be inspected.}
+\label{tab:schw-cont}
+\scriptsize
+\setlength{\tabcolsep}{2.6pt}
+\begin{tabular}{@{}llllllll@{}}
+\toprule
+Group & $\tau_{\mathrm{half}}$ & $r_0$ & $\mathrm{CV}_{\mathrm{geom}}$ & dipole CV & $\eta_{\mathrm{Jac}}^{\mathrm{cont}}$ & Petrov skew & $J_3^{\mathrm{cont}}$ \\
+\midrule
+\TableSchwContRows
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{Lorentz boosts and the Doppler scaling law}
+
+Lorentz invariance is checked in two ways. In Minkowski geometry, three rapidities $\eta_b=-0.4,0,+0.4$ are drawn with independent seeds. The one-way ANOVA $p$ values are $\MinkAnovaPChain$ for chain $\chi^2$, $\MinkAnovaPDip$ for dipole CV, and $\MinkAnovaPJthree$ for $J_3$; no systematic boost drift is detected. In the pp-wave vacuum, the rapidity changes the effective wave amplitude and the observed tidal amplitude follows the exponential-in-rapidity scaling. A log-linear fit gives slope $\DopplerSlope$, compared with the expected scale $2$, and $R^2=\DopplerRtwo$. The high-rapidity deviation from a pure power law is consistent with the nonlinear $\tan/\tanh$ optics of the boosted wave.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig4_boost_and_conformal_decoding.pdf}
+  \caption{Lorentz covariance and conformal decoding. (a) Minkowski boost null tests and pp-wave Doppler scaling; the fitted log slope is $\DopplerSlope$ with $R^2=\DopplerRtwo$. (b) The $3\times3$ conformal $dS_4\times$ pp-wave phase-space grid at $n=\ConfN$; the raw orthogonal decoder gives $R^2(\alpha)=\ConfAlphaRtwo$ and $R^2(\Omega_W)=\ConfOmegaRtwo$, while the $W_\perp$ variant gives $\ConfOmegaWperpRtwo$.}
+  \label{fig:boost}
+\end{figure*}
+
+\subsection{Conformal Ricci--Weyl decoding}
+
+The conformal product geometry in Eq.~\eqref{eq:conformal} separates positive Ricci coupling $\alpha$ from electric-Weyl amplitude $\Omega_W$. At $n=\ConfN$, the $3\times3$ phase-space means are shown in Fig.~\ref{fig:boost}. A blind 5-fold decoder trained on the all-cell records gives $R^2(\alpha)=\ConfAlphaRtwo$ and $R^2(\Omega_W)=\ConfOmegaRtwo$ for the raw orthogonal two-dimensional representation. The orthogonal $W_\perp$ representation improves the Exp~09 reference but does not beat the raw orthogonal decoder on the same $n=15000$ data: its $\Omega_W$ $R^2$ is $\ConfOmegaWperpRtwo$. This distinction matters: the improvement from the earlier $n=6000$ benchmark is driven by sample size and stronger conformal separation, not by the $W_\perp$ subtraction alone.
+
+\subsection{Baselines and waist-neighborhood ablation}
+
+The 2026 graph-observable baseline is compared on the same causal matrices. The left panel of Fig.~\ref{fig:baselines} records the six-spacetime profiles of $d_{\mathrm{MM}}$, the smoothed Benincasa--Dowker observable, the ordered fraction $\chi$, and the V7 features. The blind comparisons are
+\begin{itemize}
+\item pp-wave versus Kasner D: Eichhorn four-feature accuracy $\BlindPpEich$, $d_{\mathrm{MM}}+S_{\mathrm{BD}}$ accuracy $\BlindPpDmm$, and V7 accuracy $\BlindPpVseven$;
+\item Minkowski versus Schwarzschild: corresponding accuracies $\BlindMinkEich$, $\BlindMinkDmm$, and $\BlindMinkVseven$.
+\end{itemize}
+The comparison is not a claim that graph observables are useless: the Eichhorn features have small within-class variance and perform well in several of their own configuration classes. It shows that the particular binary discriminants tested here do not separate the same vacuum/curved pairs that the parity spectrum resolves. The Minkowski $d_{\mathrm{MM}}$ gate is consistent with four dimensions at $\MassDimMink\pm\MassDimMinkStd$, and the strong Schwarzschild $v_4>v_3$ rate is $\SchwVfourRate$.
+
+The waist-neighborhood ablation varies $f_w$ from $\WaistLow$ to $\WaistHigh$. The pp-wave/Minkowski matched-amplitude SNR grows from $\WaistSePpLow$ to $\WaistSePpHigh$, and the Schwarzschild/Minkowski SNR from $\WaistSeSchLow$ to $\WaistSeSchHigh$, while the Nariai $v_4>v_3$ rate remains $\WaistVfourRate$ at every tested width. The signal strength is therefore sensitive to the chosen neighborhood, but the qualitative radial-mode assignment is stable over the sampled interval.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig5_baselines_and_ablation.pdf}
+  \caption{Baselines and waist-neighborhood robustness. Left: six-spacetime profiles and blind comparisons of Eichhorn graph features, $d_{\mathrm{MM}}+S_{\mathrm{BD}}$, and V7 parity probes. Right: SNR and classification curves as the waist fraction varies from $\WaistLow$ to $\WaistHigh$; the Nariai $v_4>v_3$ rate remains $\WaistVfourRate$ throughout.}
+  \label{fig:baselines}
+\end{figure*}
+
+\begin{table*}[t]
+\centering
+\caption{Six-spacetime baseline profile at $n=10000$. Each entry is a finalized mean and standard deviation from Exp~12. The first four columns are non-V7 baselines; the final three are the proposed V7 parity observables.}
+\label{tab:baselines}
+\scriptsize
+\setlength{\tabcolsep}{2.7pt}
+\begin{tabular}{@{}lllllll@{}}
+\toprule
+Spacetime & $d_{\mathrm{MM}}$ & $S_{\mathrm{BD}}^{0.05}$ & chain $\chi^2$ & V7 dipole & V7 $J_3$ & V7 skew \\
+\midrule
+\TableBaselineRows
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\section{Discussion and Limitations}
+\label{sec:discussion}
+
+\paragraph{Electric sector only.}
+The operator measures an electric-Weyl tidal spectrum through light-cone intersections. It has no independent magnetic-sector input and therefore cannot reconstruct the full Weyl tensor $(E_{ij},B_{ij})$. The 2026 Riemann-reconstruction proposal of \citet{madsen2026} is the natural complementary route: a multi-diamond or multi-slice construction that supplies both electric and magnetic parity channels could remove this blind sector. Our current permutation-invariant waist construction should be viewed as a high-efficiency electric probe, not as a completed tensor estimator.
+
+\paragraph{Finite-sample spectral degeneracy.}
+At finite $n$, the three leading eigenvalues contain a random-matrix contribution from the two-dimensional degenerate subspace. This explains why raw skewness is compressed for weak signals, why Type N versus Type D can be separated near perfectly while the Type I/Type D boundary has a wide overlap, and why the debiased $J_3$ bootstrap interval becomes extremely broad when $\Delta I_2$ is small. The $v_4>v_3$ rate is a useful diagnostic of this subspace crossing, but it is not a physical quantum number. Larger $n$ or a variance-reduction scheme that preserves the coordinate-free parity structure is required before the cubic invariant can be used as a precise finite-$n$ discriminator.
+
+\paragraph{Continuum kernel and link-kernel coupling.}
+The continuum audit shows that a single $\eta_{\mathrm{Jac}}$ is not a strict universal constant and that the Schwarzschild continuum does not satisfy an origin-forced $M/r^3$ law in the tested range. This is compatible with a real, ensemble-dependent coefficient whose residual is dominated by the finite background and the central waist selection. It also explains why a link-basis propagator can exhibit a persistent coupling $\xi_{\mathrm{link}}=1/6$ in the construction of \citet{kastrati2026}: a change from light-cone volume kernels to two-link kernels changes the near-boundary measure and the effective curvature term. The present union-Jaccard volume kernel is conformally robust under the transformations tested in Eq.~\eqref{eq:conformal}, while it is not an exact coordinate-free universal law at finite background. The appropriate conclusion is a calibrated hierarchy of kernels, not a claim that all causal-set kernels share one coefficient.
+
+\paragraph{Sample size and numerical precision.}
+The positive results use $n$ of order $10^4$ and the dedicated Schwarzschild audit reaches $n=\WideN$ with a peak device-memory record of $\ExpTwelvebPeak$\,GB for the complete closure run. The Binet audit and the downgraded-solver counterexample establish that the production results are not artifacts of a coarse optical approximation. At the same time, the bootstrap intervals for the finite-$n$ radial exponent remain wide: the safe and strong continuum intervals, as well as the $n=\WideN$ finite-size interval, are reported in full and should not be read as a detection of a universal exponent from four or five distances. A future study should increase the number of independent samples at each $r_0$ and cross-fit the distance law on independent held-out radii.
+
+\paragraph{Coordinates as audits only.}
+The embedding coordinates appear only after the Boolean causal matrix has been processed. They quantify whether eigenvectors labelled $v_3$ align with a known radial direction and whether a transverse $S^2$ plane leaks into $dr$. This is a necessary audit of the physical interpretation, but it must remain outside the feature extractor. A coordinate-dependent result would be a leak; the code enforces the separation and the reported $S^2$ energy $\SchwAxisStwo$ versus radial leakage $\SchwAxisRadial$ is an example of the post-hoc check.
+
+\paragraph{Inference boundaries.}
+The results distinguish three different statements that are often conflated in causal-set curvature papers. First, a feature can have a high blind classification accuracy without providing a calibrated tensor norm; accuracy is a rank-order statement, not a reconstruction statement. Second, a positive power-law fit at finite $n$ does not establish the continuum exponent when the confidence interval includes the competing value and the range contains only a handful of radii. Third, a geometric regression with a high $R^2$ can be useful for a fixed protocol while the fitted coefficient remains protocol-dependent. The paper states the relevant sample size, interval, origin constraint, and protocol for each claim so that these three levels are not transferred to one another.
+
+\paragraph{Next multi-diamond construction.}
+A natural next step is to collect several overlapping causal diamonds whose geometric centres differ in the embedding but whose feature extractors still receive only their local Boolean matrices. Contracting the resulting spectral vectors through the overlap order could supply a discrete connection between the electric axes. A second, independent construction would use a magnetic parity kernel built from the non-overlapping light-cone complement. The cross-covariance between the electric and magnetic axes would then provide a direct test of the missing $B_{ij}$ sector. Such a construction must retain the same label independence, validate a discrete version of the Bianchi identity, and compare against the exact full Riemann reconstruction of \citet{madsen2026}; without those checks, concatenating local eigenvectors would overstate what a collection of separate diamonds measures.
+
+\paragraph{Statistical robustness.}
+The bootstrap intervals reported here resample the observed and flat ensembles separately. They quantify sampling variability under the fixed background/waist protocol and therefore can be narrow even when the protocol residual is not. The safety of the conclusion rests on reporting the protocol spread separately, including the Minkowski floor and the different pp-wave/Nariai ratios. A second stage should use a nested bootstrap across seeds, backgrounds, and waist realizations. In addition, class-balanced binary comparisons use equal numbers of samples by construction; a realistic causal-set classification problem may have unequal class sizes, so future receiver-operating summaries should include precision, calibration, and decision costs rather than accuracy alone.
+
+\paragraph{Relation to graph observables.}
+The 2026 configuration-space work \citep{eichhorn2026} demonstrates that simple graph statistics can be stable and highly informative for broad classes that are not close to a single smooth geometry. The present comparison asks a narrower question: whether a four-feature Hasse profile separates a vacuum pp-wave from Kasner D, or Minkowski from Schwarzschild, under amplitude matching. Different baselines answer different scientific questions. A fair future benchmark will therefore combine astrophysical/tensor targets with non-manifoldlike and coarse-grained graph targets, and will report calibration curves rather than a single winner on two binary tasks.
+
+\paragraph{What is and is not closed.}
+The closure achieved here is a controlled comparison of operator definitions, solvers, sampling families, and blind baselines. It does not close the full problem of reconstructing a Lorentzian Weyl tensor from a finite causal set. The Kasner and Nariai tests show that the spectral signature is informative; the Schwarzschild wide-range analysis shows that a positive finite-size trend can coexist with a continuum negative result; and the 2026 graph baselines show that graph observables and spectral geometry have different failure modes. These are the correct ingredients for a follow-up multi-diamond reconstruction rather than a single scalar-law claim.
+
+\section{Conclusion and Code Availability}
+\label{sec:conclusion}
+
+We constructed and audited a coordinate-free electric-Weyl spectral probe for four-dimensional causal sets at the $10^4$-element scale. The union-Jaccard parity operator separates a geometric waist-ellipsoid contribution ($R^2=\NewAxisRtwo$), resolves the Type-N/Type-D endpoint of the vacuum Petrov ladder, and retains an interpretable radial eigenvector under a number of independent curved sprinklings. The same study gives an honest view of the limitations: the continuum kernel has a finite Minkowski floor and spacetime-dependent $\eta_{\mathrm{Jac}}$, the exact $M/r^3$ continuum law is not supported at fixed background, finite-$n$ cubic intervals can become denominator dominated, and the probe is blind to the magnetic Weyl sector.
+
+A reproducible project is included in the repository. The numerical experiment entry points are \texttt{experiments/exp12\_referee\_proofing\_closure.py} and \texttt{experiments/exp12b\_closure\_audit.py}; report generation is centralized in \texttt{scripts/generate\_reports.py}; publication figures are rebuilt by \texttt{scripts/make\_paper\_figures.py}; and all paper numbers are checked against the finalized \texttt{results/**/summary.json} files by \texttt{scripts/verify\_paper\_numbers.py}. The complete Exp~12b run had recorded elapsed time $\ExpTwelvebElapsed$\,s and peak GPU memory $\ExpTwelvebPeak$\,GB, with TF32 disabled. The manuscript is accompanied by the five vector/PNG figures under \texttt{paper/figures/}, a BibTeX bibliography under \texttt{paper/references.bib}, and an arXiv/Overleaf source bundle generated by \texttt{scripts/build\_arxiv\_bundle.py}.
+
+\paragraph{Data statement.}
+All result arrays are stored as JSON with finite-value checks, and all figures are generated from those finalized files. No coordinates are passed to any feature extractor.
+
+\appendix
+\section{Numerical Audit and Reproducibility Pipeline}
+
+The production workflow separates geometry generation, feature extraction, statistical analysis, figure generation, and manuscript verification into explicit stages. A sprinkling stage writes only a causal Boolean matrix, its post-hoc coordinate audit data, and timing fields. A feature stage consumes the Boolean matrix and writes the scalar spectrum, Petrov diagnostics, and post-fit axis correlations. The analysis stage reads those records as a finalized ensemble and computes means, standard deviations, bootstrap intervals, power-law fits, Welch tests, Cohen's $d$, and five-fold classification results. The reporting stage reads only the finalized JSON and never recomputes a scientific result by hand. The plotting stage reads the same JSON files and writes both vector and 300 DPI raster outputs.
+
+The optical audit is deliberately separated from the sampler under test. The sampler constructs causal matrices by rejection, whereas the Binet reference solves an independent two-point boundary-value problem in the equatorial plane. For $\BinetPairs$ selected high-angle pairs, the maximum relative discrepancy is $\BinetMaxErr$ and the first-integral fluctuation is $\BinetFluct$, against gates $\BinetThreshold$ and $\BinetFluctThreshold$. This rules out a shared implementation error in the boundary conditions, quadrature, or root solving that would otherwise remain invisible if the 20-mode solver were compared only with itself.
+
+The precision downgrade test is a negative control rather than a production option. On the same high-angle pairs, the relative errors of the 10-by-48 and 4-by-24 configurations are $\SolverErrTen$ and $\SolverErrFour$, respectively. Retaining either coarse configuration would contaminate the weak-field tail and make the finite-size distance exponent depend on the solver. The production code therefore rejects any Schwarzschild cone call that requests a mode or node count other than 20 modes and 64 nodes.
+
+The causal sampler is checked at three levels. First, the matrix is strictly upper triangular with zero diagonal. Second, the exact Boolean transitive closure is compared with the direct matrix and the maximum observed violation count is $\TransViolations$. Third, a Minkowski four-dimensional calibration gives $d_{\mathrm{MM}}=\MassDimMink\pm\MassDimMinkStd$. The Milne control gives $\mathrm{CV}_{\mathrm{geom}}=\MilneCV$, close to machine-zero anisotropy at the reported scale, while the strongest curved Kasner controls remain several orders above that floor. These checks separate causal, geometric, and solver errors before any spectral comparison is made.
+
+Statistical inference uses bootstrap resampling with a fixed seed for every reported interval. The ordinary power-law fit is linear in log--log space and reports $R^2$ together with a percentile bootstrap interval for the exponent. The origin-forced fits evaluate $\sum_i(y_i-a x_i)^2$ with no intercept and report the resulting $R^2$; negative values are retained because they are informative about the mismatch between a noise floor and a zero-intercept model. Binary blind comparisons report counts, accuracy, Cohen's $d$, and Welch's $p$ value. The complete Exp~12b closure run records elapsed time $\ExpTwelvebElapsed$\,s and peak memory $\ExpTwelvebPeak$\,GB with TF32 disabled.
+
+Every number in the manuscript is stored in a generated macro file. The macro builder reads the finalized JSON summaries, formats scalar results and complete table rows to four significant digits, and writes LaTeX commands only. The verification script then rereads the JSON files, regenerates the expected strings, checks every macro character-for-character, scans braces and environments, resolves all labels and citations, and confirms that every included vector figure exists. This protocol makes accidental transcription of a table entry a verification failure rather than a silent manuscript error.
+
+\section{Limiting Values of the Cubic Invariant}
+\label{app:limits}
+
+For a real traceless diagonal triple $\lambda=(\lambda_1,\lambda_2,\lambda_3)$, write
+\[
+\bar\lambda=\frac{\lambda_1+\lambda_2+\lambda_3}{3}=0,
+\qquad
+\delta_a=\frac{\lambda_a}{\bar\mu},
+\]
+where a positive common scale has been separated. The three weights of the discrete probe are not assumed to be the physical eigenvalues themselves; the ratio form is useful because it extracts the leading shape once an ensemble noise floor has been removed. The isotropic Type-O point has $\lambda=(0,0,0)$ and is sent to the regularized zero limit. A symmetric two-equal-axis configuration may be written, up to scale and ordering, as
+\[
+\lambda=(1,1,-2),\qquad \delta=(1,1,-2).
+\]
+Then
+\[
+\widetilde I_2=1+1+4=6,\qquad
+\widetilde I_3=1+1-8=-6,
+\]
+and therefore
+\[
+J_3=\frac{\sqrt{6}(-6)}{6^{3/2}}=-1.
+\]
+This is the Type-D endpoint used in Eq.~\eqref{eq:kasnerj3} at $u=1$. The orthogonal two-equal-axis orientation gives the opposite sign and is the reason the sign convention is fixed once and retained throughout the paper.
+
+At the other endpoint, a traceless spectrum with two nonzero opposite entries and one zero entry has
+\[
+\lambda=(1,-1,0),\qquad \widetilde I_2=2,\qquad \widetilde I_3=0,
+\]
+so $J_3=0$. This is the regular Type-N limit on the Kasner circle. An intermediate Type-I configuration has nonzero second and third invariants in general, so the cubic invariant is sensitive to the ordered shape rather than only to the overall variance. The saturation $|J_3|\le 1$ in the raw single-sample statistic follows from this algebraic normalization. The ensemble estimator is not clipped: it first subtracts a flat noise contribution and can therefore leave this interval when the denominator is small, which is precisely the weak-signal behaviour observed in the finite-$n$ Schwarzschild table.
+
+For the finite-$n$ operator, the measured weights contain a rank-two degenerate noise sector. If the true three-mode problem is approximated by a traceless deterministic part plus a random symmetric perturbation, the perturbed ordered eigenvalues can cross within that sector. The event $v_4>v_3$ records such a crossing, not a new physical class. The $v_4>v_3$ rate is therefore reported alongside the cubic invariant and is required to remain small or zero when the radial mode is well separated, as in the strong Schwarzschild and Nariai audits.
+
+\paragraph{Acknowledgements.}
+The author thanks the open-source scientific Python and PyTorch communities for the numerical infrastructure used to make the calculations reproducible.
+
+\bibliographystyle{unsrtnat}
+\bibliography{references}
+
+\end{document}
