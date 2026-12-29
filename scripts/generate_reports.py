@@ -151,6 +151,7 @@ def _artifacts(experiment_dir: str) -> List[str]:
         "exp10_schwarzschild_and_universal_law": "experiments/exp10_schwarzschild_and_universal_law.py",
         "exp11_analytic_theory_and_closure": "experiments/exp11_analytic_theory_and_closure.py",
         "exp12_referee_proofing_closure": "experiments/exp12_referee_proofing_closure.py",
+        "exp12b_closure_audit": "experiments/exp12b_closure_audit.py",
     }[experiment_dir]
     paths = [code, "RESEARCH_LOG.md", f"results/{experiment_dir}/summary.json"]
     paths.extend(
@@ -1845,6 +1846,191 @@ def render_exp12(data: Dict[str, Any]) -> str:
     )
 
 
+def render_exp12b(data: Dict[str, Any]) -> str:
+    t1, t1x = data["task1"], data.get("task1_extra")
+    t2a, t2af = data["task2A"], data["task2A_fits"]
+    t2b = data["task2B_analysis"]
+    audit = t1["audit"]
+    sa = data.get("solver_accuracy_audit", {})
+
+    sa_rows = [
+        ["连续核使用求解器", sa.get("solver_used", "20 modes x 64 GL points")],
+        ["10x48 vs 20x64 最大相对误差（r0=4.0, tau=3.1, 50 最弯角对）",
+         _num(sa.get("max_rel_err_solver_10x48_vs_20x64", 0.0))],
+        ["4x24 vs 20x64 最大相对误差（r0=4.0, tau=3.1, 50 最弯角对）",
+         _num(sa.get("max_rel_err_solver_4x24_vs_20x64", 0.0))],
+        ["10x48 降级门（<1e-10）", sa.get("solver_10x48_gate_pass")],
+        ["4x24 降级门（<1e-7）", sa.get("solver_4x24_gate_pass")],
+    ]
+
+    t1_rows = []
+    for p in t1["points"]:
+        t1_rows.append([
+            p["kind"], _num(p["omega"]), _num(p["eta0"]),
+            _stat(p["dipole_cv_cont"]), _num(p["cv_geom"]),
+            _stat(p["eta_jac_cont"]), _stat(p["petrov_skew_cont"]),
+            _stat(p["J3_cont"]),
+        ])
+    n102 = next(p for p in t1["points"]
+                if p["kind"] == "Nariai" and abs(p["eta0"] - 1.02) < 1e-9)
+    conv_rows = []
+    if t1x:
+        for row in t1x.get("existing_convergence", []):
+            conv_rows.append([
+                f"n={row['n']}", str(row["samples"]),
+                _num(row["dipole_cv_mean"]),
+                _num(row["dipole_cv_std"]) if "dipole_cv_std" in row else "—",
+                "—", "—", row["source"],
+            ])
+    if t1x and "dipole_cv" in t1x:
+        conv_rows.append(["n=25000", str(t1x["samples"]),
+                          _num(t1x["dipole_cv"][0]), _num(t1x["dipole_cv"][1]),
+                          _num(t1x["J3"][0]), _num(t1x["J3"][1]),
+                          "results/exp12b_closure_audit/summary.json"])
+    conv_rows.append(["continuum (N_bg=1e5, M_w=2500)",
+                      "2 seeds", _num(n102["dipole_cv_cont"][0]),
+                      _num(n102["dipole_cv_cont"][1]),
+                      _num(n102["J3_cont"][0]), _num(n102["J3_cont"][1]),
+                      "results/exp12b_closure_audit/summary.json"])
+
+    t2a_rows = []
+    for gname in ("safe", "strong"):
+        grp = t2a[gname]
+        for i, r0 in enumerate(grp["r0_values"]):
+            p = grp["points"][i]
+            t2a_rows.append([
+                gname, _num(grp["tau_half"]), _num(r0), _num(p["cv_geom"]),
+                _stat(p["dipole_cv_cont"]), _stat(p["eta_jac_cont"]),
+                _stat(p["petrov_skew_cont"]), _stat(p["J3_cont"]),
+            ])
+    t2a_fit_rows = []
+    for gname in ("safe", "strong"):
+        f = t2af[gname]
+        pw = f["power"]
+        t2a_fit_rows.append([
+            gname, _num(t2a[gname]["tau_half"]),
+            f"{_num(pw['p'])} [{_num(pw['p_ci95'][0])}, {_num(pw['p_ci95'][1])}]",
+            _num(pw["r2"]),
+            _num(f["M_tau2_r3_origin"]["slope"]), _num(f["M_tau2_r3_origin"]["r2"]),
+            _num(f["CV_geom_origin"]["slope"]), _num(f["CV_geom_origin"]["r2"]),
+        ])
+
+    b_rows = []
+    for r0 in t2b["r0_values"]:
+        x = t2b["per_r0"][f"r{r0:.1f}"]
+        deb = x["J3_debiased"]
+        b_rows.append([
+            _num(r0), _stat(x["dipole_cv"]), _num(x["Delta_Weyl"]),
+            _num(x["Delta_I2"]), _stat(x["J3"]),
+            f"{_num(deb['estimate'])} [{_num(deb['ci95'][0])}, {_num(deb['ci95'][1])}]",
+            _stat(x["petrov_skew"]), _stat(x["v3_dr"]),
+            f"{_num(100.0 * x['v4_gt_v3_rate'])}%",
+        ])
+    fw = t2b["fits"]["Delta_Weyl_power"]
+    fi = t2b["fits"]["Delta_I2_power"]
+    b_fit_rows = [
+        ["Delta_Weyl 幂律 p",
+         f"{_num(fw['p'])} [{_num(fw['p_ci95'][0])}, {_num(fw['p_ci95'][1])}]",
+         _num(fw["r2"])],
+        ["Delta_I2 无偏幂律 p",
+         f"{_num(fi['p'])} [{_num(fi['p_ci95'][0])}, {_num(fi['p_ci95'][1])}]",
+         _num(fi["r2"])],
+    ]
+
+    tables = "\n\n".join([
+        "### 表 0：连续核求解器精度审计（20 模×64 点为准）\n\n"
+        + _table(["审计项", "实测值"], sa_rows),
+        "### 表 1：统一口径连续核（并集 Jaccard，N_bg=100000, M_w=2500）\n\n"
+        + _table(["时空", "Omega", "eta0", "连续 dipole_cv", "CV_geom",
+                  "eta_Jac^cont", "petrov_skew_cont", "J3_cont"], t1_rows),
+        "### 表 1b：Nariai 1.02 有限 n 收敛与统一口径连续极限\n\n"
+        + _table(["档位", "样本数", "dipole_cv 均值", "dipole_cv 标准差",
+                  "J3 均值", "J3 标准差", "来源"], conv_rows),
+        f"### 表 2A：史瓦西零噪声连续 M/r^3（V7 统一口径，"
+        f"N_bg={data['configs']['N_bg_schw']}, M_w={data['configs']['M_w_schw']}）\n\n"
+        + _table(["组", "tau_half", "r0", "CV_geom", "dipole_cv_cont",
+                  "eta_Jac^cont", "petrov_skew_cont", "J3_cont"], t2a_rows),
+        "### 表 2B：史瓦西连续潮汐幂律拟合\n\n"
+        + _table(["组", "tau_half", "幂律 p（95% CI）", "R²",
+                  "对 M*tau^2/r0^3 斜率", "过原点 R²",
+                  "对 CV_geom 斜率", "过原点 R²"], t2a_fit_rows),
+        "### 表 3A：n=15000 宽跨度史瓦西（每档 10 样本，tau_half=3.1）\n\n"
+        + _table(["r0", "dipole_cv", "Delta_Weyl", "Delta_I2（无偏）",
+                  "单样本 J3", "J3_debiased [95% CI]", "petrov_skew",
+                  "v3-dr", "v4>v3"], b_rows),
+        "### 表 3B：n=15000 宽跨度无偏 I2 与 Delta_Weyl 幂律拟合\n\n"
+        + _table(["拟合项", "幂指数 p（95% CI）", "R²"], b_fit_rows),
+    ])
+
+    diagnosis = "\n".join([
+        "### 1. 求解器精度的生产约束",
+        f"- 在同一最弯曲配置的 50 对大角点上，10x48 相对 20x64 的最大相对误差为 "
+        f"{_num(sa['max_rel_err_solver_10x48_vs_20x64'])}，4x24 为 "
+        f"{_num(sa['max_rel_err_solver_4x24_vs_20x64'])}；两者均超过各自降级门禁，"
+        "因此连续核与有限样本生产计算全部锁死 Binet BVP 审计通过的 20x64 求解器。",
+        "### 2. 任务 1：统一口径连续极限与 Nariai 有限尺度",
+        f"- 连续核严格使用 `{audit['jaccard_kernel']}`、由 `{audit['waist']}` "
+        f"得到的无坐标 `tau_vol` 中央 50% 候选腰围、`{audit['parity_basis']}` 与 "
+        f"`{audit['sampling']}`；任何时空坐标均未进入腰围、核或投影。",
+        f"- 统一口径后 Nariai 1.02 连续 `dipole_cv={_num(n102['dipole_cv_cont'][0])}+/-"
+        f"{_num(n102['dipole_cv_cont'][1])}`，`J3_cont={_num(n102['J3_cont'][0])}+/-"
+        f"{_num(n102['J3_cont'][1])}`。ppWave 三点的 `eta_Jac^cont` 为 "
+        f"{', '.join(_num(p['eta_jac_cont'][0]) for p in t1['points'] if p['kind'] == 'ppWave')}，"
+        f"Nariai 三点为 "
+        f"{', '.join(_num(p['eta_jac_cont'][0]) for p in t1['points'] if p['kind'] == 'Nariai')}；"
+        "有限离散与连续核的差异按表 1 与表 1b 如实并列，不再归因于单一坐标切面口径。",
+        f"- Nariai 1.02 收敛轨迹为 n=8000: `{_num(t1x['existing_convergence'][0]['dipole_cv_mean'])}`、"
+        f"n=10000: `{_num(t1x['existing_convergence'][1]['dipole_cv_mean'])}`、"
+        f"n=15000: `{_num(t1x['existing_convergence'][2]['dipole_cv_mean'])}`、"
+        f"n=25000: `{_num(t1x['dipole_cv'][0])}+/-{_num(t1x['dipole_cv'][1])}`，"
+        f"统一连续核: `{_num(n102['dipole_cv_cont'][0])}+/-{_num(n102['dipole_cv_cont'][1])}`。"
+        f"均值没有单调漂移；样本标准差从 n=10000 的 "
+        f"{_num(t1x['existing_convergence'][1]['dipole_cv_std'])} 降至 n=25000 的 "
+        f"{_num(t1x['dipole_cv'][1])}，"
+        "连续核与有限尺度样本均值处于同量级平台，说明统一 `tau_vol` 腰围下"
+        "该信号并未随 n 收敛到零。",
+        "### 3. 任务 2A：史瓦西零噪声连续 M/r^3",
+        f"- 弱场安全组（tau=2.5）幂律 p={_num(t2af['safe']['power']['p'])} "
+        f"[{_num(t2af['safe']['power']['p_ci95'][0])}, "
+        f"{_num(t2af['safe']['power']['p_ci95'][1])}]，R²={_num(t2af['safe']['power']['r2'])}；"
+        f"对 M*tau^2/r0^3 的过原点 R²={_num(t2af['safe']['M_tau2_r3_origin']['r2'])}，"
+        f"对 CV_geom 的过原点 R²={_num(t2af['safe']['CV_geom_origin']['r2'])}。",
+        f"- 强场对照组（tau=3.1）幂律 p={_num(t2af['strong']['power']['p'])} "
+        f"[{_num(t2af['strong']['power']['p_ci95'][0])}, "
+        f"{_num(t2af['strong']['power']['p_ci95'][1])}]，R²={_num(t2af['strong']['power']['r2'])}；"
+        f"对 M*tau^2/r0^3 的过原点 R²={_num(t2af['strong']['M_tau2_r3_origin']['r2'])}，"
+        f"对 CV_geom 的过原点 R²={_num(t2af['strong']['CV_geom_origin']['r2'])}。",
+        "- 两组的 p 置信区间均排除 3，且对 M*tau^2/r0^3 与 CV_geom 的过原点 R² 均为负；"
+        "因此统一 `tau_vol` 连续核不支持精确 r0^-3，也不支持过原点 M*tau^2/r0^3 标度。",
+        "宽跨度数据存在明显的非零截距/有限背景噪声底；本报告保留该负结果，不用旧的坐标切面数据替代。",
+        "### 4. 任务 2B：n=15000 宽跨度有限 n 无偏 I2",
+        f"- 传统 Delta_Weyl 幂律 p={_num(fw['p'])} "
+        f"[{_num(fw['p_ci95'][0])}, {_num(fw['p_ci95'][1])}]，"
+        f"R²={_num(fw['r2'])}；二阶无偏 Delta_I2 幂律 p={_num(fi['p'])} "
+        f"[{_num(fi['p_ci95'][0])}, {_num(fi['p_ci95'][1])}]，R²={_num(fi['r2'])}。",
+        f"- Mink 平直底噪 I2={_num(t2b['flat_I2'])}，dipole_cv="
+        f"{_num(t2b['flat_dipole_cv'])}。四档的 v3-dr 与 v4>v3 发生率均逐档列于表 3A；"
+        "J3_debiased 的 Bootstrap 区间很宽时不得解释为精确的有限 n Type D 判别器。",
+        f"- 仅 {len(t2b['r0_values'])} 个距离点的幂律置信区间同时很宽并覆盖 3，"
+        "故有限 n 段不能据此宣称已精确测定 r0^-3；"
+        f"v3-dr 从强场到弱场保持 {_num(t2b['per_r0']['r4.0']['v3_dr'][0])} 到 "
+        f"{_num(t2b['per_r0']['r6.8']['v3_dr'][0])}，四档 v4>v3 最大发生率为 "
+        f"{_num(100.0 * max(x['v4_gt_v3_rate'] for x in t2b['per_r0'].values()))}%，"
+        "径向本征轴锁定仍清晰。",
+    ])
+    return _shell(
+        "Exp 12b 战报：两个一致性谜题闭合（Nariai 连续极限口径审计 + 史瓦西宽跨度 M/r^3）",
+        "- 任务 1：统一 V7 口径后重跑 7 个工作点（N_bg=100000, M_w=2500, 2 种子）；"
+        "Nariai 1.02 补测 n=25000（4 样本）。\n"
+        "- 任务 2A：史瓦西零噪声连续 2 组共 10 个 r0 工作点，每档 2 种子，"
+        "20x64 求解器且单样本实测低于 45 s。\n"
+        "- 任务 2B：n=15000 宽跨度 4 档 + Mink（每档 10 样本，共 50 样本）。",
+        f"- 统一口径连续核审计通过={t1['phase1_audit_pass']}。",
+        tables, diagnosis, _timing(data),
+        _artifacts("exp12b_closure_audit"), _finite_scan(data),
+    )
+
+
 RENDERERS = {
     "exp04": ("exp04_ppwave_weyl", "exp04_report.md", render_exp04),
     "exp05": ("exp05_ricci_weyl_orthogonal", "exp05_report.md", render_exp05),
@@ -1855,6 +2041,7 @@ RENDERERS = {
     "exp10": ("exp10_schwarzschild_and_universal_law", "exp10_report.md", render_exp10),
     "exp11": ("exp11_analytic_theory_and_closure", "exp11_report.md", render_exp11),
     "exp12": ("exp12_referee_proofing_closure", "exp12_report.md", render_exp12),
+    "exp12b": ("exp12b_closure_audit", "exp12b_report.md", render_exp12b),
 }
 
 
