@@ -39,7 +39,7 @@ The current workspace intentionally has no paper/main.pdf because pdflatex, xela
 
 - Enable the GitHub repository in the Zenodo GitHub integration before publishing the release.
 - Verify that Zenodo reads .zenodo.json and associates the release tag v1.0.0 with the record.
-- If the author supplies an ORCID, add it to CITATION.cff as authors[0].orcid with the https://orcid.org/0000-0000-0000-0000 form and to .zenodo.json as creators[0].orcid with the bare 16-character identifier.
+- Verify the author ORCID remains identical in CITATION.cff (https://orcid.org/0009-0001-6645-8829), .zenodo.json (0009-0001-6645-8829), and the manuscript.
 - Publish the Zenodo record and copy the assigned version DOI.
 - Add the DOI to README.md, CITATION.cff, and any release notes, then commit and push the metadata update.
 - Verify the concept DOI and version DOI separately; cite the version DOI for v1.0.0 and retain the concept DOI for future releases.
@@ -57,6 +57,6 @@ The current workspace intentionally has no paper/main.pdf because pdflatex, xela
 - Decide between Classical and Quantum Gravity and Physical Review D after reviewing the compiled page count and journal formatting.
 - Prepare the submission cover letter, author declaration, data/code availability statement, and suggested-referee list in the journal portal.
 - Confirm all 2026 citations against their arXiv or Zenodo landing pages immediately before submission.
-- State the principal limitations explicitly in the cover letter: electric-Weyl-only probe, finite-n spectral uncertainty, finite-background continuum floor, and non-universality of eta_Jac.
+- State the principal limitations explicitly in the cover letter: electric-Weyl-only probe, finite-n spectral uncertainty, finite-background continuum floor, and the mild spacetime dependence of eta_Jac(M).
 - Verify that the five figures are cited in order, all tables have captions, and every numerical claim matches reports/paper_verification_report.md.
 - Submit only after a human has inspected the final PDF and the release metadata.

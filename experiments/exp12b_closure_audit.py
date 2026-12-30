@@ -72,7 +72,7 @@ N_BG = 100000
 M_W = 2500
 N_BG_FULL = 100000   # threshold for "full" scale (below this = reduced smoke)
 N_BG_SCHW = 20000
-M_W_SCHW = 5000
+M_W_SCHW = 4000
 FEATURE_KEYS = ("dipole_cv", "petrov_skew", "J3", "I2", "I3", "split13", "log_gap_ratio")
 SAMPLER_VERSION = "exact_schwarzschild_diamond_sobol5d_v2"
 TASK1_SAMPLER_VERSION = "sobol_prefix_v1"
@@ -551,13 +551,10 @@ def _sample_schwarzschild_volume(
     sobol = Sobol(d=5, scramble=True, seed=int(seed))
     chunks = []
     have = 0
-    offset = 0
     while have < width:
         need = max(4096, 8 * (int(width) - int(have)))
         batch_size = 1 << max(12, (need - 1).bit_length())
-        q = (sobol.random(batch_size) if offset == 0
-             else Sobol(d=5, scramble=True, seed=int(seed) + offset).random(batch_size))
-        offset += 1
+        q = sobol.random(batch_size)
         t = (2.0 * q[:, 0] - 1.0) * dt
         ux = 2.0 * q[:, 1] - 1.0
         uy = 2.0 * q[:, 2] - 1.0
@@ -885,6 +882,9 @@ def _annotate_task2a_flat(
             snr = delta_dip / max(noise, 1.0e-15)
             point["dipole_cv_flat_cont"] = [float(flat_dip), float(flat_dip_std)]
             point["snr_vs_flat"] = float(snr)
+            point["Delta_cont"] = float(
+                math.sqrt(max(0.0, float(mean_dip) ** 2 - float(flat_dip) ** 2))
+            )
             point["Delta_I2_cont"] = float(
                 math.sqrt(max(
                     0.0,
@@ -1321,7 +1321,7 @@ def update_research_log(summary: Dict[str, Any]) -> None:
         float(r["diamond_audit"]["max_occupied_over_dt"]) for r in all_diamond_records
     )
     lines.append(
-        f"- Task 2A 史瓦西因果菱形边界审计：20 个史瓦西 + {len(flat_records)} 个 M=0 样本，"
+        f"- Task 2A 史瓦西因果菱形边界审计：{len(t2a_records)} 个史瓦西 + {len(flat_records)} 个 M=0 样本，"
         f"每样本抽检 200 点，共 {diamond_checked} 点；"
         f"越界 {diamond_violations} 点，最大越界 {diamond_max_excess:.3e} s，"
         f"最小边界裕量 {diamond_min_margin:.3e}。"
@@ -1333,19 +1333,71 @@ def update_research_log(summary: Dict[str, Any]) -> None:
             f"{flat['dipole_cv_flat_cont'][0]:.4f}+/-{flat['dipole_cv_flat_cont'][1]:.4f}，"
             f"I2_flat_cont={flat['I2_flat_cont'][0]:.6f}+/-{flat['I2_flat_cont'][1]:.6f}。"
         )
+    flat_safe = summary.get("task2A_flat_controls_safe_retained")
+    if flat_safe:
+        lines.append(
+            f"- Safe 保留组匹配旧协议底噪（M_w={flat_safe['M_w']}, "
+            f"{flat_safe['samples']} 样本）：dipole_cv_flat_cont="
+            f"{flat_safe['dipole_cv_flat_cont'][0]:.4f}+"
+            f"/-{flat_safe['dipole_cv_flat_cont'][1]:.4f}。"
+        )
     for gname in ("safe", "strong"):
         g = t2a[gname]
         fit = summary["task2A_fits"][gname]
-        effective_text = (
-            f"SNR>2 有效窗口 {fit['n_effective']} 点 {fit['effective_r0_values']}。"
-            if "n_effective" in fit else "。"
-        )
         lines.append(
-            f"- 史瓦西连续 {gname} 组（tau={g['tau_half']}）：p_cont={fit['power']['p']:.4f} "
-            f"[{fit['power']['p_ci95'][0]:.4f}, {fit['power']['p_ci95'][1]:.4f}]，"
-            f"R2={fit['power']['r2']:.4f}；对 M*tau^2/r0^3 过原点 R2="
-            f"{fit['M_tau2_r3_origin']['r2']:.4f}；J3_cont="
-            f"{fit['J3_cont'][0]:.4f}+/-{fit['J3_cont'][1]:.4f}；" + effective_text
+            f"- 史瓦西连续 {gname} 组（tau={g['tau_half']}，r0={g['r0_values']}）："
+            f"J3_cont={fit['J3_cont'][0]:.4f}+/-{fit['J3_cont'][1]:.4f}。"
+        )
+        if "methods" in fit:
+            for method, label in (
+                ("raw", "原始"), ("delta_amp", "Delta_cont"),
+                ("delta_I2", "Delta_I2_cont"),
+            ):
+                item = fit["methods"][method]
+                pw = item["power"]
+                r2 = f"{pw['r2']:.4f}" if pw["r2"] is not None else "N/A"
+                om = item["M_tau2_r3_origin"]["r2"]
+                ocv = item["CV_geom_origin"]["r2"]
+                om_text = f"{om:.4f}" if om is not None else "N/A"
+                ocv_text = f"{ocv:.4f}" if ocv is not None else "N/A"
+                lines.append(
+                    f"  - {label}：p={pw['p']:.4f} "
+                    f"[{pw['p_ci95'][0]:.4f}, {pw['p_ci95'][1]:.4f}]，R2={r2}；"
+                    f"M 过原点 R2={om_text}，CV_geom 过原点 R2={ocv_text}。"
+                )
+    ablation = summary.get("ablation_clock_and_basis")
+    if ablation:
+        chain = ablation["clock_summary"]["tau_chain"]
+        vol = ablation["clock_summary"]["tau_vol"]
+        bu = ablation["basis_summary"]["[1,tau_vol,u_rad]"]
+        bf = ablation["basis_summary"]["parity_full"]
+        lines.append(
+            f"- 时钟/基消融：tau_chain vs tau_vol SNR="
+            f"{chain['snr_ppwave_vs_mink']:.4f}/{vol['snr_ppwave_vs_mink']:.4f}，"
+            f"J3 5-fold={chain['ppwave_vs_kasnerD_J3_accuracy']:.4f}/"
+            f"{vol['ppwave_vs_kasnerD_J3_accuracy']:.4f}；"
+            f"[1,tau_vol,u_rad] 与 parity_full 的 SNR="
+            f"{bu['snr_ppwave_vs_mink']:.4f}/{bf['snr_ppwave_vs_mink']:.4f}，"
+            f"KasnerD v4>v3={bu['kasnerD_v4_gt_v3_rate']:.4f}/"
+            f"{bf['kasnerD_v4_gt_v3_rate']:.4f}。"
+        )
+    bombelli = summary.get("bombelli_scaling")
+    if bombelli:
+        lines.append(
+            f"- Bombelli 外推：sigma_flat={bombelli['fit_c']:.4f}*n^-"
+            f"{bombelli['fit_alpha']:.4f}，R2={bombelli['fit_r2']:.4f}；"
+            f"单菱形 N_req={bombelli['single_diamond_N_req']:.4g}，"
+            f"K={bombelli['representative_ensemble_K']} 总元素="
+            f"{bombelli['ensemble_total_elements']:.4g}。"
+        )
+    i3 = summary.get("linear_unbiased_I3")
+    if i3:
+        lines.append(
+            f"- 无偏 I3：Exp12 Schwarzschild 全负显著 "
+            f"{sum(x['ci95'][1] < 0.0 for x in i3['exp12_schwarzschild'].values())}/"
+            f"{len(i3['exp12_schwarzschild'])} 档；Exp12b "
+            f"{sum(x['ci95'][1] < 0.0 for x in i3['exp12b_schwarzschild'].values())}/"
+            f"{len(i3['exp12b_schwarzschild'])} 档。"
         )
     lines.append(
         f"- 有限 n=15000 宽跨度（每档 10 样本）：Delta_Weyl p="

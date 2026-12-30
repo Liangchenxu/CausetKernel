@@ -6,11 +6,21 @@
     "M_w": 2500,
     "n_extra": 25000,
     "N_bg_schw": 20000,
-    "M_w_schw": 5000,
+    "M_w_schw": 4000,
     "n_task2b": 15000,
     "task2b_samples": 10,
     "task2a_sampler_version": "exact_schwarzschild_diamond_sobol5d_v2",
-    "task2a_flat_samples": 2
+    "task2a_flat_samples": 4,
+    "task2a_strong_r0_values": [
+      3.8,
+      4.2,
+      4.75,
+      5.4,
+      6.2
+    ],
+    "task2a_strong_samples_per_r0": 4,
+    "safe_retained_N_bg": 20000,
+    "safe_retained_M_w": 5000
   },
   "solver_accuracy_audit": {
     "r0": 4.0,
@@ -997,7 +1007,8 @@
           ],
           "snr_vs_flat": 5.494004461457092,
           "Delta_I2_cont": 0.035430874971799656,
-          "effective_snr_gate": true
+          "effective_snr_gate": true,
+          "Delta_cont": 0.03552808041672752
         },
         {
           "r0": 4.8,
@@ -1122,7 +1133,8 @@
           ],
           "snr_vs_flat": 1.8822015258708933,
           "Delta_I2_cont": 0.014767277769769568,
-          "effective_snr_gate": false
+          "effective_snr_gate": false,
+          "Delta_cont": 0.01520767625212507
         },
         {
           "r0": 6.0,
@@ -1247,7 +1259,8 @@
           ],
           "snr_vs_flat": 2.729256928924681,
           "Delta_I2_cont": 0.02271658158350833,
-          "effective_snr_gate": true
+          "effective_snr_gate": true,
+          "Delta_cont": 0.022787755535582644
         },
         {
           "r0": 7.5,
@@ -1372,7 +1385,8 @@
           ],
           "snr_vs_flat": 0.30513995033388497,
           "Delta_I2_cont": 0.008259114511271606,
-          "effective_snr_gate": false
+          "effective_snr_gate": false,
+          "Delta_cont": 0.007290168277368292
         },
         {
           "r0": 9.5,
@@ -1497,51 +1511,80 @@
           ],
           "snr_vs_flat": 0.4048236522151018,
           "Delta_I2_cont": 0.006462221396024647,
-          "effective_snr_gate": false
+          "effective_snr_gate": false,
+          "Delta_cont": 0.00699262052068701
         }
       ]
     },
     "strong": {
       "tau_half": 3.1,
       "r0_values": [
-        4.0,
-        4.65,
-        5.5,
-        7.0,
-        9.0
+        3.8,
+        4.2,
+        4.75,
+        5.4,
+        6.2
       ],
+      "samples_per_r0": 4,
+      "selection": {
+        "requested_r0_values": [
+          3.6,
+          4.0,
+          4.65,
+          5.5,
+          6.5
+        ],
+        "requested_r_min": {
+          "3.60": 2.299733085983013,
+          "4.00": 2.4781005873688304,
+          "4.65": 2.840410724927063,
+          "5.50": 3.4192347059684955,
+          "6.50": 4.202883818462788
+        },
+        "fallback_rule": "use fallback if any requested r_min <= 2.3M",
+        "used_fallback": true,
+        "chosen_r0_values": [
+          3.8,
+          4.2,
+          4.75,
+          5.4,
+          6.2
+        ]
+      },
       "points": [
         {
-          "r0": 4.0,
-          "cv_geom": 0.06713376303646817,
+          "r0": 3.8,
+          "r_min": 2.3842583076335115,
+          "r_min_gate_pass": true,
+          "cv_geom": 0.07668764870224357,
           "dipole_cv_cont": [
-            0.05468133242195375,
-            0.0003043694118251873
+            0.06418877291737303,
+            0.005117345818722636
           ],
           "petrov_skew_cont": [
-            -0.7679740790154846,
-            0.011531683484812594
+            -0.7076530237559855,
+            0.043915197230379274
           ],
           "J3_cont": [
-            -0.9494777366709767,
-            0.005231547894657518
+            -0.9160572073155295,
+            0.025967764776903757
           ],
           "eta_jac_cont": [
-            0.8145131443361806,
-            0.0045337755260322354
+            0.8370157907253081,
+            0.06672972643341615
           ],
-          "mean_I2": 0.008970422268537307,
-          "std_I2": 9.985994992252507e-05,
+          "mean_I2": 0.012439157390599635,
+          "std_I2": 0.001964281838106321,
           "records": [
             {
               "kind": "Schwarzschild",
-              "seed": 122200,
-              "r0": 4.0,
+              "seed": 128200,
+              "r0": 3.8,
               "M": 1.0,
               "tau_half": 3.1,
               "N_bg": 20000,
-              "M_w": 5000,
-              "waist_pool": 10000,
+              "M_w": 4000,
+              "waist_pool": 8000,
               "waist_definition": "central half of candidate pool by coordinate-free tau_vol",
               "pool_selection": "continuous Sobol prefix (no rng.choice)",
               "volume_sampling": "5D Sobol with fifth coordinate as acceptance draw",
@@ -1551,44 +1594,46 @@
                 "violations": 0,
                 "tolerance_sec": 5e-13,
                 "max_excess_sec": 0.0,
-                "max_occupied_over_dt": 0.9981744970988952,
+                "max_occupied_over_dt": 0.9994749225527596,
                 "exact_solver": "20 modes x 64 GL points"
               },
               "sampling_box": {
-                "half_x": 2.724081394845384,
-                "half_transverse": 2.406354076389969,
-                "rho0": 2.914213562373095,
-                "rho_min": 1.2832886023278074,
-                "rho_max": 5.638294957218479
+                "half_x": 2.7266881763105713,
+                "half_transverse": 2.3817413043735676,
+                "rho0": 2.707669683062202,
+                "rho_min": 1.1707132797163706,
+                "rho_max": 5.434357859372773
               },
               "features": {
-                "dipole_cv": 0.054376963010128565,
-                "petrov_skew": -0.756442395530672,
-                "J3": -0.9442461887763192,
-                "I2": 0.008870562318614782,
-                "I3": -0.0003220596690683436,
-                "split13": 0.04068757000814178,
-                "log_gap_ratio": -1.9756921925676283
+                "dipole_cv": 0.06915209816691942,
+                "petrov_skew": -0.7272363426046018,
+                "J3": -0.9293146738008254,
+                "I2": 0.014346038042662,
+                "I3": -0.0006519062379392363,
+                "split13": 0.052059784219614894,
+                "log_gap_ratio": -1.8456722236073775
               },
               "mu": [
-                166.48727328953282,
-                164.1205224537777,
-                147.05243904642018,
-                66.44518680150365,
-                53.91890556373036,
-                53.29715745644652
+                135.08801738317797,
+                132.3713562482267,
+                115.16849319954703,
+                52.98058637584515,
+                44.21389276674512,
+                43.49222085116541
               ],
-              "elapsed_sec": 80.55609350000032
+              "elapsed_sec": 58.38535140000022,
+              "r_min": 2.3842583076335115,
+              "r_min_gate_pass": true
             },
             {
               "kind": "Schwarzschild",
-              "seed": 122201,
-              "r0": 4.0,
+              "seed": 128201,
+              "r0": 3.8,
               "M": 1.0,
               "tau_half": 3.1,
               "N_bg": 20000,
-              "M_w": 5000,
-              "waist_pool": 10000,
+              "M_w": 4000,
+              "waist_pool": 8000,
               "waist_definition": "central half of candidate pool by coordinate-free tau_vol",
               "pool_selection": "continuous Sobol prefix (no rng.choice)",
               "volume_sampling": "5D Sobol with fifth coordinate as acceptance draw",
@@ -1598,75 +1643,178 @@
                 "violations": 0,
                 "tolerance_sec": 5e-13,
                 "max_excess_sec": 0.0,
-                "max_occupied_over_dt": 0.9989740770833254,
+                "max_occupied_over_dt": 0.999998519175141,
                 "exact_solver": "20 modes x 64 GL points"
               },
               "sampling_box": {
-                "half_x": 2.724081394845384,
-                "half_transverse": 2.406354076389969,
-                "rho0": 2.914213562373095,
-                "rho_min": 1.2832886023278074,
-                "rho_max": 5.638294957218479
+                "half_x": 2.7266881763105713,
+                "half_transverse": 2.3817413043735676,
+                "rho0": 2.707669683062202,
+                "rho_min": 1.1707132797163706,
+                "rho_max": 5.434357859372773
               },
               "features": {
-                "dipole_cv": 0.05498570183377894,
-                "petrov_skew": -0.7795057625002972,
-                "J3": -0.9547092845656342,
-                "I2": 0.009070282218459833,
-                "I3": -0.0003366872893627241,
-                "split13": 0.04094056405444194,
-                "log_gap_ratio": -2.0882193820511525
+                "dipole_cv": 0.05791111833469285,
+                "petrov_skew": -0.7661993455487021,
+                "J3": -0.9488144091475423,
+                "I2": 0.01006109288032455,
+                "I3": -0.0003909069426061094,
+                "split13": 0.04324217619852523,
+                "log_gap_ratio": -2.022116405818726
               },
               "mu": [
-                166.5276972249866,
-                164.37082800290435,
-                146.96374628875807,
-                66.33771787635169,
-                54.558037262080575,
-                54.11240896486121
+                134.11928212864805,
+                132.1790606066073,
+                117.52205294984522,
+                53.52791063761309,
+                44.51927782537368,
+                42.68307032526458
               ],
-              "elapsed_sec": 80.26943670000037
+              "elapsed_sec": 56.696922499999346,
+              "r_min": 2.3842583076335115,
+              "r_min_gate_pass": true
+            },
+            {
+              "kind": "Schwarzschild",
+              "seed": 128202,
+              "r0": 3.8,
+              "M": 1.0,
+              "tau_half": 3.1,
+              "N_bg": 20000,
+              "M_w": 4000,
+              "waist_pool": 8000,
+              "waist_definition": "central half of candidate pool by coordinate-free tau_vol",
+              "pool_selection": "continuous Sobol prefix (no rng.choice)",
+              "volume_sampling": "5D Sobol with fifth coordinate as acceptance draw",
+              "sampler_version": "exact_schwarzschild_diamond_sobol5d_v2",
+              "diamond_audit": {
+                "checked": 200,
+                "violations": 0,
+                "tolerance_sec": 5e-13,
+                "max_excess_sec": 0.0,
+                "max_occupied_over_dt": 0.9999115527216865,
+                "exact_solver": "20 modes x 64 GL points"
+              },
+              "sampling_box": {
+                "half_x": 2.7266881763105713,
+                "half_transverse": 2.3817413043735676,
+                "rho0": 2.707669683062202,
+                "rho_min": 1.1707132797163706,
+                "rho_max": 5.434357859372773
+              },
+              "features": {
+                "dipole_cv": 0.060382663140025813,
+                "petrov_skew": -0.6892143960696568,
+                "J3": -0.9070110638365146,
+                "I2": 0.01093819802364567,
+                "I3": -0.0004235996881935617,
+                "split13": 0.04580879066627857,
+                "log_gap_ratio": -1.6929155471206956
+              },
+              "mu": [
+                133.51563632342905,
+                130.80772283144805,
+                116.08938840373277,
+                53.20008226252209,
+                43.398099968570264,
+                43.05895056434032
+              ],
+              "elapsed_sec": 57.588587899999766,
+              "r_min": 2.3842583076335115,
+              "r_min_gate_pass": true
+            },
+            {
+              "kind": "Schwarzschild",
+              "seed": 128203,
+              "r0": 3.8,
+              "M": 1.0,
+              "tau_half": 3.1,
+              "N_bg": 20000,
+              "M_w": 4000,
+              "waist_pool": 8000,
+              "waist_definition": "central half of candidate pool by coordinate-free tau_vol",
+              "pool_selection": "continuous Sobol prefix (no rng.choice)",
+              "volume_sampling": "5D Sobol with fifth coordinate as acceptance draw",
+              "sampler_version": "exact_schwarzschild_diamond_sobol5d_v2",
+              "diamond_audit": {
+                "checked": 200,
+                "violations": 0,
+                "tolerance_sec": 5e-13,
+                "max_excess_sec": 0.0,
+                "max_occupied_over_dt": 0.9996279237161432,
+                "exact_solver": "20 modes x 64 GL points"
+              },
+              "sampling_box": {
+                "half_x": 2.7266881763105713,
+                "half_transverse": 2.3817413043735676,
+                "rho0": 2.707669683062202,
+                "rho_min": 1.1707132797163706,
+                "rho_max": 5.434357859372773
+              },
+              "features": {
+                "dipole_cv": 0.06930921202785408,
+                "petrov_skew": -0.647962010800981,
+                "J3": -0.879088682477236,
+                "I2": 0.014411300615766323,
+                "I3": -0.0006208859467136934,
+                "split13": 0.053003204557860215,
+                "log_gap_ratio": -1.5435555646490067
+              },
+              "mu": [
+                135.1753952784278,
+                131.61400157915634,
+                114.94238742961629,
+                54.15517945737194,
+                44.389787999294555,
+                43.543069653129464
+              ],
+              "elapsed_sec": 57.66944589999912,
+              "r_min": 2.3842583076335115,
+              "r_min_gate_pass": true
             }
           ],
           "dipole_cv_flat_cont": [
-            0.012241734683651308,
-            0.0037526397003019452
+            0.009322356520637096,
+            0.0012852990712339536
           ],
-          "snr_vs_flat": 11.27224866057047,
-          "Delta_I2_cont": 0.05316200131102954,
+          "snr_vs_flat": 10.398676043648303,
+          "Delta_cont": 0.06350820606457261,
+          "Delta_I2_cont": 0.0637010790494648,
           "effective_snr_gate": true
         },
         {
-          "r0": 4.65,
-          "cv_geom": 0.04478978411200543,
+          "r0": 4.2,
+          "r_min": 2.58069801980115,
+          "r_min_gate_pass": true,
+          "cv_geom": 0.05901731872986867,
           "dipole_cv_cont": [
-            0.03406043897443176,
-            0.0007866968524625276
+            0.04216580614195853,
+            0.005215727589762056
           ],
           "petrov_skew_cont": [
-            -0.3603985205575706,
-            0.2058101951860628
+            -0.4229903724217777,
+            0.173079693297933
           ],
           "J3_cont": [
-            -0.5380238458988476,
-            0.27413934459508804
+            -0.626985670958056,
+            0.19593813089811016
           ],
           "eta_jac_cont": [
-            0.760451063779569,
-            0.017564202821233554
+            0.7144649579042703,
+            0.08837622077741691
           ],
-          "mean_I2": 0.0034821971852060374,
-          "std_I2": 0.00016077144080806614,
+          "mean_I2": 0.005415477065675582,
+          "std_I2": 0.001262820487196181,
           "records": [
             {
               "kind": "Schwarzschild",
-              "seed": 122210,
-              "r0": 4.65,
+              "seed": 128210,
+              "r0": 4.2,
               "M": 1.0,
               "tau_half": 3.1,
               "N_bg": 20000,
-              "M_w": 5000,
-              "waist_pool": 10000,
+              "M_w": 4000,
+              "waist_pool": 8000,
               "waist_definition": "central half of candidate pool by coordinate-free tau_vol",
               "pool_selection": "continuous Sobol prefix (no rng.choice)",
               "volume_sampling": "5D Sobol with fifth coordinate as acceptance draw",
@@ -1676,44 +1824,46 @@
                 "violations": 0,
                 "tolerance_sec": 5e-13,
                 "max_excess_sec": 0.0,
-                "max_occupied_over_dt": 0.9991252736002043,
+                "max_occupied_over_dt": 0.999905256582194,
                 "exact_solver": "20 modes x 64 GL points"
               },
               "sampling_box": {
-                "half_x": 2.7312108210823,
-                "half_transverse": 2.4810060573577597,
-                "rho0": 3.5801709318468102,
-                "rho_min": 1.6927193811755803,
-                "rho_max": 6.31138175292911
+                "half_x": 2.724370750522519,
+                "half_transverse": 2.430380310678314,
+                "rho0": 3.1198684153570664,
+                "rho_min": 1.4024368773271556,
+                "rho_max": 5.844239165879586
               },
               "features": {
-                "dipole_cv": 0.033273742121969235,
-                "petrov_skew": -0.5662087157436334,
-                "J3": -0.8121631904939356,
-                "I2": 0.0033214257443979715,
-                "I3": -6.346795400158394e-05,
-                "split13": 0.025823129035085667,
-                "log_gap_ratio": -1.2838496403546862
+                "dipole_cv": 0.045470800297000964,
+                "petrov_skew": -0.33846220536369476,
+                "J3": -0.5471355409065526,
+                "I2": 0.006202781038949326,
+                "I3": -0.00010911864826724557,
+                "split13": 0.036437575963113276,
+                "log_gap_ratio": -0.7047095092200919
               },
               "mu": [
-                163.4559348533913,
-                160.7930990659896,
-                151.1788980200358,
-                66.33929751916588,
-                52.509413190456456,
-                51.748763377899806
+                133.9205914793569,
+                129.30233054973482,
+                119.95839319811968,
+                53.86474301549997,
+                42.98092776215715,
+                42.57077469722027
               ],
-              "elapsed_sec": 98.3405942999998
+              "elapsed_sec": 70.20470770000065,
+              "r_min": 2.58069801980115,
+              "r_min_gate_pass": true
             },
             {
               "kind": "Schwarzschild",
-              "seed": 122211,
-              "r0": 4.65,
+              "seed": 128211,
+              "r0": 4.2,
               "M": 1.0,
               "tau_half": 3.1,
               "N_bg": 20000,
-              "M_w": 5000,
-              "waist_pool": 10000,
+              "M_w": 4000,
+              "waist_pool": 8000,
               "waist_definition": "central half of candidate pool by coordinate-free tau_vol",
               "pool_selection": "continuous Sobol prefix (no rng.choice)",
               "volume_sampling": "5D Sobol with fifth coordinate as acceptance draw",
@@ -1723,75 +1873,178 @@
                 "violations": 0,
                 "tolerance_sec": 5e-13,
                 "max_excess_sec": 0.0,
-                "max_occupied_over_dt": 0.9993034602474464,
+                "max_occupied_over_dt": 0.9995102662747624,
                 "exact_solver": "20 modes x 64 GL points"
               },
               "sampling_box": {
-                "half_x": 2.7312108210823,
-                "half_transverse": 2.4810060573577597,
-                "rho0": 3.5801709318468102,
-                "rho_min": 1.6927193811755803,
-                "rho_max": 6.31138175292911
+                "half_x": 2.724370750522519,
+                "half_transverse": 2.430380310678314,
+                "rho0": 3.1198684153570664,
+                "rho_min": 1.4024368773271556,
+                "rho_max": 5.844239165879586
               },
               "features": {
-                "dipole_cv": 0.03484713582689429,
-                "petrov_skew": -0.1545883253715078,
-                "J3": -0.26388450130375946,
-                "I2": 0.0036429686260141037,
-                "I3": -2.3687618774129624e-05,
-                "split13": 0.028339915395609157,
-                "log_gap_ratio": -0.3116754334946745
+                "dipole_cv": 0.041952195590079684,
+                "petrov_skew": -0.22077684998959676,
+                "J3": -0.3712414732167853,
+                "I2": 0.005279960144484985,
+                "I3": -5.8146935166520063e-05,
+                "split13": 0.03397890083657583,
+                "log_gap_ratio": -0.4489452354360539
               },
               "mu": [
-                164.32041917064092,
-                158.6438896396524,
-                150.89138879089583,
-                67.10723783971882,
-                52.74080991472606,
-                51.20061675131166
+                133.42777682119853,
+                128.3675288289439,
+                120.4398464903628,
+                52.80418890663374,
+                43.39514151345588,
+                41.618813741582144
               ],
-              "elapsed_sec": 98.27815289999944
+              "elapsed_sec": 70.41897049999898,
+              "r_min": 2.58069801980115,
+              "r_min_gate_pass": true
+            },
+            {
+              "kind": "Schwarzschild",
+              "seed": 128212,
+              "r0": 4.2,
+              "M": 1.0,
+              "tau_half": 3.1,
+              "N_bg": 20000,
+              "M_w": 4000,
+              "waist_pool": 8000,
+              "waist_definition": "central half of candidate pool by coordinate-free tau_vol",
+              "pool_selection": "continuous Sobol prefix (no rng.choice)",
+              "volume_sampling": "5D Sobol with fifth coordinate as acceptance draw",
+              "sampler_version": "exact_schwarzschild_diamond_sobol5d_v2",
+              "diamond_audit": {
+                "checked": 200,
+                "violations": 0,
+                "tolerance_sec": 5e-13,
+                "max_excess_sec": 0.0,
+                "max_occupied_over_dt": 0.9991560226204524,
+                "exact_solver": "20 modes x 64 GL points"
+              },
+              "sampling_box": {
+                "half_x": 2.724370750522519,
+                "half_transverse": 2.430380310678314,
+                "rho0": 3.1198684153570664,
+                "rho_min": 1.4024368773271556,
+                "rho_max": 5.844239165879586
+              },
+              "features": {
+                "dipole_cv": 0.04744170927993183,
+                "petrov_skew": -0.4425052463743569,
+                "J3": -0.6819243168142226,
+                "I2": 0.006752147338204816,
+                "I3": -0.00015446262734592598,
+                "split13": 0.03753053793592897,
+                "log_gap_ratio": -0.9506835424694032
+              },
+              "mu": [
+                132.5393751047363,
+                128.5701680690793,
+                118.29993335270667,
+                53.78006181160275,
+                43.210882408453315,
+                42.56156188719159
+              ],
+              "elapsed_sec": 69.41235230000166,
+              "r_min": 2.58069801980115,
+              "r_min_gate_pass": true
+            },
+            {
+              "kind": "Schwarzschild",
+              "seed": 128213,
+              "r0": 4.2,
+              "M": 1.0,
+              "tau_half": 3.1,
+              "N_bg": 20000,
+              "M_w": 4000,
+              "waist_pool": 8000,
+              "waist_definition": "central half of candidate pool by coordinate-free tau_vol",
+              "pool_selection": "continuous Sobol prefix (no rng.choice)",
+              "volume_sampling": "5D Sobol with fifth coordinate as acceptance draw",
+              "sampler_version": "exact_schwarzschild_diamond_sobol5d_v2",
+              "diamond_audit": {
+                "checked": 200,
+                "violations": 0,
+                "tolerance_sec": 5e-13,
+                "max_excess_sec": 0.0,
+                "max_occupied_over_dt": 0.9989033101121118,
+                "exact_solver": "20 modes x 64 GL points"
+              },
+              "sampling_box": {
+                "half_x": 2.724370750522519,
+                "half_transverse": 2.430380310678314,
+                "rho0": 3.1198684153570664,
+                "rho_min": 1.4024368773271556,
+                "rho_max": 5.844239165879586
+              },
+              "features": {
+                "dipole_cv": 0.03379851940082164,
+                "petrov_skew": -0.6902171879594625,
+                "J3": -0.9076413528946637,
+                "I2": 0.003427019741063203,
+                "I3": -7.433845974989296e-05,
+                "split13": 0.025635855650325837,
+                "log_gap_ratio": -1.6967408670890638
+              },
+              "mu": [
+                131.30840551170527,
+                129.78919627656595,
+                121.50018390552479,
+                53.04902230212211,
+                42.61283451745656,
+                41.53748741052681
+              ],
+              "elapsed_sec": 70.20685690000028,
+              "r_min": 2.58069801980115,
+              "r_min_gate_pass": true
             }
           ],
           "dipole_cv_flat_cont": [
-            0.012241734683651308,
-            0.0037526397003019452
+            0.009322356520637096,
+            0.0012852990712339536
           ],
-          "snr_vs_flat": 5.690528630630894,
-          "Delta_I2_cont": 0.031571981602102256,
+          "snr_vs_flat": 6.114094486933701,
+          "Delta_cont": 0.0411223646754824,
+          "Delta_I2_cont": 0.041431880202224464,
           "effective_snr_gate": true
         },
         {
-          "r0": 5.5,
-          "cv_geom": 0.02790538194298774,
+          "r0": 4.75,
+          "r_min": 2.9030214887505283,
+          "r_min_gate_pass": true,
+          "cv_geom": 0.04223196295811568,
           "dipole_cv_cont": [
-            0.030698507419848715,
-            0.01110743934223463
+            0.04197382076857866,
+            0.0060108455313085
           ],
           "petrov_skew_cont": [
-            -0.3475014062199853,
-            0.25446890689094986
+            -0.6032581270117489,
+            0.14724015580749658
           ],
           "J3_cont": [
-            -0.5018131205467099,
-            0.3415252155199536
+            -0.8198461126734201,
+            0.13258711402665954
           ],
           "eta_jac_cont": [
-            1.1000927162569387,
-            0.3980393232003686
+            0.9938875161973162,
+            0.142329295402865
           ],
-          "mean_I2": 0.0031973206996438247,
-          "std_I2": 0.0020458908543786814,
+          "mean_I2": 0.005393795681742136,
+          "std_I2": 0.001441781297795982,
           "records": [
             {
               "kind": "Schwarzschild",
-              "seed": 122220,
-              "r0": 5.5,
+              "seed": 128220,
+              "r0": 4.75,
               "M": 1.0,
               "tau_half": 3.1,
               "N_bg": 20000,
-              "M_w": 5000,
-              "waist_pool": 10000,
+              "M_w": 4000,
+              "waist_pool": 8000,
               "waist_definition": "central half of candidate pool by coordinate-free tau_vol",
               "pool_selection": "continuous Sobol prefix (no rng.choice)",
               "volume_sampling": "5D Sobol with fifth coordinate as acceptance draw",
@@ -1801,44 +2054,46 @@
                 "violations": 0,
                 "tolerance_sec": 5e-13,
                 "max_excess_sec": 0.0,
-                "max_occupied_over_dt": 0.9979246811602146,
+                "max_occupied_over_dt": 0.9999376758630754,
                 "exact_solver": "20 modes x 64 GL points"
               },
               "sampling_box": {
-                "half_x": 2.753665721341033,
-                "half_transverse": 2.5620759684547756,
-                "rho0": 4.443741096848031,
-                "rho_min": 2.3110591992206335,
-                "rho_max": 7.197406818189064
+                "half_x": 2.7334413612010806,
+                "half_transverse": 2.491528171129946,
+                "rho0": 3.68210403685012,
+                "rho_min": 1.7610616672093804,
+                "rho_max": 6.415545398051201
               },
               "features": {
-                "dipole_cv": 0.041805946762083344,
-                "petrov_skew": -0.6019703131109352,
-                "J3": -0.8433383360666635,
-                "I2": 0.005243211554022506,
-                "I3": -0.0001307140554842799,
-                "split13": 0.03224262724523961,
-                "log_gap_ratio": -1.3924630033951184
+                "dipole_cv": 0.04126133188199743,
+                "petrov_skew": -0.37849661483775643,
+                "J3": -0.6015413921233851,
+                "I2": 0.005107492526029095,
+                "I3": -8.96399284142916e-05,
+                "split13": 0.03291304844424398,
+                "log_gap_ratio": -0.7966074169374869
               },
               "mu": [
-                166.45489466577584,
-                163.36985632644857,
-                150.9533457062511,
-                66.19235967171308,
-                53.68282674783194,
-                53.082932310883194
+                132.69601021259197,
+                128.79283735257022,
+                120.13558671947449,
+                53.95796812251652,
+                42.647677546977036,
+                42.0177421150691
               ],
-              "elapsed_sec": 102.38335539999935
+              "elapsed_sec": 79.22440509999979,
+              "r_min": 2.9030214887505283,
+              "r_min_gate_pass": true
             },
             {
               "kind": "Schwarzschild",
-              "seed": 122221,
-              "r0": 5.5,
+              "seed": 128221,
+              "r0": 4.75,
               "M": 1.0,
               "tau_half": 3.1,
               "N_bg": 20000,
-              "M_w": 5000,
-              "waist_pool": 10000,
+              "M_w": 4000,
+              "waist_pool": 8000,
               "waist_definition": "central half of candidate pool by coordinate-free tau_vol",
               "pool_selection": "continuous Sobol prefix (no rng.choice)",
               "volume_sampling": "5D Sobol with fifth coordinate as acceptance draw",
@@ -1848,75 +2103,178 @@
                 "violations": 0,
                 "tolerance_sec": 5e-13,
                 "max_excess_sec": 0.0,
-                "max_occupied_over_dt": 0.9986952796978035,
+                "max_occupied_over_dt": 0.9993651156570547,
                 "exact_solver": "20 modes x 64 GL points"
               },
               "sampling_box": {
-                "half_x": 2.753665721341033,
-                "half_transverse": 2.5620759684547756,
-                "rho0": 4.443741096848031,
-                "rho_min": 2.3110591992206335,
-                "rho_max": 7.197406818189064
+                "half_x": 2.7334413612010806,
+                "half_transverse": 2.491528171129946,
+                "rho0": 3.68210403685012,
+                "rho_min": 1.7610616672093804,
+                "rho_max": 6.415545398051201
               },
               "features": {
-                "dipole_cv": 0.019591068077614085,
-                "petrov_skew": -0.09303249932903546,
-                "J3": -0.16028790502675636,
-                "I2": 0.0011514298452651433,
-                "I3": -2.556709298163165e-06,
-                "split13": 0.015973015499581328,
-                "log_gap_ratio": -0.18660460394811315
+                "dipole_cv": 0.04761793594602487,
+                "petrov_skew": -0.6228463518103627,
+                "J3": -0.8601713912526876,
+                "I2": 0.006802403471279289,
+                "I3": -0.00019701665917995696,
+                "split13": 0.03658624719335924,
+                "log_gap_ratio": -1.4592842341949113
               },
               "mu": [
-                162.39646563019673,
-                158.94757892729368,
-                154.79115077525066,
-                66.96762990445848,
-                52.19228410476278,
-                51.296649776380534
+                133.17920721038976,
+                130.5375441954735,
+                119.17078900949606,
+                54.041776214555114,
+                42.576482351457244,
+                42.54007722395653
               ],
-              "elapsed_sec": 99.92716930000006
+              "elapsed_sec": 79.87365320000026,
+              "r_min": 2.9030214887505283,
+              "r_min_gate_pass": true
+            },
+            {
+              "kind": "Schwarzschild",
+              "seed": 128222,
+              "r0": 4.75,
+              "M": 1.0,
+              "tau_half": 3.1,
+              "N_bg": 20000,
+              "M_w": 4000,
+              "waist_pool": 8000,
+              "waist_definition": "central half of candidate pool by coordinate-free tau_vol",
+              "pool_selection": "continuous Sobol prefix (no rng.choice)",
+              "volume_sampling": "5D Sobol with fifth coordinate as acceptance draw",
+              "sampler_version": "exact_schwarzschild_diamond_sobol5d_v2",
+              "diamond_audit": {
+                "checked": 200,
+                "violations": 0,
+                "tolerance_sec": 5e-13,
+                "max_excess_sec": 0.0,
+                "max_occupied_over_dt": 0.9980108304706828,
+                "exact_solver": "20 modes x 64 GL points"
+              },
+              "sampling_box": {
+                "half_x": 2.7334413612010806,
+                "half_transverse": 2.491528171129946,
+                "rho0": 3.68210403685012,
+                "rho_min": 1.7610616672093804,
+                "rho_max": 6.415545398051201
+              },
+              "features": {
+                "dipole_cv": 0.03243704904177795,
+                "petrov_skew": -0.7917784052587679,
+                "J3": -0.9598061742238637,
+                "I2": 0.0031564864516161733,
+                "I3": -6.94886394473504e-05,
+                "split13": 0.024087280140897574,
+                "log_gap_ratio": -2.1523610552341794
+              },
+              "mu": [
+                129.18222396293166,
+                128.23553264936035,
+                120.08911030439681,
+                54.021324349974094,
+                42.71838255926353,
+                40.91576523728445
+              ],
+              "elapsed_sec": 79.9993942000001,
+              "r_min": 2.9030214887505283,
+              "r_min_gate_pass": true
+            },
+            {
+              "kind": "Schwarzschild",
+              "seed": 128223,
+              "r0": 4.75,
+              "M": 1.0,
+              "tau_half": 3.1,
+              "N_bg": 20000,
+              "M_w": 4000,
+              "waist_pool": 8000,
+              "waist_definition": "central half of candidate pool by coordinate-free tau_vol",
+              "pool_selection": "continuous Sobol prefix (no rng.choice)",
+              "volume_sampling": "5D Sobol with fifth coordinate as acceptance draw",
+              "sampler_version": "exact_schwarzschild_diamond_sobol5d_v2",
+              "diamond_audit": {
+                "checked": 200,
+                "violations": 0,
+                "tolerance_sec": 5e-13,
+                "max_excess_sec": 0.0,
+                "max_occupied_over_dt": 0.9988427282709768,
+                "exact_solver": "20 modes x 64 GL points"
+              },
+              "sampling_box": {
+                "half_x": 2.7334413612010806,
+                "half_transverse": 2.491528171129946,
+                "rho0": 3.68210403685012,
+                "rho_min": 1.7610616672093804,
+                "rho_max": 6.415545398051201
+              },
+              "features": {
+                "dipole_cv": 0.04657896620451439,
+                "petrov_skew": -0.6199111361401087,
+                "J3": -0.8578654930937439,
+                "I2": 0.006508800278043983,
+                "I3": -0.00018390561616234304,
+                "split13": 0.03580725834257977,
+                "log_gap_ratio": -1.4497214945468615
+              },
+              "mu": [
+                131.81265654433903,
+                129.23169357955598,
+                118.23181685031021,
+                53.99687465868206,
+                42.62947450728181,
+                42.36138771156281
+              ],
+              "elapsed_sec": 79.27253029999883,
+              "r_min": 2.9030214887505283,
+              "r_min_gate_pass": true
             }
           ],
           "dipole_cv_flat_cont": [
-            0.012241734683651308,
-            0.0037526397003019452
+            0.009322356520637096,
+            0.0012852990712339536
           ],
-          "snr_vs_flat": 1.5742421012781809,
-          "Delta_I2_cont": 0.030030504387418236,
-          "effective_snr_gate": false
+          "snr_vs_flat": 5.312007859538171,
+          "Delta_cont": 0.04092548471081192,
+          "Delta_I2_cont": 0.041344571216952584,
+          "effective_snr_gate": true
         },
         {
-          "r0": 7.0,
-          "cv_geom": 0.013761701235613159,
+          "r0": 5.4,
+          "r_min": 3.346199119598219,
+          "r_min_gate_pass": true,
+          "cv_geom": 0.02941401802993748,
           "dipole_cv_cont": [
-            0.016845089926932427,
-            0.0011005272573436208
+            0.021253011517129695,
+            0.00269092189812744
           ],
           "petrov_skew_cont": [
-            -0.006635106761236284,
-            0.14633232750024927
+            -0.03150750802773278,
+            0.4346608418288346
           ],
           "J3_cont": [
-            -0.011047772039444057,
-            0.2501489346755287
+            -0.11483718158036473,
+            0.6040411050154237
           ],
           "eta_jac_cont": [
-            1.2240557790442312,
-            0.07997029135435862
+            0.7225470350734965,
+            0.09148433564529093
           ],
-          "mean_I2": 0.0008549046446718004,
-          "std_I2": 0.00011123088370196287,
+          "mean_I2": 0.0013767946776272288,
+          "std_I2": 0.000349608123846708,
           "records": [
             {
               "kind": "Schwarzschild",
-              "seed": 122230,
-              "r0": 7.0,
+              "seed": 128230,
+              "r0": 5.4,
               "M": 1.0,
               "tau_half": 3.1,
               "N_bg": 20000,
-              "M_w": 5000,
-              "waist_pool": 10000,
+              "M_w": 4000,
+              "waist_pool": 8000,
               "waist_definition": "central half of candidate pool by coordinate-free tau_vol",
               "pool_selection": "continuous Sobol prefix (no rng.choice)",
               "volume_sampling": "5D Sobol with fifth coordinate as acceptance draw",
@@ -1926,44 +2284,46 @@
                 "violations": 0,
                 "tolerance_sec": 5e-13,
                 "max_excess_sec": 0.0,
-                "max_occupied_over_dt": 0.9999703206858515,
+                "max_occupied_over_dt": 0.9986276213603771,
                 "exact_solver": "20 modes x 64 GL points"
               },
               "sampling_box": {
-                "half_x": 2.796372494523675,
-                "half_transverse": 2.6668118618883256,
-                "rho0": 5.958039891549808,
-                "rho_min": 3.55220644251892,
-                "rho_max": 8.754412386073483
+                "half_x": 2.750775390381012,
+                "half_transverse": 2.5534825632160008,
+                "rho0": 4.342428528562856,
+                "rho_min": 2.234307634212824,
+                "rho_max": 7.093203918943868
               },
               "features": {
-                "dipole_cv": 0.017945617184276046,
-                "petrov_skew": -0.15296743426148557,
-                "J3": -0.26119670671497275,
-                "I2": 0.0009661355283737633,
-                "I3": -3.2022051466204765e-06,
-                "split13": 0.01459572465322322,
-                "log_gap_ratio": -0.30835513318073643
+                "dipole_cv": 0.02505709347222643,
+                "petrov_skew": -0.21140735259791738,
+                "J3": -0.3563569926195477,
+                "I2": 0.0018835737998277062,
+                "I3": -1.1892786466656713e-05,
+                "split13": 0.020308316895939815,
+                "log_gap_ratio": -0.4292881661282183
               },
               "mu": [
-                161.50765532692637,
-                158.5735266362643,
-                154.57963671384286,
-                65.88699036005424,
-                52.58116331499559,
-                50.50641974531618
+                131.44559560322742,
+                128.37489524843355,
+                123.65779701060801,
+                53.597939570522826,
+                42.63655352471096,
+                42.36540128013277
               ],
-              "elapsed_sec": 76.19402280000031
+              "elapsed_sec": 80.86145459999898,
+              "r_min": 3.346199119598219,
+              "r_min_gate_pass": true
             },
             {
               "kind": "Schwarzschild",
-              "seed": 122231,
-              "r0": 7.0,
+              "seed": 128231,
+              "r0": 5.4,
               "M": 1.0,
               "tau_half": 3.1,
               "N_bg": 20000,
-              "M_w": 5000,
-              "waist_pool": 10000,
+              "M_w": 4000,
+              "waist_pool": 8000,
               "waist_definition": "central half of candidate pool by coordinate-free tau_vol",
               "pool_selection": "continuous Sobol prefix (no rng.choice)",
               "volume_sampling": "5D Sobol with fifth coordinate as acceptance draw",
@@ -1973,75 +2333,178 @@
                 "violations": 0,
                 "tolerance_sec": 5e-13,
                 "max_excess_sec": 0.0,
-                "max_occupied_over_dt": 0.9998841206017732,
+                "max_occupied_over_dt": 0.9987515952900196,
                 "exact_solver": "20 modes x 64 GL points"
               },
               "sampling_box": {
-                "half_x": 2.796372494523675,
-                "half_transverse": 2.6668118618883256,
-                "rho0": 5.958039891549808,
-                "rho_min": 3.55220644251892,
-                "rho_max": 8.754412386073483
+                "half_x": 2.750775390381012,
+                "half_transverse": 2.5534825632160008,
+                "rho0": 4.342428528562856,
+                "rho_min": 2.234307634212824,
+                "rho_max": 7.093203918943868
               },
               "features": {
-                "dipole_cv": 0.015744562669588805,
-                "petrov_skew": 0.139697220739013,
-                "J3": 0.23910116263608464,
-                "I2": 0.0007436737609698375,
-                "I3": 1.979610508437862e-06,
-                "split13": 0.012813771685531314,
-                "log_gap_ratio": 0.2812335139814527
+                "dipole_cv": 0.018305056379527656,
+                "petrov_skew": -0.35510761519181855,
+                "J3": -0.5701246930562466,
+                "I2": 0.001005225267173074,
+                "I3": -7.418042562616228e-06,
+                "split13": 0.014641465110358933,
+                "log_gap_ratio": -0.7425526930589305
               },
               "mu": [
-                161.96006259385754,
-                158.48216939002114,
-                155.8568745882201,
-                66.53349882429254,
-                52.3936011532154,
-                51.72079795533452
+                129.9822147300724,
+                128.17621241347746,
+                124.38127305626956,
+                53.2160004733616,
+                42.256196403094236,
+                41.59348586638596
               ],
-              "elapsed_sec": 75.5889416
+              "elapsed_sec": 80.7158244000002,
+              "r_min": 3.346199119598219,
+              "r_min_gate_pass": true
+            },
+            {
+              "kind": "Schwarzschild",
+              "seed": 128232,
+              "r0": 5.4,
+              "M": 1.0,
+              "tau_half": 3.1,
+              "N_bg": 20000,
+              "M_w": 4000,
+              "waist_pool": 8000,
+              "waist_definition": "central half of candidate pool by coordinate-free tau_vol",
+              "pool_selection": "continuous Sobol prefix (no rng.choice)",
+              "volume_sampling": "5D Sobol with fifth coordinate as acceptance draw",
+              "sampler_version": "exact_schwarzschild_diamond_sobol5d_v2",
+              "diamond_audit": {
+                "checked": 200,
+                "violations": 0,
+                "tolerance_sec": 5e-13,
+                "max_excess_sec": 0.0,
+                "max_occupied_over_dt": 0.998669291640105,
+                "exact_solver": "20 modes x 64 GL points"
+              },
+              "sampling_box": {
+                "half_x": 2.750775390381012,
+                "half_transverse": 2.5534825632160008,
+                "rho0": 4.342428528562856,
+                "rho_min": 2.234307634212824,
+                "rho_max": 7.093203918943868
+              },
+              "features": {
+                "dipole_cv": 0.02247362743879555,
+                "petrov_skew": 0.7161674145532242,
+                "J3": 0.9231583396231092,
+                "I2": 0.0015151917907733764,
+                "I3": 2.222808174212876e-05,
+                "split13": 0.016957254685287592,
+                "log_gap_ratio": 1.7994642588270078
+              },
+              "mu": [
+                131.09989146968766,
+                125.55189487483851,
+                124.63432575878862,
+                53.41002501025639,
+                42.252243577962986,
+                40.91856746720876
+              ],
+              "elapsed_sec": 82.19758569999976,
+              "r_min": 3.346199119598219,
+              "r_min_gate_pass": true
+            },
+            {
+              "kind": "Schwarzschild",
+              "seed": 128233,
+              "r0": 5.4,
+              "M": 1.0,
+              "tau_half": 3.1,
+              "N_bg": 20000,
+              "M_w": 4000,
+              "waist_pool": 8000,
+              "waist_definition": "central half of candidate pool by coordinate-free tau_vol",
+              "pool_selection": "continuous Sobol prefix (no rng.choice)",
+              "volume_sampling": "5D Sobol with fifth coordinate as acceptance draw",
+              "sampler_version": "exact_schwarzschild_diamond_sobol5d_v2",
+              "diamond_audit": {
+                "checked": 200,
+                "violations": 0,
+                "tolerance_sec": 5e-13,
+                "max_excess_sec": 0.0,
+                "max_occupied_over_dt": 0.9990656644223566,
+                "exact_solver": "20 modes x 64 GL points"
+              },
+              "sampling_box": {
+                "half_x": 2.750775390381012,
+                "half_transverse": 2.5534825632160008,
+                "rho0": 4.342428528562856,
+                "rho_min": 2.234307634212824,
+                "rho_max": 7.093203918943868
+              },
+              "features": {
+                "dipole_cv": 0.01917626877796914,
+                "petrov_skew": -0.27568247887441943,
+                "J3": -0.45602538026877387,
+                "I2": 0.0011031878527347594,
+                "I3": -6.821621137773277e-06,
+                "split13": 0.01546271965206131,
+                "log_gap_ratio": -0.5660067303948713
+              },
+              "mu": [
+                130.26393718812866,
+                128.12066203241247,
+                124.34588303865645,
+                53.50199608254553,
+                42.08690386288737,
+                40.98901908068083
+              ],
+              "elapsed_sec": 80.3612763000001,
+              "r_min": 3.346199119598219,
+              "r_min_gate_pass": true
             }
           ],
           "dipole_cv_flat_cont": [
-            0.012241734683651308,
-            0.0037526397003019452
+            0.009322356520637096,
+            0.0012852990712339536
           ],
-          "snr_vs_flat": 1.1771221845010913,
-          "Delta_I2_cont": 0.011001174578444087,
-          "effective_snr_gate": false
+          "snr_vs_flat": 4.000726045938809,
+          "Delta_cont": 0.019099323743247625,
+          "Delta_I2_cont": 0.019245083382742074,
+          "effective_snr_gate": true
         },
         {
-          "r0": 9.0,
-          "cv_geom": 0.006475647397713473,
+          "r0": 6.2,
+          "r_min": 3.958923212132283,
+          "r_min_gate_pass": true,
+          "cv_geom": 0.01970038381063645,
           "dipole_cv_cont": [
-            0.01437481211465277,
-            0.0013200606031830526
+            0.018805660375179507,
+            0.006401576778374083
           ],
           "petrov_skew_cont": [
-            -0.6858279020881408,
-            0.1089366249886694
+            -0.6167093770556038,
+            0.24749585150304282
           ],
           "J3_cont": [
-            -0.8913910035001915,
-            0.06960632320383142
+            -0.7876753106205067,
+            0.22303667997183582
           ],
           "eta_jac_cont": [
-            2.2198262554765513,
-            0.20384998164803747
+            0.9545834515683969,
+            0.3249468050930969
           ],
-          "mean_I2": 0.0006251333499829401,
-          "std_I2": 0.00011385373890427102,
+          "mean_I2": 0.0011838991421880632,
+          "std_I2": 0.0007237025031556477,
           "records": [
             {
               "kind": "Schwarzschild",
-              "seed": 122240,
-              "r0": 9.0,
+              "seed": 128240,
+              "r0": 6.2,
               "M": 1.0,
               "tau_half": 3.1,
               "N_bg": 20000,
-              "M_w": 5000,
-              "waist_pool": 10000,
+              "M_w": 4000,
+              "waist_pool": 8000,
               "waist_definition": "central half of candidate pool by coordinate-free tau_vol",
               "pool_selection": "continuous Sobol prefix (no rng.choice)",
               "volume_sampling": "5D Sobol with fifth coordinate as acceptance draw",
@@ -2051,44 +2514,46 @@
                 "violations": 0,
                 "tolerance_sec": 5e-13,
                 "max_excess_sec": 0.0,
-                "max_occupied_over_dt": 0.9988138516954552,
+                "max_occupied_over_dt": 0.999770909799825,
                 "exact_solver": "20 modes x 64 GL points"
               },
               "sampling_box": {
-                "half_x": 2.8432461449864608,
-                "half_transverse": 2.758202666318015,
-                "rho0": 7.9686269665968865,
-                "rho_min": 5.362694582430356,
-                "rho_max": 10.811873111583347
+                "half_x": 2.7740859706299457,
+                "half_transverse": 2.616109214097516,
+                "rho0": 5.151470164434615,
+                "rho_min": 2.8718719779837762,
+                "rho_max": 7.925556135064561
               },
               "features": {
-                "dipole_cv": 0.013054751511469719,
-                "petrov_skew": -0.7947645270768102,
-                "J3": -0.9609973267040229,
-                "I2": 0.0005112796110786691,
-                "I3": -4.53559497672164e-06,
-                "split13": 0.009687943003957498,
-                "log_gap_ratio": -2.168471139411812
+                "dipole_cv": 0.019578120495388915,
+                "petrov_skew": -0.9182325672594025,
+                "J3": -0.9941317202987494,
+                "I2": 0.0011499084063959202,
+                "I3": -1.5825709134444713e-05,
+                "split13": 0.014123497843685587,
+                "log_gap_ratio": -3.1552804672804395
               },
               "mu": [
-                160.75914861674556,
-                160.2847576780819,
-                156.13625441714865,
-                66.79338862532732,
-                51.98463066769388,
-                51.48357096054443
+                129.65370931869674,
+                129.43236887207595,
+                124.23980700569554,
+                53.52963017476125,
+                42.317596318180506,
+                41.82273624606637
               ],
-              "elapsed_sec": 50.67015189999984
+              "elapsed_sec": 72.07497090000106,
+              "r_min": 3.958923212132283,
+              "r_min_gate_pass": true
             },
             {
               "kind": "Schwarzschild",
-              "seed": 122241,
-              "r0": 9.0,
+              "seed": 128241,
+              "r0": 6.2,
               "M": 1.0,
               "tau_half": 3.1,
               "N_bg": 20000,
-              "M_w": 5000,
-              "waist_pool": 10000,
+              "M_w": 4000,
+              "waist_pool": 8000,
               "waist_definition": "central half of candidate pool by coordinate-free tau_vol",
               "pool_selection": "continuous Sobol prefix (no rng.choice)",
               "volume_sampling": "5D Sobol with fifth coordinate as acceptance draw",
@@ -2098,42 +2563,143 @@
                 "violations": 0,
                 "tolerance_sec": 5e-13,
                 "max_excess_sec": 0.0,
-                "max_occupied_over_dt": 0.9996244376656356,
+                "max_occupied_over_dt": 0.9982014717082459,
                 "exact_solver": "20 modes x 64 GL points"
               },
               "sampling_box": {
-                "half_x": 2.8432461449864608,
-                "half_transverse": 2.758202666318015,
-                "rho0": 7.9686269665968865,
-                "rho_min": 5.362694582430356,
-                "rho_max": 10.811873111583347
+                "half_x": 2.7740859706299457,
+                "half_transverse": 2.616109214097516,
+                "rho0": 5.151470164434615,
+                "rho_min": 2.8718719779837762,
+                "rho_max": 7.925556135064561
               },
               "features": {
-                "dipole_cv": 0.015694872717835824,
-                "petrov_skew": -0.5768912770994714,
-                "J3": -0.8217846802963601,
-                "I2": 0.0007389870888872112,
-                "I3": -6.739655404288396e-06,
-                "split13": 0.012158162356601481,
-                "log_gap_ratio": -1.315581466967591
+                "dipole_cv": 0.009620278301409522,
+                "petrov_skew": -0.5456490029565676,
+                "J3": -0.7929075910495683,
+                "I2": 0.00027764926378971694,
+                "I3": -1.497585890957192e-06,
+                "split13": 0.007491950501792247,
+                "log_gap_ratio": -1.224329146109217
               },
               "mu": [
-                160.71411159258255,
-                159.49198956864635,
-                154.9372416875685,
-                66.41869207951196,
-                51.66460521681269,
-                51.226331603918084
+                129.17390401648774,
+                128.52035555575625,
+                126.29706005670973,
+                54.439188030372904,
+                42.476960656989775,
+                41.64264556378936
               ],
-              "elapsed_sec": 50.63918079999985
+              "elapsed_sec": 72.52113819999977,
+              "r_min": 3.958923212132283,
+              "r_min_gate_pass": true
+            },
+            {
+              "kind": "Schwarzschild",
+              "seed": 128242,
+              "r0": 6.2,
+              "M": 1.0,
+              "tau_half": 3.1,
+              "N_bg": 20000,
+              "M_w": 4000,
+              "waist_pool": 8000,
+              "waist_definition": "central half of candidate pool by coordinate-free tau_vol",
+              "pool_selection": "continuous Sobol prefix (no rng.choice)",
+              "volume_sampling": "5D Sobol with fifth coordinate as acceptance draw",
+              "sampler_version": "exact_schwarzschild_diamond_sobol5d_v2",
+              "diamond_audit": {
+                "checked": 200,
+                "violations": 0,
+                "tolerance_sec": 5e-13,
+                "max_excess_sec": 0.0,
+                "max_occupied_over_dt": 0.9987035704653635,
+                "exact_solver": "20 modes x 64 GL points"
+              },
+              "sampling_box": {
+                "half_x": 2.7740859706299457,
+                "half_transverse": 2.616109214097516,
+                "rho0": 5.151470164434615,
+                "rho_min": 2.8718719779837762,
+                "rho_max": 7.925556135064561
+              },
+              "features": {
+                "dipole_cv": 0.02767924973142792,
+                "petrov_skew": -0.25399623205721583,
+                "J3": -0.42306102349857194,
+                "I2": 0.0022984225970842935,
+                "I3": -1.9031464743288894e-05,
+                "split13": 0.0223608599171213,
+                "log_gap_ratio": -0.5193600652695906
+              },
+              "mu": [
+                131.27205872424852,
+                128.0852193964051,
+                122.72829670912701,
+                53.275393129794736,
+                42.30978282550531,
+                41.18452104034792
+              ],
+              "elapsed_sec": 72.23940000000039,
+              "r_min": 3.958923212132283,
+              "r_min_gate_pass": true
+            },
+            {
+              "kind": "Schwarzschild",
+              "seed": 128243,
+              "r0": 6.2,
+              "M": 1.0,
+              "tau_half": 3.1,
+              "N_bg": 20000,
+              "M_w": 4000,
+              "waist_pool": 8000,
+              "waist_definition": "central half of candidate pool by coordinate-free tau_vol",
+              "pool_selection": "continuous Sobol prefix (no rng.choice)",
+              "volume_sampling": "5D Sobol with fifth coordinate as acceptance draw",
+              "sampler_version": "exact_schwarzschild_diamond_sobol5d_v2",
+              "diamond_audit": {
+                "checked": 200,
+                "violations": 0,
+                "tolerance_sec": 5e-13,
+                "max_excess_sec": 0.0,
+                "max_occupied_over_dt": 0.9974846362607652,
+                "exact_solver": "20 modes x 64 GL points"
+              },
+              "sampling_box": {
+                "half_x": 2.7740859706299457,
+                "half_transverse": 2.616109214097516,
+                "rho0": 5.151470164434615,
+                "rho_min": 2.8718719779837762,
+                "rho_max": 7.925556135064561
+              },
+              "features": {
+                "dipole_cv": 0.018344992972491668,
+                "petrov_skew": -0.7489597059492293,
+                "J3": -0.9406009076351368,
+                "I2": 0.0010096163014823223,
+                "I3": -1.2318683567202516e-05,
+                "split13": 0.013748337359771304,
+                "log_gap_ratio": -1.9411629748001167
+              },
+              "mu": [
+                128.95472885797338,
+                128.29729309402907,
+                123.71703770221238,
+                53.30269003767809,
+                42.35147105179544,
+                41.0733137035278
+              ],
+              "elapsed_sec": 71.83318800000052,
+              "r_min": 3.958923212132283,
+              "r_min_gate_pass": true
             }
           ],
           "dipole_cv_flat_cont": [
-            0.012241734683651308,
-            0.0037526397003019452
+            0.009322356520637096,
+            0.0012852990712339536
           ],
-          "snr_vs_flat": 0.5362121095877079,
-          "Delta_I2_cont": 0.006665989089583854,
+          "snr_vs_flat": 1.4524155866103468,
+          "Delta_cont": 0.016332376772801062,
+          "Delta_I2_cont": 0.017494991357403976,
           "effective_snr_gate": false
         }
       ]
@@ -2148,62 +2714,131 @@
         7.5,
         9.5
       ],
-      "dipole_cont": [
-        0.037577979804166814,
-        0.019522640319750817,
-        0.02586777668092851,
-        0.014248039218687544,
-        0.014098113696918622
-      ],
+      "n_points": 5,
       "J3_cont": [
         -0.5834874639340308,
         0.3325012356813076
       ],
-      "effective_mask": [
-        true,
-        false,
-        true,
-        false,
-        false
-      ],
-      "effective_r0_values": [
-        4.0,
-        6.0
-      ],
-      "n_effective": 2,
+      "methods": {
+        "raw": {
+          "signal": [
+            0.037577979804166814,
+            0.019522640319750817,
+            0.02586777668092851,
+            0.014248039218687544,
+            0.014098113696918622
+          ],
+          "power": {
+            "p": 1.0295313329970288,
+            "prefactor": 0.13249376394642737,
+            "r2": 0.7230459427453677,
+            "p_ci95": [
+              0.42473836516889957,
+              1.5681079988897297
+            ],
+            "n_valid": 5,
+            "r2_valid": true
+          },
+          "M_tau2_r3_origin": {
+            "slope": 0.42161727454155185,
+            "r2": -0.04636043247127897,
+            "r2_valid": true,
+            "n_points": 5
+          },
+          "CV_geom_origin": {
+            "slope": 0.8850402821396436,
+            "r2": -0.009196541143013492,
+            "r2_valid": true,
+            "n_points": 5
+          }
+        },
+        "delta_amp": {
+          "signal": [
+            0.03552808041672752,
+            0.01520767625212507,
+            0.022787755535582644,
+            0.007290168277368292,
+            0.00699262052068701
+          ],
+          "power": {
+            "p": 1.817096897204723,
+            "prefactor": 0.38199039360558007,
+            "r2": 0.7778915144075232,
+            "p_ci95": [
+              0.5190685509425953,
+              2.8948608268690097
+            ],
+            "n_valid": 5,
+            "r2_valid": true
+          },
+          "M_tau2_r3_origin": {
+            "slope": 0.37190506881479657,
+            "r2": 0.6499549024396536,
+            "r2_valid": true,
+            "n_points": 5
+          },
+          "CV_geom_origin": {
+            "slope": 0.7794804871080347,
+            "r2": 0.6590594869435997,
+            "r2_valid": true,
+            "n_points": 5
+          }
+        },
+        "delta_I2": {
+          "signal": [
+            0.035430874971799656,
+            0.014767277769769568,
+            0.02271658158350833,
+            0.008259114511271606,
+            0.006462221396024647
+          ],
+          "power": {
+            "p": 1.8188871417057635,
+            "prefactor": 0.3840425285397503,
+            "r2": 0.7969749958898261,
+            "p_ci95": [
+              0.8403353004066646,
+              2.965418178929176
+            ],
+            "n_valid": 5,
+            "r2_valid": true
+          },
+          "M_tau2_r3_origin": {
+            "slope": 0.37002994575719006,
+            "r2": 0.6372641835164783,
+            "r2_valid": true,
+            "n_points": 5
+          },
+          "CV_geom_origin": {
+            "slope": 0.7755463102946546,
+            "r2": 0.6463925961855126,
+            "r2_valid": true,
+            "n_points": 5
+          }
+        }
+      },
       "power": {
-        "p": 0.9209674947198291,
-        "prefactor": 0.13471349716115696,
-        "r2": 1.0,
-        "p_ci95": [
-          0.9209674947198291,
-          0.9209674947198296
-        ]
-      },
-      "M_tau2_r3_origin": {
-        "slope": 0.4258934417312206,
-        "r2": -1.9105220789317943
-      },
-      "CV_geom_origin": {
-        "slope": 0.9005265750254927,
-        "r2": -1.709014951065524
-      },
-      "power_all_points": {
         "p": 1.0295313329970288,
         "prefactor": 0.13249376394642737,
         "r2": 0.7230459427453677,
         "p_ci95": [
           0.42473836516889957,
-          1.5681079988897304
-        ]
+          1.5681079988897297
+        ],
+        "n_valid": 5,
+        "r2_valid": true
       },
-      "M_tau2_r3_origin_all_points": {
+      "M_tau2_r3_origin": {
         "slope": 0.42161727454155185,
-        "r2": -0.04636043247127897
+        "r2": -0.04636043247127897,
+        "r2_valid": true,
+        "n_points": 5
       },
-      "CV_geom_origin_all_points": {
+      "CV_geom_origin": {
         "slope": 0.8850402821396436,
-        "r2": -0.009196541143013492
+        "r2": -0.009196541143013492,
+        "r2_valid": true,
+        "n_points": 5
       },
       "flat_controls": {
         "dipole_cv_flat_cont": [
@@ -2214,89 +2849,160 @@
           0.0004918271183555872,
           0.00027563291744660257
         ],
-        "snr_definition": "(mean_obs-flat_mean)/sqrt(std_obs^2+flat_std^2)",
-        "effective_threshold": 2.0
+        "N_bg": 20000,
+        "M_w": 5000,
+        "samples": 2
       },
-      "theory_p": 3.0
+      "R2_rule": "null when fewer than three valid regression points"
     },
     "strong": {
       "r0_values": [
-        4.0,
-        4.65,
-        5.5,
-        7.0,
-        9.0
+        3.8,
+        4.2,
+        4.75,
+        5.4,
+        6.2
       ],
-      "dipole_cont": [
-        0.05468133242195375,
-        0.03406043897443176,
-        0.030698507419848715,
-        0.016845089926932427,
-        0.01437481211465277
-      ],
+      "n_points": 5,
       "J3_cont": [
-        -0.578350695731234,
-        0.4060258930659876
+        -0.6530802966295755,
+        0.41874252878042295
       ],
-      "effective_mask": [
-        true,
-        true,
-        false,
-        false,
-        false
-      ],
-      "effective_r0_values": [
-        4.0,
-        4.65
-      ],
-      "n_effective": 2,
+      "methods": {
+        "raw": {
+          "signal": [
+            0.06418877291737303,
+            0.04216580614195853,
+            0.04197382076857866,
+            0.021253011517129695,
+            0.018805660375179507
+          ],
+          "power": {
+            "p": 2.543389848773876,
+            "prefactor": 1.8332497519140745,
+            "r2": 0.9216925210760821,
+            "p_ci95": [
+              1.53131667626525,
+              3.2968148815691456
+            ],
+            "n_valid": 5,
+            "r2_valid": true
+          },
+          "M_tau2_r3_origin": {
+            "slope": 0.3700253174057019,
+            "r2": 0.9059720075026085,
+            "r2_valid": true,
+            "n_points": 5
+          },
+          "CV_geom_origin": {
+            "slope": 0.8208498963844854,
+            "r2": 0.9198004768944742,
+            "r2_valid": true,
+            "n_points": 5
+          }
+        },
+        "delta_amp": {
+          "signal": [
+            0.06350820606457261,
+            0.0411223646754824,
+            0.04092548471081192,
+            0.019099323743247625,
+            0.016332376772801062
+          ],
+          "power": {
+            "p": 2.825264928148416,
+            "prefactor": 2.68116454148264,
+            "r2": 0.9241055232661514,
+            "p_ci95": [
+              1.5841984114282566,
+              3.7560519293672052
+            ],
+            "n_valid": 5,
+            "r2_valid": true
+          },
+          "M_tau2_r3_origin": {
+            "slope": 0.3605044489446709,
+            "r2": 0.9205567782229193,
+            "r2_valid": true,
+            "n_points": 5
+          },
+          "CV_geom_origin": {
+            "slope": 0.7990676522858167,
+            "r2": 0.9238231507451704,
+            "r2_valid": true,
+            "n_points": 5
+          }
+        },
+        "delta_I2": {
+          "signal": [
+            0.0637010790494648,
+            0.041431880202224464,
+            0.041344571216952584,
+            0.019245083382742074,
+            0.017494991357403976
+          ],
+          "power": {
+            "p": 2.714958905864692,
+            "prefactor": 2.29958091770712,
+            "r2": 0.9118023915249825,
+            "p_ci95": [
+              1.4677629936348529,
+              3.5658070400979947
+            ],
+            "n_valid": 5,
+            "r2_valid": true
+          },
+          "M_tau2_r3_origin": {
+            "slope": 0.36325179181079675,
+            "r2": 0.9129320841160891,
+            "r2_valid": true,
+            "n_points": 5
+          },
+          "CV_geom_origin": {
+            "slope": 0.8053533357093687,
+            "r2": 0.9190318224044798,
+            "r2_valid": true,
+            "n_points": 5
+          }
+        }
+      },
       "power": {
-        "p": 3.143898711549829,
-        "prefactor": 4.272230926217027,
-        "r2": 1.0,
+        "p": 2.543389848773876,
+        "prefactor": 1.8332497519140745,
+        "r2": 0.9216925210760821,
         "p_ci95": [
-          3.1438987115498085,
-          3.143898711549829
-        ]
+          1.53131667626525,
+          3.2968148815691456
+        ],
+        "n_valid": 5,
+        "r2_valid": true
       },
       "M_tau2_r3_origin": {
-        "slope": 0.36191219477693903,
-        "r2": 0.9981369720116442
+        "slope": 0.3700253174057019,
+        "r2": 0.9059720075026085,
+        "r2_valid": true,
+        "n_points": 5
       },
       "CV_geom_origin": {
-        "slope": 0.7978611921781207,
-        "r2": 0.9809166361085262
-      },
-      "power_all_points": {
-        "p": 1.6413293106507756,
-        "prefactor": 0.4771907916536763,
-        "r2": 0.9479197029584627,
-        "p_ci95": [
-          1.2711942680517696,
-          2.1326807836145845
-        ]
-      },
-      "M_tau2_r3_origin_all_points": {
-        "slope": 0.38637704710410203,
-        "r2": 0.7968072900446292
-      },
-      "CV_geom_origin_all_points": {
-        "slope": 0.8477999595131653,
-        "r2": 0.8316650840262645
+        "slope": 0.8208498963844854,
+        "r2": 0.9198004768944742,
+        "r2_valid": true,
+        "n_points": 5
       },
       "flat_controls": {
         "dipole_cv_flat_cont": [
-          0.012241734683651308,
-          0.0037526397003019452
+          0.009322356520637096,
+          0.0012852990712339536
         ],
         "I2_flat_cont": [
-          0.0004918271183555872,
-          0.00027563291744660257
+          0.0002656749744011437,
+          6.806820145203288e-05
         ],
-        "snr_definition": "(mean_obs-flat_mean)/sqrt(std_obs^2+flat_std^2)",
-        "effective_threshold": 2.0
+        "N_bg": 20000,
+        "M_w": 4000,
+        "samples": 4
       },
-      "theory_p": 3.0
+      "R2_rule": "null when fewer than three valid regression points"
     }
   },
   "task2B": {
@@ -7044,7 +7750,7 @@
     ]
   },
   "peak_gpu_memory_gb": 9.717357635498047,
-  "elapsed_sec": 3774.346522900047,
+  "elapsed_sec": 5370.1213286000475,
   "task2A_rerun": {
     "sampler_version": "exact_schwarzschild_diamond_sobol5d_v2",
     "samples": 22,
@@ -7084,6 +7790,218 @@
     ]
   },
   "task2A_flat_controls": {
+    "M": 0.0,
+    "r0": 4.0,
+    "tau_half": 3.1,
+    "N_bg": 20000,
+    "M_w": 4000,
+    "samples": 4,
+    "pool_selection": "continuous Sobol prefix (no rng.choice)",
+    "volume_sampling": "5D Sobol with fifth coordinate as acceptance draw",
+    "dipole_cv_flat_cont": [
+      0.009322356520637096,
+      0.0012852990712339536
+    ],
+    "I2_flat_cont": [
+      0.0002656749744011437,
+      6.806820145203288e-05
+    ],
+    "J3_flat_cont": [
+      0.04728211583782309,
+      0.3815806899648656
+    ],
+    "records": [
+      {
+        "kind": "Schwarzschild",
+        "seed": 128000,
+        "r0": 4.0,
+        "M": 0.0,
+        "tau_half": 3.1,
+        "N_bg": 20000,
+        "M_w": 4000,
+        "waist_pool": 8000,
+        "waist_definition": "central half of candidate pool by coordinate-free tau_vol",
+        "pool_selection": "continuous Sobol prefix (no rng.choice)",
+        "volume_sampling": "5D Sobol with fifth coordinate as acceptance draw",
+        "sampler_version": "exact_schwarzschild_diamond_sobol5d_v2",
+        "diamond_audit": {
+          "checked": 200,
+          "violations": 0,
+          "tolerance_sec": 5e-13,
+          "max_excess_sec": 0.0,
+          "max_occupied_over_dt": 0.9990922931784109,
+          "exact_solver": "20 modes x 64 GL points"
+        },
+        "sampling_box": {
+          "half_x": 3.1,
+          "half_transverse": 3.1,
+          "rho0": 4.0,
+          "rho_min": 0.8999999999999999,
+          "rho_max": 7.1
+        },
+        "features": {
+          "dipole_cv": 0.010397325632833104,
+          "petrov_skew": 0.14325859341882896,
+          "J3": 0.24504649672544995,
+          "I2": 0.00032431314094551005,
+          "I3": 5.842782130889551e-07,
+          "split13": 0.00846049101048672,
+          "log_gap_ratio": 0.288501748534286
+        },
+        "mu": [
+          128.7364187234041,
+          126.89311851043328,
+          125.5117760684847,
+          54.50947734368991,
+          41.30611168537811,
+          40.83523780962557
+        ],
+        "elapsed_sec": 4.033610000000408
+      },
+      {
+        "kind": "Schwarzschild",
+        "seed": 128001,
+        "r0": 4.0,
+        "M": 0.0,
+        "tau_half": 3.1,
+        "N_bg": 20000,
+        "M_w": 4000,
+        "waist_pool": 8000,
+        "waist_definition": "central half of candidate pool by coordinate-free tau_vol",
+        "pool_selection": "continuous Sobol prefix (no rng.choice)",
+        "volume_sampling": "5D Sobol with fifth coordinate as acceptance draw",
+        "sampler_version": "exact_schwarzschild_diamond_sobol5d_v2",
+        "diamond_audit": {
+          "checked": 200,
+          "violations": 0,
+          "tolerance_sec": 5e-13,
+          "max_excess_sec": 0.0,
+          "max_occupied_over_dt": 0.999893893894064,
+          "exact_solver": "20 modes x 64 GL points"
+        },
+        "sampling_box": {
+          "half_x": 3.1,
+          "half_transverse": 3.1,
+          "rho0": 4.0,
+          "rho_min": 0.8999999999999999,
+          "rho_max": 7.1
+        },
+        "features": {
+          "dipole_cv": 0.009281702953978182,
+          "petrov_skew": -0.12517545098185248,
+          "J3": -0.21474814904170456,
+          "I2": 0.000258450029177666,
+          "I3": -3.642660382188141e-07,
+          "split13": 0.007558764854514935,
+          "log_gap_ratio": -0.25167090788657065
+        },
+        "mu": [
+          128.45113320290417,
+          127.1907349008382,
+          125.56964501540271,
+          53.86543417681632,
+          41.84141298121824,
+          41.13627778534567
+        ],
+        "elapsed_sec": 3.680471600000601
+      },
+      {
+        "kind": "Schwarzschild",
+        "seed": 128002,
+        "r0": 4.0,
+        "M": 0.0,
+        "tau_half": 3.1,
+        "N_bg": 20000,
+        "M_w": 4000,
+        "waist_pool": 8000,
+        "waist_definition": "central half of candidate pool by coordinate-free tau_vol",
+        "pool_selection": "continuous Sobol prefix (no rng.choice)",
+        "volume_sampling": "5D Sobol with fifth coordinate as acceptance draw",
+        "sampler_version": "exact_schwarzschild_diamond_sobol5d_v2",
+        "diamond_audit": {
+          "checked": 200,
+          "violations": 0,
+          "tolerance_sec": 5e-13,
+          "max_excess_sec": 0.0,
+          "max_occupied_over_dt": 0.9984551471553275,
+          "exact_solver": "20 modes x 64 GL points"
+        },
+        "sampling_box": {
+          "half_x": 3.1,
+          "half_transverse": 3.1,
+          "rho0": 4.0,
+          "rho_min": 0.8999999999999999,
+          "rho_max": 7.1
+        },
+        "features": {
+          "dipole_cv": 0.0072374201950218715,
+          "petrov_skew": 0.3517372954818458,
+          "J3": 0.5655115656554814,
+          "I2": 0.00015714075323793375,
+          "I3": 4.547776488099378e-07,
+          "split13": 0.005791123110396877,
+          "log_gap_ratio": 0.7348499065138799
+        },
+        "mu": [
+          127.830979445208,
+          126.34440078880017,
+          125.63147121032166,
+          53.04619134709081,
+          41.288965395752754,
+          40.7554817152177
+        ],
+        "elapsed_sec": 3.7746915999996418
+      },
+      {
+        "kind": "Schwarzschild",
+        "seed": 128003,
+        "r0": 4.0,
+        "M": 0.0,
+        "tau_half": 3.1,
+        "N_bg": 20000,
+        "M_w": 4000,
+        "waist_pool": 8000,
+        "waist_definition": "central half of candidate pool by coordinate-free tau_vol",
+        "pool_selection": "continuous Sobol prefix (no rng.choice)",
+        "volume_sampling": "5D Sobol with fifth coordinate as acceptance draw",
+        "sampler_version": "exact_schwarzschild_diamond_sobol5d_v2",
+        "diamond_audit": {
+          "checked": 200,
+          "violations": 0,
+          "tolerance_sec": 5e-13,
+          "max_excess_sec": 0.0,
+          "max_occupied_over_dt": 0.9997252423976809,
+          "exact_solver": "20 modes x 64 GL points"
+        },
+        "sampling_box": {
+          "half_x": 3.1,
+          "half_transverse": 3.1,
+          "rho0": 4.0,
+          "rho_min": 0.8999999999999999,
+          "rho_max": 7.1
+        },
+        "features": {
+          "dipole_cv": 0.010372977300715226,
+          "petrov_skew": -0.2433882964542057,
+          "J3": -0.4066814499879345,
+          "I2": 0.00032279597424346494,
+          "I3": -9.628771991978943e-07,
+          "split13": 0.008387099639518053,
+          "log_gap_ratio": -0.4967452482490515
+        },
+        "mu": [
+          128.4367859941256,
+          127.22821016927129,
+          125.24208038967741,
+          53.06345641977326,
+          41.64566871263065,
+          41.206674609788976
+        ],
+        "elapsed_sec": 3.68317930000012
+      }
+    ]
+  },
+  "task2A_flat_controls_safe_retained": {
     "M": 0.0,
     "r0": 4.0,
     "tau_half": 3.1,
@@ -7198,5 +8116,2333 @@
         "elapsed_sec": 7.422136199999841
       }
     ]
+  },
+  "task2A_strong_selection": {
+    "requested_r0_values": [
+      3.6,
+      4.0,
+      4.65,
+      5.5,
+      6.5
+    ],
+    "requested_r_min": {
+      "3.60": 2.299733085983013,
+      "4.00": 2.4781005873688304,
+      "4.65": 2.840410724927063,
+      "5.50": 3.4192347059684955,
+      "6.50": 4.202883818462788
+    },
+    "fallback_rule": "use fallback if any requested r_min <= 2.3M",
+    "used_fallback": true,
+    "chosen_r0_values": [
+      3.8,
+      4.2,
+      4.75,
+      5.4,
+      6.2
+    ]
+  },
+  "ablation_clock_and_basis": {
+    "n": 10000,
+    "samples_per_class": 8,
+    "classes": [
+      "Mink",
+      "ppWave",
+      "KasnerD"
+    ],
+    "ppwave_omega": 1.215,
+    "kasnerD_rho": 0.08625,
+    "clock_summary": {
+      "tau_chain": {
+        "mink_dipole_cv": [
+          0.03864955685099773,
+          0.011839763998159638
+        ],
+        "ppwave_dipole_cv": [
+          0.09159243912703746,
+          0.0143013356661173
+        ],
+        "snr_ppwave_vs_mink": 4.03270787416608,
+        "ppwave_vs_kasnerD_J3_accuracy": 0.9375,
+        "ppwave_vs_kasnerD_J3_cohen_d": 2.631713804707194
+      },
+      "tau_vol": {
+        "mink_dipole_cv": [
+          0.03923279773931884,
+          0.010594593188142284
+        ],
+        "ppwave_dipole_cv": [
+          0.09148782689087262,
+          0.015101621462025629
+        ],
+        "snr_ppwave_vs_mink": 4.005985062462127,
+        "ppwave_vs_kasnerD_J3_accuracy": 0.9375,
+        "ppwave_vs_kasnerD_J3_cohen_d": 3.262753328722962
+      }
+    },
+    "basis_summary": {
+      "none": {
+        "mink_dipole_cv": [
+          0.7071102192032493,
+          0.00668929112929711
+        ],
+        "ppwave_dipole_cv": [
+          0.6822027145049572,
+          0.008707526903701664
+        ],
+        "snr_ppwave_vs_mink": 3.207966597732065,
+        "kasnerD_v3_axis": [
+          0.07635467125685044,
+          0.05300780310059069
+        ],
+        "kasnerD_v4_axis": [
+          0.08855851370045333,
+          0.051847545126086345
+        ],
+        "kasnerD_v4_gt_v3_rate": 0.5
+      },
+      "[1]": {
+        "mink_dipole_cv": [
+          0.09124451538026535,
+          0.01897221014305835
+        ],
+        "ppwave_dipole_cv": [
+          0.06919214318830716,
+          0.01419001896803406
+        ],
+        "snr_ppwave_vs_mink": 1.3163526448939191,
+        "kasnerD_v3_axis": [
+          0.06796756925747449,
+          0.040185857138395585
+        ],
+        "kasnerD_v4_axis": [
+          0.09258968971389525,
+          0.050663330685923866
+        ],
+        "kasnerD_v4_gt_v3_rate": 0.5
+      },
+      "[1,tau_vol]": {
+        "mink_dipole_cv": [
+          0.11090665619595572,
+          0.014355902644523374
+        ],
+        "ppwave_dipole_cv": [
+          0.09942790124679454,
+          0.014627111322596541
+        ],
+        "snr_ppwave_vs_mink": 0.792067549546349,
+        "kasnerD_v3_axis": [
+          0.07796482073296984,
+          0.05115506344315487
+        ],
+        "kasnerD_v4_axis": [
+          0.8477109569910299,
+          0.006998440302752224
+        ],
+        "kasnerD_v4_gt_v3_rate": 1.0
+      },
+      "[1,tau_vol,u_rad]": {
+        "mink_dipole_cv": [
+          0.03854366967298588,
+          0.011694703736237365
+        ],
+        "ppwave_dipole_cv": [
+          0.09154552273070693,
+          0.014538757318445152
+        ],
+        "snr_ppwave_vs_mink": 4.0172431245814755,
+        "kasnerD_v3_axis": [
+          0.8482462111770676,
+          0.0062763808923806405
+        ],
+        "kasnerD_v4_axis": [
+          0.01616697942306408,
+          0.012181150997974363
+        ],
+        "kasnerD_v4_gt_v3_rate": 0.0
+      },
+      "parity_full": {
+        "mink_dipole_cv": [
+          0.03864955685099773,
+          0.011839763998159638
+        ],
+        "ppwave_dipole_cv": [
+          0.09159243912703746,
+          0.0143013356661173
+        ],
+        "snr_ppwave_vs_mink": 4.03270787416608,
+        "kasnerD_v3_axis": [
+          0.8480742787177238,
+          0.006227628312913423
+        ],
+        "kasnerD_v4_axis": [
+          0.01581836286426993,
+          0.014103193654247087
+        ],
+        "kasnerD_v4_gt_v3_rate": 0.0
+      }
+    },
+    "clock_definition": "tau_chain vs tau_vol waist at 50%; both use parity_full",
+    "basis_definition": "five nested projections on the production tau_chain waist",
+    "records": [
+      {
+        "kind": "Mink",
+        "seed": 127000,
+        "n": 10000,
+        "geometry_sec": 0.914243199998964,
+        "clocks": {
+          "tau_chain": {
+            "none": {
+              "dipole_cv": 0.7038662983588496,
+              "petrov_skew": 0.9292982937070584,
+              "J3": 0.9956351806927838
+            },
+            "[1]": {
+              "dipole_cv": 0.06625331547022553,
+              "petrov_skew": -0.2865408804340516,
+              "J3": -0.47225615268467047
+            },
+            "[1,tau_vol]": {
+              "dipole_cv": 0.091290790855441,
+              "petrov_skew": 0.589020988162967,
+              "J3": 0.832390649874372
+            },
+            "[1,tau_vol,u_rad]": {
+              "dipole_cv": 0.04467667711405887,
+              "petrov_skew": -0.13163094051386515,
+              "J3": -0.2255953190819557
+            },
+            "parity_full": {
+              "dipole_cv": 0.044668876053320546,
+              "petrov_skew": -0.11369256068629086,
+              "J3": -0.19537440506503662
+            }
+          },
+          "tau_vol": {
+            "parity_full": {
+              "dipole_cv": 0.051948654495811375,
+              "petrov_skew": -0.12990383667782995,
+              "J3": -0.2226965273879565
+            }
+          }
+        },
+        "bases": {
+          "none": {
+            "dipole_cv": 0.7038662983588496,
+            "petrov_skew": 0.9292982937070584,
+            "J3": 0.9956351806927838
+          },
+          "[1]": {
+            "dipole_cv": 0.06625331547022553,
+            "petrov_skew": -0.2865408804340516,
+            "J3": -0.47225615268467047
+          },
+          "[1,tau_vol]": {
+            "dipole_cv": 0.091290790855441,
+            "petrov_skew": 0.589020988162967,
+            "J3": 0.832390649874372
+          },
+          "[1,tau_vol,u_rad]": {
+            "dipole_cv": 0.04467667711405887,
+            "petrov_skew": -0.13163094051386515,
+            "J3": -0.2255953190819557
+          },
+          "parity_full": {
+            "dipole_cv": 0.044668876053320546,
+            "petrov_skew": -0.11369256068629086,
+            "J3": -0.19537440506503662
+          }
+        },
+        "axis": {},
+        "feature_sec": 4.843375500000548
+      },
+      {
+        "kind": "Mink",
+        "seed": 127001,
+        "n": 10000,
+        "geometry_sec": 0.9187997999997606,
+        "clocks": {
+          "tau_chain": {
+            "none": {
+              "dipole_cv": 0.7075824690507364,
+              "petrov_skew": 0.9059913914014124,
+              "J3": 0.9921992161128811
+            },
+            "[1]": {
+              "dipole_cv": 0.08741945159129581,
+              "petrov_skew": -0.22837280725029943,
+              "J3": -0.38322443351700286
+            },
+            "[1,tau_vol]": {
+              "dipole_cv": 0.11257794318173879,
+              "petrov_skew": 0.662735600444051,
+              "J3": 0.889537100720562
+            },
+            "[1,tau_vol,u_rad]": {
+              "dipole_cv": 0.02663776794847734,
+              "petrov_skew": 0.5310279333216849,
+              "J3": 0.7786256095878002
+            },
+            "parity_full": {
+              "dipole_cv": 0.02674416459846152,
+              "petrov_skew": 0.5344877093270647,
+              "J3": 0.7820491475964509
+            }
+          },
+          "tau_vol": {
+            "parity_full": {
+              "dipole_cv": 0.0208948268204919,
+              "petrov_skew": 0.35685528552396334,
+              "J3": 0.5725083942587245
+            }
+          }
+        },
+        "bases": {
+          "none": {
+            "dipole_cv": 0.7075824690507364,
+            "petrov_skew": 0.9059913914014124,
+            "J3": 0.9921992161128811
+          },
+          "[1]": {
+            "dipole_cv": 0.08741945159129581,
+            "petrov_skew": -0.22837280725029943,
+            "J3": -0.38322443351700286
+          },
+          "[1,tau_vol]": {
+            "dipole_cv": 0.11257794318173879,
+            "petrov_skew": 0.662735600444051,
+            "J3": 0.889537100720562
+          },
+          "[1,tau_vol,u_rad]": {
+            "dipole_cv": 0.02663776794847734,
+            "petrov_skew": 0.5310279333216849,
+            "J3": 0.7786256095878002
+          },
+          "parity_full": {
+            "dipole_cv": 0.02674416459846152,
+            "petrov_skew": 0.5344877093270647,
+            "J3": 0.7820491475964509
+          }
+        },
+        "axis": {},
+        "feature_sec": 4.861656299999595
+      },
+      {
+        "kind": "Mink",
+        "seed": 127002,
+        "n": 10000,
+        "geometry_sec": 0.9501425999987987,
+        "clocks": {
+          "tau_chain": {
+            "none": {
+              "dipole_cv": 0.7074820887139733,
+              "petrov_skew": 0.8972531344987614,
+              "J3": 0.9906443884297083
+            },
+            "[1]": {
+              "dipole_cv": 0.12221674733965997,
+              "petrov_skew": 0.3915874645719091,
+              "J3": 0.6186595591022016
+            },
+            "[1,tau_vol]": {
+              "dipole_cv": 0.12092002059931146,
+              "petrov_skew": 0.5381283450786374,
+              "J3": 0.7856222258727757
+            },
+            "[1,tau_vol,u_rad]": {
+              "dipole_cv": 0.044507068137767676,
+              "petrov_skew": 0.32203169328570863,
+              "J3": 0.5239469175727663
+            },
+            "parity_full": {
+              "dipole_cv": 0.04421015589885628,
+              "petrov_skew": 0.3136553744885776,
+              "J3": 0.5119409178301335
+            }
+          },
+          "tau_vol": {
+            "parity_full": {
+              "dipole_cv": 0.04211017165668721,
+              "petrov_skew": 0.3307603913670996,
+              "J3": 0.5363262424300884
+            }
+          }
+        },
+        "bases": {
+          "none": {
+            "dipole_cv": 0.7074820887139733,
+            "petrov_skew": 0.8972531344987614,
+            "J3": 0.9906443884297083
+          },
+          "[1]": {
+            "dipole_cv": 0.12221674733965997,
+            "petrov_skew": 0.3915874645719091,
+            "J3": 0.6186595591022016
+          },
+          "[1,tau_vol]": {
+            "dipole_cv": 0.12092002059931146,
+            "petrov_skew": 0.5381283450786374,
+            "J3": 0.7856222258727757
+          },
+          "[1,tau_vol,u_rad]": {
+            "dipole_cv": 0.044507068137767676,
+            "petrov_skew": 0.32203169328570863,
+            "J3": 0.5239469175727663
+          },
+          "parity_full": {
+            "dipole_cv": 0.04421015589885628,
+            "petrov_skew": 0.3136553744885776,
+            "J3": 0.5119409178301335
+          }
+        },
+        "axis": {},
+        "feature_sec": 4.827891500000987
+      },
+      {
+        "kind": "Mink",
+        "seed": 127003,
+        "n": 10000,
+        "geometry_sec": 0.9260501999997359,
+        "clocks": {
+          "tau_chain": {
+            "none": {
+              "dipole_cv": 0.7125849342306069,
+              "petrov_skew": 0.9197042405467248,
+              "J3": 0.9943449253694329
+            },
+            "[1]": {
+              "dipole_cv": 0.09002919562848771,
+              "petrov_skew": -0.026903903977050943,
+              "J3": -0.04657832273831941
+            },
+            "[1,tau_vol]": {
+              "dipole_cv": 0.11565737397653386,
+              "petrov_skew": 0.4707114123839234,
+              "J3": 0.7146121774306796
+            },
+            "[1,tau_vol,u_rad]": {
+              "dipole_cv": 0.05554252910734494,
+              "petrov_skew": 0.2274109549325331,
+              "J3": 0.3817113173993416
+            },
+            "parity_full": {
+              "dipole_cv": 0.05636251005554753,
+              "petrov_skew": 0.21868676803130555,
+              "J3": 0.36793094571867135
+            }
+          },
+          "tau_vol": {
+            "parity_full": {
+              "dipole_cv": 0.05334043271027053,
+              "petrov_skew": 0.34573743080891506,
+              "J3": 0.5572466618429384
+            }
+          }
+        },
+        "bases": {
+          "none": {
+            "dipole_cv": 0.7125849342306069,
+            "petrov_skew": 0.9197042405467248,
+            "J3": 0.9943449253694329
+          },
+          "[1]": {
+            "dipole_cv": 0.09002919562848771,
+            "petrov_skew": -0.026903903977050943,
+            "J3": -0.04657832273831941
+          },
+          "[1,tau_vol]": {
+            "dipole_cv": 0.11565737397653386,
+            "petrov_skew": 0.4707114123839234,
+            "J3": 0.7146121774306796
+          },
+          "[1,tau_vol,u_rad]": {
+            "dipole_cv": 0.05554252910734494,
+            "petrov_skew": 0.2274109549325331,
+            "J3": 0.3817113173993416
+          },
+          "parity_full": {
+            "dipole_cv": 0.05636251005554753,
+            "petrov_skew": 0.21868676803130555,
+            "J3": 0.36793094571867135
+          }
+        },
+        "axis": {},
+        "feature_sec": 4.954360600000655
+      },
+      {
+        "kind": "Mink",
+        "seed": 127004,
+        "n": 10000,
+        "geometry_sec": 0.9406875999993645,
+        "clocks": {
+          "tau_chain": {
+            "none": {
+              "dipole_cv": 0.7175545729130681,
+              "petrov_skew": 0.8992075945500392,
+              "J3": 0.991004928315995
+            },
+            "[1]": {
+              "dipole_cv": 0.11066799914768596,
+              "petrov_skew": 0.04035410438056432,
+              "J3": 0.06982585046507962
+            },
+            "[1,tau_vol]": {
+              "dipole_cv": 0.1349218926986005,
+              "petrov_skew": 0.7297200369945339,
+              "J3": 0.9306583194594031
+            },
+            "[1,tau_vol,u_rad]": {
+              "dipole_cv": 0.027684629554004317,
+              "petrov_skew": 0.38041144172129393,
+              "J3": 0.6040664598410354
+            },
+            "parity_full": {
+              "dipole_cv": 0.027688306382563598,
+              "petrov_skew": 0.3810865215775753,
+              "J3": 0.6049549633782175
+            }
+          },
+          "tau_vol": {
+            "parity_full": {
+              "dipole_cv": 0.03317836505817958,
+              "petrov_skew": -0.03341271100483741,
+              "J3": -0.05783304857717388
+            }
+          }
+        },
+        "bases": {
+          "none": {
+            "dipole_cv": 0.7175545729130681,
+            "petrov_skew": 0.8992075945500392,
+            "J3": 0.991004928315995
+          },
+          "[1]": {
+            "dipole_cv": 0.11066799914768596,
+            "petrov_skew": 0.04035410438056432,
+            "J3": 0.06982585046507962
+          },
+          "[1,tau_vol]": {
+            "dipole_cv": 0.1349218926986005,
+            "petrov_skew": 0.7297200369945339,
+            "J3": 0.9306583194594031
+          },
+          "[1,tau_vol,u_rad]": {
+            "dipole_cv": 0.027684629554004317,
+            "petrov_skew": 0.38041144172129393,
+            "J3": 0.6040664598410354
+          },
+          "parity_full": {
+            "dipole_cv": 0.027688306382563598,
+            "petrov_skew": 0.3810865215775753,
+            "J3": 0.6049549633782175
+          }
+        },
+        "axis": {},
+        "feature_sec": 4.895644199999879
+      },
+      {
+        "kind": "Mink",
+        "seed": 127005,
+        "n": 10000,
+        "geometry_sec": 0.9060719999997673,
+        "clocks": {
+          "tau_chain": {
+            "none": {
+              "dipole_cv": 0.7026070056766601,
+              "petrov_skew": 0.8911222019942128,
+              "J3": 0.9894653690877767
+            },
+            "[1]": {
+              "dipole_cv": 0.08550581072731955,
+              "petrov_skew": -0.5793828365056529,
+              "J3": -0.8239909475247028
+            },
+            "[1,tau_vol]": {
+              "dipole_cv": 0.1074665319608732,
+              "petrov_skew": 0.6573749759268434,
+              "J3": 0.8858039041852167
+            },
+            "[1,tau_vol,u_rad]": {
+              "dipole_cv": 0.03675994091919924,
+              "petrov_skew": 0.06301163827157077,
+              "J3": 0.10887499694598916
+            },
+            "parity_full": {
+              "dipole_cv": 0.03692114634288719,
+              "petrov_skew": 0.07293814101731623,
+              "J3": 0.12592278852349592
+            }
+          },
+          "tau_vol": {
+            "parity_full": {
+              "dipole_cv": 0.039769059431679826,
+              "petrov_skew": 0.10394915427920111,
+              "J3": 0.17886184489895748
+            }
+          }
+        },
+        "bases": {
+          "none": {
+            "dipole_cv": 0.7026070056766601,
+            "petrov_skew": 0.8911222019942128,
+            "J3": 0.9894653690877767
+          },
+          "[1]": {
+            "dipole_cv": 0.08550581072731955,
+            "petrov_skew": -0.5793828365056529,
+            "J3": -0.8239909475247028
+          },
+          "[1,tau_vol]": {
+            "dipole_cv": 0.1074665319608732,
+            "petrov_skew": 0.6573749759268434,
+            "J3": 0.8858039041852167
+          },
+          "[1,tau_vol,u_rad]": {
+            "dipole_cv": 0.03675994091919924,
+            "petrov_skew": 0.06301163827157077,
+            "J3": 0.10887499694598916
+          },
+          "parity_full": {
+            "dipole_cv": 0.03692114634288719,
+            "petrov_skew": 0.07293814101731623,
+            "J3": 0.12592278852349592
+          }
+        },
+        "axis": {},
+        "feature_sec": 4.837718799999493
+      },
+      {
+        "kind": "Mink",
+        "seed": 127006,
+        "n": 10000,
+        "geometry_sec": 0.9278025999992678,
+        "clocks": {
+          "tau_chain": {
+            "none": {
+              "dipole_cv": 0.7111785558976658,
+              "petrov_skew": 0.8929407704638148,
+              "J3": 0.9898227111284214
+            },
+            "[1]": {
+              "dipole_cv": 0.10345684576565306,
+              "petrov_skew": 0.03090572848750918,
+              "J3": 0.05349905862831761
+            },
+            "[1,tau_vol]": {
+              "dipole_cv": 0.11632442861056491,
+              "petrov_skew": 0.7508754543994496,
+              "J3": 0.9415459552363439
+            },
+            "[1,tau_vol,u_rad]": {
+              "dipole_cv": 0.021124334174152874,
+              "petrov_skew": 0.1358972816075301,
+              "J3": 0.232745508171838
+            },
+            "parity_full": {
+              "dipole_cv": 0.02105877468798286,
+              "petrov_skew": 0.16574621348387636,
+              "J3": 0.2823178161411017
+            }
+          },
+          "tau_vol": {
+            "parity_full": {
+              "dipole_cv": 0.027983963823767,
+              "petrov_skew": -0.1277395302316469,
+              "J3": -0.2190605423027672
+            }
+          }
+        },
+        "bases": {
+          "none": {
+            "dipole_cv": 0.7111785558976658,
+            "petrov_skew": 0.8929407704638148,
+            "J3": 0.9898227111284214
+          },
+          "[1]": {
+            "dipole_cv": 0.10345684576565306,
+            "petrov_skew": 0.03090572848750918,
+            "J3": 0.05349905862831761
+          },
+          "[1,tau_vol]": {
+            "dipole_cv": 0.11632442861056491,
+            "petrov_skew": 0.7508754543994496,
+            "J3": 0.9415459552363439
+          },
+          "[1,tau_vol,u_rad]": {
+            "dipole_cv": 0.021124334174152874,
+            "petrov_skew": 0.1358972816075301,
+            "J3": 0.232745508171838
+          },
+          "parity_full": {
+            "dipole_cv": 0.02105877468798286,
+            "petrov_skew": 0.16574621348387636,
+            "J3": 0.2823178161411017
+          }
+        },
+        "axis": {},
+        "feature_sec": 4.8676360999998
+      },
+      {
+        "kind": "Mink",
+        "seed": 127007,
+        "n": 10000,
+        "geometry_sec": 0.9019486000015604,
+        "clocks": {
+          "tau_chain": {
+            "none": {
+              "dipole_cv": 0.6940258287844341,
+              "petrov_skew": 0.9379186305301684,
+              "J3": 0.9966483063940597
+            },
+            "[1]": {
+              "dipole_cv": 0.06440675737179517,
+              "petrov_skew": -0.08398863123812401,
+              "J3": -0.1448473735144299
+            },
+            "[1,tau_vol]": {
+              "dipole_cv": 0.08809426768458205,
+              "petrov_skew": 0.5156024563117514,
+              "J3": 0.7630312003893714
+            },
+            "[1,tau_vol,u_rad]": {
+              "dipole_cv": 0.051416410428881704,
+              "petrov_skew": -0.15127923352510922,
+              "J3": -0.25839467442030084
+            },
+            "parity_full": {
+              "dipole_cv": 0.05154252078836227,
+              "petrov_skew": -0.1459783497721651,
+              "J3": -0.2495793100245094
+            }
+          },
+          "tau_vol": {
+            "parity_full": {
+              "dipole_cv": 0.04463690791766332,
+              "petrov_skew": -0.08500289406477775,
+              "J3": -0.1465812512639496
+            }
+          }
+        },
+        "bases": {
+          "none": {
+            "dipole_cv": 0.6940258287844341,
+            "petrov_skew": 0.9379186305301684,
+            "J3": 0.9966483063940597
+          },
+          "[1]": {
+            "dipole_cv": 0.06440675737179517,
+            "petrov_skew": -0.08398863123812401,
+            "J3": -0.1448473735144299
+          },
+          "[1,tau_vol]": {
+            "dipole_cv": 0.08809426768458205,
+            "petrov_skew": 0.5156024563117514,
+            "J3": 0.7630312003893714
+          },
+          "[1,tau_vol,u_rad]": {
+            "dipole_cv": 0.051416410428881704,
+            "petrov_skew": -0.15127923352510922,
+            "J3": -0.25839467442030084
+          },
+          "parity_full": {
+            "dipole_cv": 0.05154252078836227,
+            "petrov_skew": -0.1459783497721651,
+            "J3": -0.2495793100245094
+          }
+        },
+        "axis": {},
+        "feature_sec": 4.806601499998578
+      },
+      {
+        "kind": "ppWave",
+        "seed": 127100,
+        "n": 10000,
+        "geometry_sec": 0.901757000001453,
+        "clocks": {
+          "tau_chain": {
+            "none": {
+              "dipole_cv": 0.6662533904450815,
+              "petrov_skew": 0.9054358226210576,
+              "J3": 0.9921047317830525
+            },
+            "[1]": {
+              "dipole_cv": 0.05779986818280202,
+              "petrov_skew": -0.4206112609376073,
+              "J3": -0.6553801190301062
+            },
+            "[1,tau_vol]": {
+              "dipole_cv": 0.08310313761376453,
+              "petrov_skew": -0.005526547075482559,
+              "J3": -0.009572081661299569
+            },
+            "[1,tau_vol,u_rad]": {
+              "dipole_cv": 0.10906461462811112,
+              "petrov_skew": -0.11627063694036509,
+              "J3": -0.19973255047890165
+            },
+            "parity_full": {
+              "dipole_cv": 0.10906486998823138,
+              "petrov_skew": -0.11623858741373332,
+              "J3": -0.199678401238638
+            }
+          },
+          "tau_vol": {
+            "parity_full": {
+              "dipole_cv": 0.11124554788454814,
+              "petrov_skew": -0.09882236343374494,
+              "J3": -0.17014812651112168
+            }
+          }
+        },
+        "bases": {
+          "none": {
+            "dipole_cv": 0.6662533904450815,
+            "petrov_skew": 0.9054358226210576,
+            "J3": 0.9921047317830525
+          },
+          "[1]": {
+            "dipole_cv": 0.05779986818280202,
+            "petrov_skew": -0.4206112609376073,
+            "J3": -0.6553801190301062
+          },
+          "[1,tau_vol]": {
+            "dipole_cv": 0.08310313761376453,
+            "petrov_skew": -0.005526547075482559,
+            "J3": -0.009572081661299569
+          },
+          "[1,tau_vol,u_rad]": {
+            "dipole_cv": 0.10906461462811112,
+            "petrov_skew": -0.11627063694036509,
+            "J3": -0.19973255047890165
+          },
+          "parity_full": {
+            "dipole_cv": 0.10906486998823138,
+            "petrov_skew": -0.11623858741373332,
+            "J3": -0.199678401238638
+          }
+        },
+        "axis": {},
+        "feature_sec": 4.932650300001114
+      },
+      {
+        "kind": "ppWave",
+        "seed": 127101,
+        "n": 10000,
+        "geometry_sec": 0.877044199998636,
+        "clocks": {
+          "tau_chain": {
+            "none": {
+              "dipole_cv": 0.6868286536891679,
+              "petrov_skew": 0.9598081305512864,
+              "J3": 0.9986098176359848
+            },
+            "[1]": {
+              "dipole_cv": 0.063747437153285,
+              "petrov_skew": 0.4887737980189991,
+              "J3": 0.7346327549624081
+            },
+            "[1,tau_vol]": {
+              "dipole_cv": 0.08645985514731049,
+              "petrov_skew": 0.30138041868705134,
+              "J3": 0.49412810777418065
+            },
+            "[1,tau_vol,u_rad]": {
+              "dipole_cv": 0.09915304490451131,
+              "petrov_skew": -0.31048959509855556,
+              "J3": -0.5073715622616444
+            },
+            "parity_full": {
+              "dipole_cv": 0.0989987870981771,
+              "petrov_skew": -0.31378467126151127,
+              "J3": -0.5121271714788656
+            }
+          },
+          "tau_vol": {
+            "parity_full": {
+              "dipole_cv": 0.10080794643207251,
+              "petrov_skew": -0.25386408292119106,
+              "J3": -0.4228579801533864
+            }
+          }
+        },
+        "bases": {
+          "none": {
+            "dipole_cv": 0.6868286536891679,
+            "petrov_skew": 0.9598081305512864,
+            "J3": 0.9986098176359848
+          },
+          "[1]": {
+            "dipole_cv": 0.063747437153285,
+            "petrov_skew": 0.4887737980189991,
+            "J3": 0.7346327549624081
+          },
+          "[1,tau_vol]": {
+            "dipole_cv": 0.08645985514731049,
+            "petrov_skew": 0.30138041868705134,
+            "J3": 0.49412810777418065
+          },
+          "[1,tau_vol,u_rad]": {
+            "dipole_cv": 0.09915304490451131,
+            "petrov_skew": -0.31048959509855556,
+            "J3": -0.5073715622616444
+          },
+          "parity_full": {
+            "dipole_cv": 0.0989987870981771,
+            "petrov_skew": -0.31378467126151127,
+            "J3": -0.5121271714788656
+          }
+        },
+        "axis": {},
+        "feature_sec": 4.856784900001003
+      },
+      {
+        "kind": "ppWave",
+        "seed": 127102,
+        "n": 10000,
+        "geometry_sec": 0.9003553000002285,
+        "clocks": {
+          "tau_chain": {
+            "none": {
+              "dipole_cv": 0.6769349505688973,
+              "petrov_skew": 0.955647816527965,
+              "J3": 0.9983037238918785
+            },
+            "[1]": {
+              "dipole_cv": 0.048291519886770044,
+              "petrov_skew": 0.024989511803934078,
+              "J3": 0.04326659068085705
+            },
+            "[1,tau_vol]": {
+              "dipole_cv": 0.0843939187140707,
+              "petrov_skew": 0.08704952046848254,
+              "J3": 0.1500782698498402
+            },
+            "[1,tau_vol,u_rad]": {
+              "dipole_cv": 0.09549212312416978,
+              "petrov_skew": -0.1658220421720509,
+              "J3": -0.2824426663049051
+            },
+            "parity_full": {
+              "dipole_cv": 0.09587912098391953,
+              "petrov_skew": -0.14210999837963897,
+              "J3": -0.24313025051756817
+            }
+          },
+          "tau_vol": {
+            "parity_full": {
+              "dipole_cv": 0.09903420864449222,
+              "petrov_skew": -0.10753074610810034,
+              "J3": -0.18493918759744812
+            }
+          }
+        },
+        "bases": {
+          "none": {
+            "dipole_cv": 0.6769349505688973,
+            "petrov_skew": 0.955647816527965,
+            "J3": 0.9983037238918785
+          },
+          "[1]": {
+            "dipole_cv": 0.048291519886770044,
+            "petrov_skew": 0.024989511803934078,
+            "J3": 0.04326659068085705
+          },
+          "[1,tau_vol]": {
+            "dipole_cv": 0.0843939187140707,
+            "petrov_skew": 0.08704952046848254,
+            "J3": 0.1500782698498402
+          },
+          "[1,tau_vol,u_rad]": {
+            "dipole_cv": 0.09549212312416978,
+            "petrov_skew": -0.1658220421720509,
+            "J3": -0.2824426663049051
+          },
+          "parity_full": {
+            "dipole_cv": 0.09587912098391953,
+            "petrov_skew": -0.14210999837963897,
+            "J3": -0.24313025051756817
+          }
+        },
+        "axis": {},
+        "feature_sec": 4.8400671999988845
+      },
+      {
+        "kind": "ppWave",
+        "seed": 127103,
+        "n": 10000,
+        "geometry_sec": 0.8806163000008382,
+        "clocks": {
+          "tau_chain": {
+            "none": {
+              "dipole_cv": 0.6901626697773404,
+              "petrov_skew": 0.8612912551268557,
+              "J3": 0.9826739633715892
+            },
+            "[1]": {
+              "dipole_cv": 0.09690303537617069,
+              "petrov_skew": -0.3944118451583255,
+              "J3": -0.6223080891030858
+            },
+            "[1,tau_vol]": {
+              "dipole_cv": 0.12529642672029362,
+              "petrov_skew": 0.34302141112923923,
+              "J3": 0.5534833296274729
+            },
+            "[1,tau_vol,u_rad]": {
+              "dipole_cv": 0.07612695892289656,
+              "petrov_skew": 0.2135964820721934,
+              "J3": 0.3598447207539143
+            },
+            "parity_full": {
+              "dipole_cv": 0.07588751670400581,
+              "petrov_skew": 0.2134450462179094,
+              "J3": 0.3596036480966944
+            }
+          },
+          "tau_vol": {
+            "parity_full": {
+              "dipole_cv": 0.07575504268041976,
+              "petrov_skew": 0.2358912874577869,
+              "J3": 0.39500870049460785
+            }
+          }
+        },
+        "bases": {
+          "none": {
+            "dipole_cv": 0.6901626697773404,
+            "petrov_skew": 0.8612912551268557,
+            "J3": 0.9826739633715892
+          },
+          "[1]": {
+            "dipole_cv": 0.09690303537617069,
+            "petrov_skew": -0.3944118451583255,
+            "J3": -0.6223080891030858
+          },
+          "[1,tau_vol]": {
+            "dipole_cv": 0.12529642672029362,
+            "petrov_skew": 0.34302141112923923,
+            "J3": 0.5534833296274729
+          },
+          "[1,tau_vol,u_rad]": {
+            "dipole_cv": 0.07612695892289656,
+            "petrov_skew": 0.2135964820721934,
+            "J3": 0.3598447207539143
+          },
+          "parity_full": {
+            "dipole_cv": 0.07588751670400581,
+            "petrov_skew": 0.2134450462179094,
+            "J3": 0.3596036480966944
+          }
+        },
+        "axis": {},
+        "feature_sec": 4.855954700000439
+      },
+      {
+        "kind": "ppWave",
+        "seed": 127104,
+        "n": 10000,
+        "geometry_sec": 0.9117317999989609,
+        "clocks": {
+          "tau_chain": {
+            "none": {
+              "dipole_cv": 0.6836735124344776,
+              "petrov_skew": 0.9479844882615557,
+              "J3": 0.997658315756399
+            },
+            "[1]": {
+              "dipole_cv": 0.07000829052465908,
+              "petrov_skew": 0.32643646034291934,
+              "J3": 0.5302108653838501
+            },
+            "[1,tau_vol]": {
+              "dipole_cv": 0.11433559159086747,
+              "petrov_skew": 0.1197092759718492,
+              "J3": 0.20553793699108625
+            },
+            "[1,tau_vol,u_rad]": {
+              "dipole_cv": 0.10486094433320524,
+              "petrov_skew": 0.09983793201049476,
+              "J3": 0.17187554928489232
+            },
+            "parity_full": {
+              "dipole_cv": 0.10452030005799624,
+              "petrov_skew": 0.097666634462531,
+              "J3": 0.16818152297112485
+            }
+          },
+          "tau_vol": {
+            "parity_full": {
+              "dipole_cv": 0.10410937534763004,
+              "petrov_skew": 0.14222443803001747,
+              "J3": 0.24332122670401612
+            }
+          }
+        },
+        "bases": {
+          "none": {
+            "dipole_cv": 0.6836735124344776,
+            "petrov_skew": 0.9479844882615557,
+            "J3": 0.997658315756399
+          },
+          "[1]": {
+            "dipole_cv": 0.07000829052465908,
+            "petrov_skew": 0.32643646034291934,
+            "J3": 0.5302108653838501
+          },
+          "[1,tau_vol]": {
+            "dipole_cv": 0.11433559159086747,
+            "petrov_skew": 0.1197092759718492,
+            "J3": 0.20553793699108625
+          },
+          "[1,tau_vol,u_rad]": {
+            "dipole_cv": 0.10486094433320524,
+            "petrov_skew": 0.09983793201049476,
+            "J3": 0.17187554928489232
+          },
+          "parity_full": {
+            "dipole_cv": 0.10452030005799624,
+            "petrov_skew": 0.097666634462531,
+            "J3": 0.16818152297112485
+          }
+        },
+        "axis": {},
+        "feature_sec": 4.824443400000746
+      },
+      {
+        "kind": "ppWave",
+        "seed": 127105,
+        "n": 10000,
+        "geometry_sec": 0.8936656999994739,
+        "clocks": {
+          "tau_chain": {
+            "none": {
+              "dipole_cv": 0.6946784247216834,
+              "petrov_skew": 0.9203787978081033,
+              "J3": 0.9944412861246258
+            },
+            "[1]": {
+              "dipole_cv": 0.08424621115323183,
+              "petrov_skew": 0.1700952229050866,
+              "J3": 0.2894688786238736
+            },
+            "[1,tau_vol]": {
+              "dipole_cv": 0.10732951070326892,
+              "petrov_skew": 0.36507403487879614,
+              "J3": 0.5836404369375072
+            },
+            "[1,tau_vol,u_rad]": {
+              "dipole_cv": 0.06213982037562838,
+              "petrov_skew": 0.2057231760480192,
+              "J3": 0.34727290007754574
+            },
+            "parity_full": {
+              "dipole_cv": 0.0630787624920031,
+              "petrov_skew": 0.19174041784344656,
+              "J3": 0.3247594785531392
+            }
+          },
+          "tau_vol": {
+            "parity_full": {
+              "dipole_cv": 0.062170604307151024,
+              "petrov_skew": 0.1464684283725034,
+              "J3": 0.25039538333119676
+            }
+          }
+        },
+        "bases": {
+          "none": {
+            "dipole_cv": 0.6946784247216834,
+            "petrov_skew": 0.9203787978081033,
+            "J3": 0.9944412861246258
+          },
+          "[1]": {
+            "dipole_cv": 0.08424621115323183,
+            "petrov_skew": 0.1700952229050866,
+            "J3": 0.2894688786238736
+          },
+          "[1,tau_vol]": {
+            "dipole_cv": 0.10732951070326892,
+            "petrov_skew": 0.36507403487879614,
+            "J3": 0.5836404369375072
+          },
+          "[1,tau_vol,u_rad]": {
+            "dipole_cv": 0.06213982037562838,
+            "petrov_skew": 0.2057231760480192,
+            "J3": 0.34727290007754574
+          },
+          "parity_full": {
+            "dipole_cv": 0.0630787624920031,
+            "petrov_skew": 0.19174041784344656,
+            "J3": 0.3247594785531392
+          }
+        },
+        "axis": {},
+        "feature_sec": 4.819240400000126
+      },
+      {
+        "kind": "ppWave",
+        "seed": 127106,
+        "n": 10000,
+        "geometry_sec": 0.9249301999989257,
+        "clocks": {
+          "tau_chain": {
+            "none": {
+              "dipole_cv": 0.6737250552489376,
+              "petrov_skew": 0.9282947266401008,
+              "J3": 0.9955082749836117
+            },
+            "[1]": {
+              "dipole_cv": 0.06734984271930536,
+              "petrov_skew": 0.4063355975941071,
+              "J3": 0.6375337167776448
+            },
+            "[1,tau_vol]": {
+              "dipole_cv": 0.10387089323561657,
+              "petrov_skew": -0.044564922449811674,
+              "J3": -0.07709510730990764
+            },
+            "[1,tau_vol,u_rad]": {
+              "dipole_cv": 0.09650105401926638,
+              "petrov_skew": 0.27117156059522884,
+              "J3": 0.4492278359623111
+            },
+            "parity_full": {
+              "dipole_cv": 0.0964397712922071,
+              "petrov_skew": 0.2726627978060136,
+              "J3": 0.4514785063517103
+            }
+          },
+          "tau_vol": {
+            "parity_full": {
+              "dipole_cv": 0.09214366780552702,
+              "petrov_skew": 0.2423952011719659,
+              "J3": 0.4051397548741464
+            }
+          }
+        },
+        "bases": {
+          "none": {
+            "dipole_cv": 0.6737250552489376,
+            "petrov_skew": 0.9282947266401008,
+            "J3": 0.9955082749836117
+          },
+          "[1]": {
+            "dipole_cv": 0.06734984271930536,
+            "petrov_skew": 0.4063355975941071,
+            "J3": 0.6375337167776448
+          },
+          "[1,tau_vol]": {
+            "dipole_cv": 0.10387089323561657,
+            "petrov_skew": -0.044564922449811674,
+            "J3": -0.07709510730990764
+          },
+          "[1,tau_vol,u_rad]": {
+            "dipole_cv": 0.09650105401926638,
+            "petrov_skew": 0.27117156059522884,
+            "J3": 0.4492278359623111
+          },
+          "parity_full": {
+            "dipole_cv": 0.0964397712922071,
+            "petrov_skew": 0.2726627978060136,
+            "J3": 0.4514785063517103
+          }
+        },
+        "axis": {},
+        "feature_sec": 5.02153030000045
+      },
+      {
+        "kind": "ppWave",
+        "seed": 127107,
+        "n": 10000,
+        "geometry_sec": 0.8870864000000438,
+        "clocks": {
+          "tau_chain": {
+            "none": {
+              "dipole_cv": 0.6853650591540714,
+              "petrov_skew": 0.913946066106882,
+              "J3": 0.9934874064662725
+            },
+            "[1]": {
+              "dipole_cv": 0.06519094051023334,
+              "petrov_skew": -0.10986588033609869,
+              "J3": -0.18889688450502898
+            },
+            "[1,tau_vol]": {
+              "dipole_cv": 0.09063387624916408,
+              "petrov_skew": 0.18178528043324807,
+              "J3": 0.3085923745846714
+            },
+            "[1,tau_vol,u_rad]": {
+              "dipole_cv": 0.0890256215378667,
+              "petrov_skew": -0.06352884746005114,
+              "J3": -0.10976427383320907
+            },
+            "parity_full": {
+              "dipole_cv": 0.08887038439975935,
+              "petrov_skew": -0.06438167428176804,
+              "J3": -0.11123036876190125
+            }
+          },
+          "tau_vol": {
+            "parity_full": {
+              "dipole_cv": 0.08663622202514022,
+              "petrov_skew": -0.14126171309966484,
+              "J3": -0.24171427983477056
+            }
+          }
+        },
+        "bases": {
+          "none": {
+            "dipole_cv": 0.6853650591540714,
+            "petrov_skew": 0.913946066106882,
+            "J3": 0.9934874064662725
+          },
+          "[1]": {
+            "dipole_cv": 0.06519094051023334,
+            "petrov_skew": -0.10986588033609869,
+            "J3": -0.18889688450502898
+          },
+          "[1,tau_vol]": {
+            "dipole_cv": 0.09063387624916408,
+            "petrov_skew": 0.18178528043324807,
+            "J3": 0.3085923745846714
+          },
+          "[1,tau_vol,u_rad]": {
+            "dipole_cv": 0.0890256215378667,
+            "petrov_skew": -0.06352884746005114,
+            "J3": -0.10976427383320907
+          },
+          "parity_full": {
+            "dipole_cv": 0.08887038439975935,
+            "petrov_skew": -0.06438167428176804,
+            "J3": -0.11123036876190125
+          }
+        },
+        "axis": {},
+        "feature_sec": 4.882635600000867
+      },
+      {
+        "kind": "KasnerD",
+        "seed": 127200,
+        "n": 10000,
+        "geometry_sec": 0.891902299999856,
+        "clocks": {
+          "tau_chain": {
+            "none": {
+              "dipole_cv": 0.6946216386052907,
+              "petrov_skew": 0.919764091216036,
+              "J3": 0.9943535097020662
+            },
+            "[1]": {
+              "dipole_cv": 0.06787221515796789,
+              "petrov_skew": -0.3303306263049126,
+              "J3": -0.5357199209715721
+            },
+            "[1,tau_vol]": {
+              "dipole_cv": 0.0828111009569629,
+              "petrov_skew": 0.7851296697652712,
+              "J3": 0.957085231032244
+            },
+            "[1,tau_vol,u_rad]": {
+              "dipole_cv": 0.10509663705043362,
+              "petrov_skew": -0.8017146535363162,
+              "J3": -0.9636958735539766
+            },
+            "parity_full": {
+              "dipole_cv": 0.10505790391042319,
+              "petrov_skew": -0.8067356933863192,
+              "J3": -0.9655814051463526
+            }
+          },
+          "tau_vol": {
+            "parity_full": {
+              "dipole_cv": 0.1084603550066137,
+              "petrov_skew": -0.7878476895133033,
+              "J3": -0.9582090524428855
+            }
+          }
+        },
+        "bases": {
+          "none": {
+            "dipole_cv": 0.6946216386052907,
+            "petrov_skew": 0.919764091216036,
+            "J3": 0.9943535097020662
+          },
+          "[1]": {
+            "dipole_cv": 0.06787221515796789,
+            "petrov_skew": -0.3303306263049126,
+            "J3": -0.5357199209715721
+          },
+          "[1,tau_vol]": {
+            "dipole_cv": 0.0828111009569629,
+            "petrov_skew": 0.7851296697652712,
+            "J3": 0.957085231032244
+          },
+          "[1,tau_vol,u_rad]": {
+            "dipole_cv": 0.10509663705043362,
+            "petrov_skew": -0.8017146535363162,
+            "J3": -0.9636958735539766
+          },
+          "parity_full": {
+            "dipole_cv": 0.10505790391042319,
+            "petrov_skew": -0.8067356933863192,
+            "J3": -0.9655814051463526
+          }
+        },
+        "axis": {
+          "none": {
+            "v3_axis": 0.08667228937513438,
+            "v4_axis": 0.06891177998076761,
+            "v4_gt_v3": false
+          },
+          "[1]": {
+            "v3_axis": 0.08396255034488775,
+            "v4_axis": 0.0747396592764505,
+            "v4_gt_v3": false
+          },
+          "[1,tau_vol]": {
+            "v3_axis": 0.028520549158025748,
+            "v4_axis": 0.8525520852149023,
+            "v4_gt_v3": true
+          },
+          "[1,tau_vol,u_rad]": {
+            "v3_axis": 0.8528893015982453,
+            "v4_axis": 0.023021663869353167,
+            "v4_gt_v3": false
+          },
+          "parity_full": {
+            "v3_axis": 0.8530663428858952,
+            "v4_axis": 0.021436055267275253,
+            "v4_gt_v3": false
+          }
+        },
+        "feature_sec": 4.882741400000668
+      },
+      {
+        "kind": "KasnerD",
+        "seed": 127201,
+        "n": 10000,
+        "geometry_sec": 0.8427902999992511,
+        "clocks": {
+          "tau_chain": {
+            "none": {
+              "dipole_cv": 0.7050689915308194,
+              "petrov_skew": 0.9527692958729304,
+              "J3": 0.9980737342219106
+            },
+            "[1]": {
+              "dipole_cv": 0.08473794060677284,
+              "petrov_skew": 0.465686146056242,
+              "J3": 0.708914695084447
+            },
+            "[1,tau_vol]": {
+              "dipole_cv": 0.0690753557086405,
+              "petrov_skew": 0.5652058077538392,
+              "J3": 0.8112464114252959
+            },
+            "[1,tau_vol,u_rad]": {
+              "dipole_cv": 0.09397118670448211,
+              "petrov_skew": -0.622671433774616,
+              "J3": -0.8600345340126971
+            },
+            "parity_full": {
+              "dipole_cv": 0.09397855353824888,
+              "petrov_skew": -0.6263826690098236,
+              "J3": -0.8629230697975964
+            }
+          },
+          "tau_vol": {
+            "parity_full": {
+              "dipole_cv": 0.09433449685621101,
+              "petrov_skew": -0.7155797943394,
+              "J3": -0.9228238179437138
+            }
+          }
+        },
+        "bases": {
+          "none": {
+            "dipole_cv": 0.7050689915308194,
+            "petrov_skew": 0.9527692958729304,
+            "J3": 0.9980737342219106
+          },
+          "[1]": {
+            "dipole_cv": 0.08473794060677284,
+            "petrov_skew": 0.465686146056242,
+            "J3": 0.708914695084447
+          },
+          "[1,tau_vol]": {
+            "dipole_cv": 0.0690753557086405,
+            "petrov_skew": 0.5652058077538392,
+            "J3": 0.8112464114252959
+          },
+          "[1,tau_vol,u_rad]": {
+            "dipole_cv": 0.09397118670448211,
+            "petrov_skew": -0.622671433774616,
+            "J3": -0.8600345340126971
+          },
+          "parity_full": {
+            "dipole_cv": 0.09397855353824888,
+            "petrov_skew": -0.6263826690098236,
+            "J3": -0.8629230697975964
+          }
+        },
+        "axis": {
+          "none": {
+            "v3_axis": 0.19306103986706877,
+            "v4_axis": 0.04113170957721334,
+            "v4_gt_v3": false
+          },
+          "[1]": {
+            "v3_axis": 0.14848445997494536,
+            "v4_axis": 0.10772530904192552,
+            "v4_gt_v3": false
+          },
+          "[1,tau_vol]": {
+            "v3_axis": 0.053954692637254914,
+            "v4_axis": 0.8485030868938752,
+            "v4_gt_v3": true
+          },
+          "[1,tau_vol,u_rad]": {
+            "v3_axis": 0.8480272081011603,
+            "v4_axis": 0.0031377823393755585,
+            "v4_gt_v3": false
+          },
+          "parity_full": {
+            "v3_axis": 0.8479732360129016,
+            "v4_axis": 0.002381040636640265,
+            "v4_gt_v3": false
+          }
+        },
+        "feature_sec": 5.002768000000287
+      },
+      {
+        "kind": "KasnerD",
+        "seed": 127202,
+        "n": 10000,
+        "geometry_sec": 0.83555780000097,
+        "clocks": {
+          "tau_chain": {
+            "none": {
+              "dipole_cv": 0.6746449118877169,
+              "petrov_skew": 0.9523185973832845,
+              "J3": 0.9980363714223611
+            },
+            "[1]": {
+              "dipole_cv": 0.050266439360091286,
+              "petrov_skew": -0.0377958853003763,
+              "J3": -0.06540727913588654
+            },
+            "[1,tau_vol]": {
+              "dipole_cv": 0.08265116713852456,
+              "petrov_skew": 0.2420949098905684,
+              "J3": 0.4046733033861111
+            },
+            "[1,tau_vol,u_rad]": {
+              "dipole_cv": 0.10181132414777878,
+              "petrov_skew": -0.33518703682242823,
+              "J3": -0.5425520675582082
+            },
+            "parity_full": {
+              "dipole_cv": 0.10169827397823664,
+              "petrov_skew": -0.3199955889139567,
+              "J3": -0.5210398167199228
+            }
+          },
+          "tau_vol": {
+            "parity_full": {
+              "dipole_cv": 0.10655058469555737,
+              "petrov_skew": -0.4149366730749773,
+              "J3": -0.6483365110388271
+            }
+          }
+        },
+        "bases": {
+          "none": {
+            "dipole_cv": 0.6746449118877169,
+            "petrov_skew": 0.9523185973832845,
+            "J3": 0.9980363714223611
+          },
+          "[1]": {
+            "dipole_cv": 0.050266439360091286,
+            "petrov_skew": -0.0377958853003763,
+            "J3": -0.06540727913588654
+          },
+          "[1,tau_vol]": {
+            "dipole_cv": 0.08265116713852456,
+            "petrov_skew": 0.2420949098905684,
+            "J3": 0.4046733033861111
+          },
+          "[1,tau_vol,u_rad]": {
+            "dipole_cv": 0.10181132414777878,
+            "petrov_skew": -0.33518703682242823,
+            "J3": -0.5425520675582082
+          },
+          "parity_full": {
+            "dipole_cv": 0.10169827397823664,
+            "petrov_skew": -0.3199955889139567,
+            "J3": -0.5210398167199228
+          }
+        },
+        "axis": {
+          "none": {
+            "v3_axis": 0.025303356391551242,
+            "v4_axis": 0.10622704596378958,
+            "v4_gt_v3": true
+          },
+          "[1]": {
+            "v3_axis": 0.027559177613540865,
+            "v4_axis": 0.08038741288947278,
+            "v4_gt_v3": true
+          },
+          "[1,tau_vol]": {
+            "v3_axis": 0.10861794214156083,
+            "v4_axis": 0.8344285728604388,
+            "v4_gt_v3": true
+          },
+          "[1,tau_vol,u_rad]": {
+            "v3_axis": 0.8365867630147066,
+            "v4_axis": 0.04310584861139657,
+            "v4_gt_v3": false
+          },
+          "parity_full": {
+            "v3_axis": 0.8364681075977063,
+            "v4_axis": 0.048536039986071706,
+            "v4_gt_v3": false
+          }
+        },
+        "feature_sec": 4.944457699999475
+      },
+      {
+        "kind": "KasnerD",
+        "seed": 127203,
+        "n": 10000,
+        "geometry_sec": 0.8872831999997288,
+        "clocks": {
+          "tau_chain": {
+            "none": {
+              "dipole_cv": 0.6906743970477861,
+              "petrov_skew": 0.9159304742072969,
+              "J3": 0.9937900097432196
+            },
+            "[1]": {
+              "dipole_cv": 0.06607798396216644,
+              "petrov_skew": -0.3924566276918628,
+              "J3": -0.6197840461730706
+            },
+            "[1,tau_vol]": {
+              "dipole_cv": 0.07551139019740015,
+              "petrov_skew": 0.5896321956115214,
+              "J3": 0.8329160904987345
+            },
+            "[1,tau_vol,u_rad]": {
+              "dipole_cv": 0.0963827134955348,
+              "petrov_skew": -0.6320408366815456,
+              "J3": -0.8672657077613184
+            },
+            "parity_full": {
+              "dipole_cv": 0.09634974961355204,
+              "petrov_skew": -0.6341973129626723,
+              "J3": -0.8689013414157226
+            }
+          },
+          "tau_vol": {
+            "parity_full": {
+              "dipole_cv": 0.09903023510225302,
+              "petrov_skew": -0.7782831259261144,
+              "J3": -0.9541836994108507
+            }
+          }
+        },
+        "bases": {
+          "none": {
+            "dipole_cv": 0.6906743970477861,
+            "petrov_skew": 0.9159304742072969,
+            "J3": 0.9937900097432196
+          },
+          "[1]": {
+            "dipole_cv": 0.06607798396216644,
+            "petrov_skew": -0.3924566276918628,
+            "J3": -0.6197840461730706
+          },
+          "[1,tau_vol]": {
+            "dipole_cv": 0.07551139019740015,
+            "petrov_skew": 0.5896321956115214,
+            "J3": 0.8329160904987345
+          },
+          "[1,tau_vol,u_rad]": {
+            "dipole_cv": 0.0963827134955348,
+            "petrov_skew": -0.6320408366815456,
+            "J3": -0.8672657077613184
+          },
+          "parity_full": {
+            "dipole_cv": 0.09634974961355204,
+            "petrov_skew": -0.6341973129626723,
+            "J3": -0.8689013414157226
+          }
+        },
+        "axis": {
+          "none": {
+            "v3_axis": 0.015985825826752693,
+            "v4_axis": 0.13324362692593472,
+            "v4_gt_v3": true
+          },
+          "[1]": {
+            "v3_axis": 0.013703429738190017,
+            "v4_axis": 0.13431689958277163,
+            "v4_gt_v3": true
+          },
+          "[1,tau_vol]": {
+            "v3_axis": 0.14359621778179546,
+            "v4_axis": 0.8522270712500601,
+            "v4_gt_v3": true
+          },
+          "[1,tau_vol,u_rad]": {
+            "v3_axis": 0.8527780098272026,
+            "v4_axis": 0.014606055467522428,
+            "v4_gt_v3": false
+          },
+          "parity_full": {
+            "v3_axis": 0.8524989277717396,
+            "v4_axis": 0.014092627025590256,
+            "v4_gt_v3": false
+          }
+        },
+        "feature_sec": 5.097662700000001
+      },
+      {
+        "kind": "KasnerD",
+        "seed": 127204,
+        "n": 10000,
+        "geometry_sec": 0.8630106000000524,
+        "clocks": {
+          "tau_chain": {
+            "none": {
+              "dipole_cv": 0.6741998909605251,
+              "petrov_skew": 0.9385911940521203,
+              "J3": 0.9967215789032619
+            },
+            "[1]": {
+              "dipole_cv": 0.04803505722366835,
+              "petrov_skew": -0.26099110052480246,
+              "J3": -0.43377150284837174
+            },
+            "[1,tau_vol]": {
+              "dipole_cv": 0.06680847869478237,
+              "petrov_skew": 0.3541670309007,
+              "J3": 0.5688394164469234
+            },
+            "[1,tau_vol,u_rad]": {
+              "dipole_cv": 0.09920141982634528,
+              "petrov_skew": -0.507939970634906,
+              "J3": -0.755084959023425
+            },
+            "parity_full": {
+              "dipole_cv": 0.099097021348614,
+              "petrov_skew": -0.4974222445447042,
+              "J3": -0.7439630666535965
+            }
+          },
+          "tau_vol": {
+            "parity_full": {
+              "dipole_cv": 0.09939329170964568,
+              "petrov_skew": -0.5891935542562582,
+              "J3": -0.8325390882703245
+            }
+          }
+        },
+        "bases": {
+          "none": {
+            "dipole_cv": 0.6741998909605251,
+            "petrov_skew": 0.9385911940521203,
+            "J3": 0.9967215789032619
+          },
+          "[1]": {
+            "dipole_cv": 0.04803505722366835,
+            "petrov_skew": -0.26099110052480246,
+            "J3": -0.43377150284837174
+          },
+          "[1,tau_vol]": {
+            "dipole_cv": 0.06680847869478237,
+            "petrov_skew": 0.3541670309007,
+            "J3": 0.5688394164469234
+          },
+          "[1,tau_vol,u_rad]": {
+            "dipole_cv": 0.09920141982634528,
+            "petrov_skew": -0.507939970634906,
+            "J3": -0.755084959023425
+          },
+          "parity_full": {
+            "dipole_cv": 0.099097021348614,
+            "petrov_skew": -0.4974222445447042,
+            "J3": -0.7439630666535965
+          }
+        },
+        "axis": {
+          "none": {
+            "v3_axis": 0.06719652076489115,
+            "v4_axis": 0.016508367224374855,
+            "v4_gt_v3": false
+          },
+          "[1]": {
+            "v3_axis": 0.06750255515253042,
+            "v4_axis": 0.016556399852061164,
+            "v4_gt_v3": false
+          },
+          "[1,tau_vol]": {
+            "v3_axis": 0.029213191937762197,
+            "v4_axis": 0.8527457756909341,
+            "v4_gt_v3": true
+          },
+          "[1,tau_vol,u_rad]": {
+            "v3_axis": 0.8529155209426903,
+            "v4_axis": 0.0077953171657108205,
+            "v4_gt_v3": false
+          },
+          "parity_full": {
+            "v3_axis": 0.8529439817868695,
+            "v4_axis": 0.007577368894354402,
+            "v4_gt_v3": false
+          }
+        },
+        "feature_sec": 4.9341988999985915
+      },
+      {
+        "kind": "KasnerD",
+        "seed": 127205,
+        "n": 10000,
+        "geometry_sec": 0.844555900001069,
+        "clocks": {
+          "tau_chain": {
+            "none": {
+              "dipole_cv": 0.6661420272221485,
+              "petrov_skew": 0.9318953499095801,
+              "J3": 0.9959548941002294
+            },
+            "[1]": {
+              "dipole_cv": 0.06274301702937221,
+              "petrov_skew": 0.24083094695263962,
+              "J3": 0.4027085555243875
+            },
+            "[1,tau_vol]": {
+              "dipole_cv": 0.07495508675384953,
+              "petrov_skew": 0.38133663420336733,
+              "J3": 0.6052839201966818
+            },
+            "[1,tau_vol,u_rad]": {
+              "dipole_cv": 0.10919723741826148,
+              "petrov_skew": -0.48983616997427615,
+              "J3": -0.735787849842821
+            },
+            "parity_full": {
+              "dipole_cv": 0.10960284293982078,
+              "petrov_skew": -0.4897429047622576,
+              "J3": -0.7356865448635344
+            }
+          },
+          "tau_vol": {
+            "parity_full": {
+              "dipole_cv": 0.11571008017133891,
+              "petrov_skew": -0.48765996888016117,
+              "J3": -0.7334190221138093
+            }
+          }
+        },
+        "bases": {
+          "none": {
+            "dipole_cv": 0.6661420272221485,
+            "petrov_skew": 0.9318953499095801,
+            "J3": 0.9959548941002294
+          },
+          "[1]": {
+            "dipole_cv": 0.06274301702937221,
+            "petrov_skew": 0.24083094695263962,
+            "J3": 0.4027085555243875
+          },
+          "[1,tau_vol]": {
+            "dipole_cv": 0.07495508675384953,
+            "petrov_skew": 0.38133663420336733,
+            "J3": 0.6052839201966818
+          },
+          "[1,tau_vol,u_rad]": {
+            "dipole_cv": 0.10919723741826148,
+            "petrov_skew": -0.48983616997427615,
+            "J3": -0.735787849842821
+          },
+          "parity_full": {
+            "dipole_cv": 0.10960284293982078,
+            "petrov_skew": -0.4897429047622576,
+            "J3": -0.7356865448635344
+          }
+        },
+        "axis": {
+          "none": {
+            "v3_axis": 0.1139527478441341,
+            "v4_axis": 0.14279585714555693,
+            "v4_gt_v3": true
+          },
+          "[1]": {
+            "v3_axis": 0.09627255683375335,
+            "v4_axis": 0.1390825770610432,
+            "v4_gt_v3": true
+          },
+          "[1,tau_vol]": {
+            "v3_axis": 0.09925702626183483,
+            "v4_axis": 0.8407593279305074,
+            "v4_gt_v3": true
+          },
+          "[1,tau_vol,u_rad]": {
+            "v3_axis": 0.8426260486712464,
+            "v4_axis": 0.004913387834773907,
+            "v4_gt_v3": false
+          },
+          "parity_full": {
+            "v3_axis": 0.8430496575437229,
+            "v4_axis": 0.006688185200899247,
+            "v4_gt_v3": false
+          }
+        },
+        "feature_sec": 4.9285139000003255
+      },
+      {
+        "kind": "KasnerD",
+        "seed": 127206,
+        "n": 10000,
+        "geometry_sec": 0.8510678000002372,
+        "clocks": {
+          "tau_chain": {
+            "none": {
+              "dipole_cv": 0.6931427392484356,
+              "petrov_skew": 0.9143350630221103,
+              "J3": 0.993547312911335
+            },
+            "[1]": {
+              "dipole_cv": 0.08153198382253968,
+              "petrov_skew": 0.16060078740721423,
+              "J3": 0.2738325270920673
+            },
+            "[1,tau_vol]": {
+              "dipole_cv": 0.10036960362190572,
+              "petrov_skew": 0.3705594549707272,
+              "J3": 0.5909982582720342
+            },
+            "[1,tau_vol,u_rad]": {
+              "dipole_cv": 0.09181077083246035,
+              "petrov_skew": -0.22664330288544093,
+              "J3": -0.380502812479838
+            },
+            "parity_full": {
+              "dipole_cv": 0.09193082361013363,
+              "petrov_skew": -0.23123431868737085,
+              "J3": -0.3877185746413498
+            }
+          },
+          "tau_vol": {
+            "parity_full": {
+              "dipole_cv": 0.0919496707678235,
+              "petrov_skew": -0.2630050058192056,
+              "J3": -0.4368416052979099
+            }
+          }
+        },
+        "bases": {
+          "none": {
+            "dipole_cv": 0.6931427392484356,
+            "petrov_skew": 0.9143350630221103,
+            "J3": 0.993547312911335
+          },
+          "[1]": {
+            "dipole_cv": 0.08153198382253968,
+            "petrov_skew": 0.16060078740721423,
+            "J3": 0.2738325270920673
+          },
+          "[1,tau_vol]": {
+            "dipole_cv": 0.10036960362190572,
+            "petrov_skew": 0.3705594549707272,
+            "J3": 0.5909982582720342
+          },
+          "[1,tau_vol,u_rad]": {
+            "dipole_cv": 0.09181077083246035,
+            "petrov_skew": -0.22664330288544093,
+            "J3": -0.380502812479838
+          },
+          "parity_full": {
+            "dipole_cv": 0.09193082361013363,
+            "petrov_skew": -0.23123431868737085,
+            "J3": -0.3877185746413498
+          }
+        },
+        "axis": {
+          "none": {
+            "v3_axis": 0.05022546017181259,
+            "v4_axis": 0.16375582807361236,
+            "v4_gt_v3": true
+          },
+          "[1]": {
+            "v3_axis": 0.03968987951671592,
+            "v4_axis": 0.165193813681841,
+            "v4_gt_v3": true
+          },
+          "[1,tau_vol]": {
+            "v3_axis": 0.15037088898469,
+            "v4_axis": 0.8437351208817438,
+            "v4_gt_v3": true
+          },
+          "[1,tau_vol,u_rad]": {
+            "v3_axis": 0.8438689274770003,
+            "v4_axis": 0.021139227342897103,
+            "v4_gt_v3": false
+          },
+          "parity_full": {
+            "v3_axis": 0.8430079368165839,
+            "v4_axis": 0.021211018366589552,
+            "v4_gt_v3": false
+          }
+        },
+        "feature_sec": 4.817831300000762
+      },
+      {
+        "kind": "KasnerD",
+        "seed": 127207,
+        "n": 10000,
+        "geometry_sec": 0.8290140999997675,
+        "clocks": {
+          "tau_chain": {
+            "none": {
+              "dipole_cv": 0.6821063385444857,
+              "petrov_skew": 0.9165505897020472,
+              "J3": 0.9938830422315995
+            },
+            "[1]": {
+              "dipole_cv": 0.0930261582575646,
+              "petrov_skew": 0.4601421585014843,
+              "J3": 0.7025652590924478
+            },
+            "[1,tau_vol]": {
+              "dipole_cv": 0.10239460675143607,
+              "petrov_skew": 0.26180935003719363,
+              "J3": 0.43501962291098073
+            },
+            "[1,tau_vol,u_rad]": {
+              "dipole_cv": 0.10895207815541832,
+              "petrov_skew": -0.21706288459541473,
+              "J3": -0.3653549271942075
+            },
+            "parity_full": {
+              "dipole_cv": 0.11033940252684254,
+              "petrov_skew": -0.23756815701067346,
+              "J3": -0.39762638983611026
+            }
+          },
+          "tau_vol": {
+            "parity_full": {
+              "dipole_cv": 0.10626703864352299,
+              "petrov_skew": -0.4256140732788082,
+              "J3": -0.6615343348385279
+            }
+          }
+        },
+        "bases": {
+          "none": {
+            "dipole_cv": 0.6821063385444857,
+            "petrov_skew": 0.9165505897020472,
+            "J3": 0.9938830422315995
+          },
+          "[1]": {
+            "dipole_cv": 0.0930261582575646,
+            "petrov_skew": 0.4601421585014843,
+            "J3": 0.7025652590924478
+          },
+          "[1,tau_vol]": {
+            "dipole_cv": 0.10239460675143607,
+            "petrov_skew": 0.26180935003719363,
+            "J3": 0.43501962291098073
+          },
+          "[1,tau_vol,u_rad]": {
+            "dipole_cv": 0.10895207815541832,
+            "petrov_skew": -0.21706288459541473,
+            "J3": -0.3653549271942075
+          },
+          "parity_full": {
+            "dipole_cv": 0.11033940252684254,
+            "petrov_skew": -0.23756815701067346,
+            "J3": -0.39762638983611026
+          }
+        },
+        "axis": {
+          "none": {
+            "v3_axis": 0.05844012981345859,
+            "v4_axis": 0.035893894712377195,
+            "v4_gt_v3": false
+          },
+          "[1]": {
+            "v3_axis": 0.06656594488523218,
+            "v4_axis": 0.022715446325596206,
+            "v4_gt_v3": false
+          },
+          "[1,tau_vol]": {
+            "v3_axis": 0.01018805696083471,
+            "v4_axis": 0.8567366152057772,
+            "v4_gt_v3": true
+          },
+          "[1,tau_vol,u_rad]": {
+            "v3_axis": 0.8562779097842885,
+            "v4_axis": 0.011616552753483078,
+            "v4_gt_v3": false
+          },
+          "parity_full": {
+            "v3_axis": 0.8555860393263711,
+            "v4_axis": 0.004624567536738762,
+            "v4_gt_v3": false
+          }
+        },
+        "feature_sec": 4.900356500000271
+      }
+    ]
+  },
+  "bombelli_scaling": {
+    "source_scope": "verified V7_jac_parity Mink flat dipole_cv from Exp 09-12b; non-V7 Exp 06-08 families audited but excluded from this V7 fit",
+    "rows": [
+      {
+        "experiment": "Exp 09",
+        "n": 10000,
+        "flat_dipole_cv": 0.041638086447447535,
+        "field": "subexperiment_C/group_stats/Mink/dipole_cv"
+      },
+      {
+        "experiment": "Exp 10",
+        "n": 2000,
+        "flat_dipole_cv": 0.07633503243683253,
+        "field": "subexperiment_C/scaling/by_n/flat_dipole_cv"
+      },
+      {
+        "experiment": "Exp 10",
+        "n": 5000,
+        "flat_dipole_cv": 0.04814578306094515,
+        "field": "subexperiment_C/scaling/by_n/flat_dipole_cv"
+      },
+      {
+        "experiment": "Exp 10",
+        "n": 10000,
+        "flat_dipole_cv": 0.03194779830925597,
+        "field": "subexperiment_C/scaling/by_n/flat_dipole_cv"
+      },
+      {
+        "experiment": "Exp 10",
+        "n": 15000,
+        "flat_dipole_cv": 0.02798055083204586,
+        "field": "subexperiment_C/scaling/by_n/flat_dipole_cv"
+      },
+      {
+        "experiment": "Exp 10",
+        "n": 20000,
+        "flat_dipole_cv": 0.026678375322936314,
+        "field": "subexperiment_C/scaling/by_n/flat_dipole_cv"
+      },
+      {
+        "experiment": "Exp 11",
+        "n": 15000,
+        "flat_dipole_cv": 0.029042112526123893,
+        "field": "subexperiment_C/group_stats/Mink/dipole_cv"
+      },
+      {
+        "experiment": "Exp 12A",
+        "n": 15000,
+        "flat_dipole_cv": 0.03232121362165712,
+        "field": "moduleA/group_stats/Mink/dipole_cv"
+      },
+      {
+        "experiment": "Exp 12D",
+        "n": 10000,
+        "flat_dipole_cv": 0.04573259026434026,
+        "field": "moduleD/baseline_stats/Mink/v7_050_dipole_cv"
+      },
+      {
+        "experiment": "Exp 12b",
+        "n": 15000,
+        "flat_dipole_cv": 0.028697460567989642,
+        "field": "task2B/mink/features/dipole_cv"
+      }
+    ],
+    "fit": {
+      "p": 0.46190142744619483,
+      "prefactor": 2.58902574231875,
+      "r2": 0.8976833938780037,
+      "p_ci95": [
+        0.39938660521453384,
+        0.7744573650309479
+      ]
+    },
+    "fit_alpha": 0.46190142744619483,
+    "fit_c": 2.58902574231875,
+    "fit_r2": 0.8976833938780037,
+    "eta_jac_linear": 0.9068501502492723,
+    "h0": 0.01,
+    "target_snr": 3.0,
+    "signal_response": 0.009068501502492722,
+    "target_noise": 0.0030228338341642407,
+    "single_diamond_N_req": 2234796.5745365354,
+    "representative_ensemble_K": 8,
+    "ensemble_N_per_diamond": 235320.2518582125,
+    "ensemble_total_elements": 1882562.0148657,
+    "ensemble_formula": "N_required(K)=K*[3*c/(eta*h0*sqrt(K))]^(1/alpha)",
+    "bombelli_thickness_benchmark": 100000000.0
+  },
+  "linear_unbiased_I3": {
+    "definition": "E[I3]-E[I3]_flat; linear numerator with no denominator",
+    "exp12_kasner": {
+      "ppWave_C": {
+        "estimate": 0.0007570224281156668,
+        "ci95": [
+          0.0002306852440900254,
+          0.001458502777476185
+        ],
+        "group_mean": 0.0007579219686342821,
+        "flat_mean": 8.995405186153053e-07,
+        "n_boot": 2000
+      },
+      "KasnerI_u4": {
+        "estimate": -0.00016054226081865355,
+        "ci95": [
+          -0.0005161884777601594,
+          0.000213430104148687
+        ],
+        "group_mean": -0.00015964272030003824,
+        "flat_mean": 8.995405186153053e-07,
+        "n_boot": 2000
+      },
+      "KasnerI_u2": {
+        "estimate": -0.0007131686697569224,
+        "ci95": [
+          -0.0009656256464376762,
+          -0.00048308274719682565
+        ],
+        "group_mean": -0.0007122691292383071,
+        "flat_mean": 8.995405186153053e-07,
+        "n_boot": 2000
+      },
+      "KasnerD_u1": {
+        "estimate": -0.0011080318530376787,
+        "ci95": [
+          -0.0014491458539971785,
+          -0.0007809463003918994
+        ],
+        "group_mean": -0.0011071323125190634,
+        "flat_mean": 8.995405186153053e-07,
+        "n_boot": 2000
+      }
+    },
+    "exp12_schwarzschild": {
+      "r4.00": {
+        "estimate": -0.00016205316012760164,
+        "ci95": [
+          -0.0002766261585158898,
+          -3.7687017661873456e-05
+        ],
+        "group_mean": -0.00016115361960898633,
+        "flat_mean": 8.995405186153053e-07,
+        "n_boot": 2000
+      },
+      "r4.30": {
+        "estimate": -0.00014551055073839985,
+        "ci95": [
+          -0.0002355954948225288,
+          -6.0544073113105605e-05
+        ],
+        "group_mean": -0.00014461101021978455,
+        "flat_mean": 8.995405186153053e-07,
+        "n_boot": 2000
+      },
+      "r4.65": {
+        "estimate": -0.00011314681427981007,
+        "ci95": [
+          -0.0002479511564036465,
+          -1.200262181485875e-05
+        ],
+        "group_mean": -0.00011224727376119477,
+        "flat_mean": 8.995405186153053e-07,
+        "n_boot": 2000
+      },
+      "r5.05": {
+        "estimate": -9.993958763497675e-05,
+        "ci95": [
+          -0.00018227352317000455,
+          -3.145079183870969e-05
+        ],
+        "group_mean": -9.904004711636144e-05,
+        "flat_mean": 8.995405186153053e-07,
+        "n_boot": 2000
+      },
+      "r5.50": {
+        "estimate": -7.543994199473369e-05,
+        "ci95": [
+          -0.00013741402226019207,
+          -1.7963164900650664e-05
+        ],
+        "group_mean": -7.454040147611838e-05,
+        "flat_mean": 8.995405186153053e-07,
+        "n_boot": 2000
+      }
+    },
+    "exp12b_schwarzschild": {
+      "r4.0": {
+        "estimate": -0.0002988617152223991,
+        "ci95": [
+          -0.0005020865764572776,
+          -0.00010860275978241953
+        ],
+        "group_mean": -0.0003151316048325631,
+        "flat_mean": -1.626988961016401e-05,
+        "n_boot": 2000
+      },
+      "r4.7": {
+        "estimate": 1.4329335658701593e-05,
+        "ci95": [
+          -4.878684394383945e-05,
+          7.516782676042666e-05
+        ],
+        "group_mean": -1.9405539514624173e-06,
+        "flat_mean": -1.626988961016401e-05,
+        "n_boot": 2000
+      },
+      "r5.6": {
+        "estimate": 3.434604827977216e-05,
+        "ci95": [
+          -1.2453089791463982e-05,
+          8.60845808325172e-05
+        ],
+        "group_mean": 1.8076158669608147e-05,
+        "flat_mean": -1.626988961016401e-05,
+        "n_boot": 2000
+      },
+      "r6.8": {
+        "estimate": 6.164602116684666e-05,
+        "ci95": [
+          -2.892652745227619e-05,
+          0.00018733394501373383
+        ],
+        "group_mean": 4.537613155668265e-05,
+        "flat_mean": -1.626988961016401e-05,
+        "n_boot": 2000
+      }
+    },
+    "n_boot": 2000
+  },
+  "referee_extension": {
+    "base_elapsed_sec": 3774.346522900047,
+    "wall_sec_current_run": 49.75849040000139,
+    "recorded_extension_sec": 1595.7748057000008,
+    "flat_sample_elapsed_sec": 15.17195250000077,
+    "strong_sample_elapsed_sec": 1441.7580159999998,
+    "ablation_elapsed_sec": 138.84483720000026,
+    "peak_gpu_memory_gb": 1.8314905166625977,
+    "flat_records": 4,
+    "strong_records": 20,
+    "preserved_tasks": [
+      "task1",
+      "task1_extra",
+      "task2B",
+      "task2B_analysis"
+    ],
+    "statistical_rule": "R2 is null for fewer than three valid regression points"
   }
 }

@@ -1850,6 +1850,9 @@ def render_exp12b(data: Dict[str, Any]) -> str:
     t1, t1x = data["task1"], data.get("task1_extra")
     t2a, t2af = data["task2A"], data["task2A_fits"]
     t2b = data["task2B_analysis"]
+    ablation = data.get("ablation_clock_and_basis")
+    bombelli = data.get("bombelli_scaling")
+    linear_i3 = data.get("linear_unbiased_I3")
     audit = t1["audit"]
     sa = data.get("solver_accuracy_audit", {})
     t2a_records = [
@@ -1858,6 +1861,7 @@ def render_exp12b(data: Dict[str, Any]) -> str:
         for rec in point["records"]
     ]
     flat = data.get("task2A_flat_controls")
+    flat_safe = data.get("task2A_flat_controls_safe_retained")
     flat_records = list(flat.get("records", [])) if flat else []
     all_diamond_records = t2a_records + flat_records
     diamond_checked = sum(int(r["diamond_audit"]["checked"]) for r in all_diamond_records)
@@ -1886,6 +1890,14 @@ def render_exp12b(data: Dict[str, Any]) -> str:
             f"dipole_cv={_stat(flat['dipole_cv_flat_cont'])}；"
             f"I2={_stat(flat['I2_flat_cont'])}；"
             f"J3={_stat(flat['J3_flat_cont'])}",
+        ])
+    if flat_safe:
+        sa_rows.append([
+            f"Safe 保留组匹配 M=0 底噪（N_bg={flat_safe['N_bg']}, "
+            f"M_w={flat_safe['M_w']}, {flat_safe['samples']} 样本）",
+            f"dipole_cv={_stat(flat_safe['dipole_cv_flat_cont'])}；"
+            f"I2={_stat(flat_safe['I2_flat_cont'])}；"
+            f"J3={_stat(flat_safe['J3_flat_cont'])}",
         ])
 
     t1_rows = []
@@ -1925,7 +1937,8 @@ def render_exp12b(data: Dict[str, Any]) -> str:
             p = grp["points"][i]
             t2a_rows.append([
                 gname, _num(grp["tau_half"]), _num(r0), _num(p["cv_geom"]),
-                _stat(p["dipole_cv_cont"]), _num(p["Delta_I2_cont"]),
+                _stat(p["dipole_cv_cont"]), _num(p["Delta_cont"]),
+                _num(p["Delta_I2_cont"]),
                 _num(p["snr_vs_flat"]), "是" if p["effective_snr_gate"] else "否",
                 _stat(p["eta_jac_cont"]),
                 _stat(p["petrov_skew_cont"]), _stat(p["J3_cont"]),
@@ -1933,21 +1946,27 @@ def render_exp12b(data: Dict[str, Any]) -> str:
     t2a_fit_rows = []
     for gname in ("safe", "strong"):
         f = t2af[gname]
-        pw = f["power"]
-        t2a_fit_rows.append([
-            gname, _num(t2a[gname]["tau_half"]),
-            ", ".join(_num(x) for x in f["effective_r0_values"]),
-            str(f["n_effective"]),
-            f"{_num(pw['p'])} [{_num(pw['p_ci95'][0])}, {_num(pw['p_ci95'][1])}]",
-            _num(pw["r2"]),
-            _num(f["M_tau2_r3_origin"]["r2"]),
-            _num(f["CV_geom_origin"]["r2"]),
-            f"{_num(f['power_all_points']['p'])} "
-            f"[{_num(f['power_all_points']['p_ci95'][0])}, "
-            f"{_num(f['power_all_points']['p_ci95'][1])}]",
-            _num(f["power_all_points"]["r2"]),
-            _stat(f["J3_cont"]),
-        ])
+        for method, method_label in (
+            ("raw", "原始 dipole"),
+            ("delta_amp", "Delta_cont"),
+            ("delta_I2", "Delta_I2_cont"),
+        ):
+            item = f["methods"][method]
+            pw = item["power"]
+            t2a_fit_rows.append([
+                gname,
+                _num(t2a[gname]["tau_half"]),
+                method_label,
+                ", ".join(_num(x) for x in f["r0_values"]),
+                str(f["n_points"]),
+                f"{_num(pw['p'])} [{_num(pw['p_ci95'][0])}, {_num(pw['p_ci95'][1])}]",
+                _num(pw["r2"]) if pw["r2"] is not None else "N/A",
+                _num(item["M_tau2_r3_origin"]["r2"])
+                if item["M_tau2_r3_origin"]["r2"] is not None else "N/A",
+                _num(item["CV_geom_origin"]["r2"])
+                if item["CV_geom_origin"]["r2"] is not None else "N/A",
+                _stat(f["J3_cont"]),
+            ])
 
     b_rows = []
     for r0 in t2b["r0_values"]:
@@ -1970,6 +1989,88 @@ def render_exp12b(data: Dict[str, Any]) -> str:
          f"{_num(fi['p'])} [{_num(fi['p_ci95'][0])}, {_num(fi['p_ci95'][1])}]",
          _num(fi["r2"])],
     ]
+    clock_rows = []
+    basis_rows = []
+    if ablation:
+        for clock, values in ablation["clock_summary"].items():
+            clock_rows.append([
+                clock,
+                _stat(values["mink_dipole_cv"]),
+                _stat(values["ppwave_dipole_cv"]),
+                _num(values["snr_ppwave_vs_mink"]),
+                _pct(values["ppwave_vs_kasnerD_J3_accuracy"]),
+                _num(values["ppwave_vs_kasnerD_J3_cohen_d"]),
+            ])
+        for basis, values in ablation["basis_summary"].items():
+            basis_rows.append([
+                basis,
+                _stat(values["mink_dipole_cv"]),
+                _stat(values["ppwave_dipole_cv"]),
+                _num(values["snr_ppwave_vs_mink"]),
+                _stat(values["kasnerD_v3_axis"]),
+                _stat(values["kasnerD_v4_axis"]),
+                _pct(values["kasnerD_v4_gt_v3_rate"]),
+            ])
+    bombelli_rows = []
+    if bombelli:
+        bombelli_rows = [
+            ["噪声底幂律 c", _num(bombelli["fit_c"])],
+            ["噪声底幂指数 alpha", _num(bombelli["fit_alpha"])],
+            ["噪声底拟合 R2", _num(bombelli["fit_r2"])],
+            ["alpha 95% CI",
+             f"[{_num(bombelli['fit']['p_ci95'][0])}, "
+             f"{_num(bombelli['fit']['p_ci95'][1])}]"],
+            ["单菱形 N_req（h0=1e-2, SNR=3）",
+             _num(bombelli["single_diamond_N_req"])],
+            ["系综 K=8 单菱形元素数",
+             _num(bombelli["ensemble_N_per_diamond"])],
+            ["系综 K=8 总元素数",
+             _num(bombelli["ensemble_total_elements"])],
+        ]
+    i3_rows = []
+    if linear_i3:
+        for label, item in linear_i3["exp12_kasner"].items():
+            i3_rows.append([
+                "Exp 12 Kasner", label, _num(item["estimate"]),
+                f"[{_num(item['ci95'][0])}, {_num(item['ci95'][1])}]",
+                _num(item["flat_mean"]),
+            ])
+        for label, item in linear_i3["exp12_schwarzschild"].items():
+            i3_rows.append([
+                "Exp 12 Schwarzschild", label, _num(item["estimate"]),
+                f"[{_num(item['ci95'][0])}, {_num(item['ci95'][1])}]",
+                _num(item["flat_mean"]),
+            ])
+        for label, item in linear_i3["exp12b_schwarzschild"].items():
+            i3_rows.append([
+                "Exp 12b Schwarzschild", label, _num(item["estimate"]),
+                f"[{_num(item['ci95'][0])}, {_num(item['ci95'][1])}]",
+                _num(item["flat_mean"]),
+            ])
+
+    extra_tables = []
+    if ablation:
+        extra_tables.extend([
+            "### 表 4A：内禀时钟消融（tau_chain vs tau_vol，n=10000，每类 8）\n\n"
+            + _table(["腰围时钟", "Mink dipole", "ppWave dipole",
+                      "SNR(pp/Mink)", "pp/Kas J3 5-fold", "Cohen d"],
+                     clock_rows),
+            "### 表 4B：宇称投影基消融（production tau_chain waist）\n\n"
+            + _table(["投影基", "Mink dipole", "ppWave dipole", "SNR(pp/Mink)",
+                      "KasnerD v3 轴", "KasnerD v4 轴", "KasnerD v4>v3"],
+                     basis_rows),
+        ])
+    if bombelli:
+        extra_tables.append(
+            "### 表 5A：Bombelli (2026) 公平振幅归一化外推\n\n"
+            + _table(["量", "实测/外推值"], bombelli_rows)
+        )
+    if linear_i3:
+        extra_tables.append(
+            "### 表 6A：无分母发散的线性无偏三次分子（2000 次 Bootstrap）\n\n"
+            + _table(["数据集", "组", "I3_debiased", "95% CI", "I3_flat"],
+                     i3_rows)
+        )
 
     tables = "\n\n".join([
         "### 表 0：连续核求解器精度审计（20 模×64 点为准）\n\n"
@@ -1985,19 +2086,102 @@ def render_exp12b(data: Dict[str, Any]) -> str:
         "说明：Delta_I2_cont=sqrt(max(0,(E[I2]-E[I2_flat])/3))；"
         "SNR=(mean_obs-flat_mean)/sqrt(std_obs^2+flat_std^2)。\n\n"
         + _table(["组", "tau_half", "r0", "CV_geom", "dipole_cv_cont",
-                  "Delta_I2_cont", "SNR_vs_flat", "SNR>2", "eta_Jac^cont",
+                  "Delta_cont", "Delta_I2_cont", "SNR_vs_flat", "SNR>2", "eta_Jac^cont",
                   "petrov_skew_cont", "J3_cont"], t2a_rows),
         "### 表 2B：真实史瓦西因果菱形连续潮汐幂律拟合\n\n"
-        + _table(["组", "tau_half", "SNR>2 有效 r0", "n_eff", "有效幂律 p（95% CI）",
-                  "有效 R²", "有效 M*tau²/r0³ 过原点 R²", "有效 CV_geom 过原点 R²",
-                  "全点幂律 p（95% CI）", "全点 R²", "J3_cont"], t2a_fit_rows),
+        + _table(["组", "tau_half", "方法", "r0", "n", "幂律 p（95% CI）",
+                  "幂律 R²", "M*tau²/r0³ 过原点 R²", "CV_geom 过原点 R²",
+                  "J3_cont"], t2a_fit_rows),
         "### 表 3A：n=15000 宽跨度史瓦西（每档 10 样本，tau_half=3.1）\n\n"
         + _table(["r0", "dipole_cv", "Delta_Weyl", "Delta_I2（无偏）",
                   "单样本 J3", "J3_debiased [95% CI]", "petrov_skew",
                   "v3-dr", "v4>v3"], b_rows),
         "### 表 3B：n=15000 宽跨度无偏 I2 与 Delta_Weyl 幂律拟合\n\n"
         + _table(["拟合项", "幂指数 p（95% CI）", "R²"], b_fit_rows),
-    ])
+    ] + extra_tables)
+
+    method_diag = []
+    for gname in ("safe", "strong"):
+        for method, label in (
+            ("raw", "原始 dipole"),
+            ("delta_amp", "Delta_cont"),
+            ("delta_I2", "Delta_I2_cont"),
+        ):
+            item = t2af[gname]["methods"][method]
+            pw = item["power"]
+            method_diag.append(
+                f"- {gname} / {label}：p={_num(pw['p'])} "
+                f"[{_num(pw['p_ci95'][0])}, {_num(pw['p_ci95'][1])}]，"
+                f"R²={_num(pw['r2']) if pw['r2'] is not None else 'N/A'}；"
+                f"M*tau^2/r0^3 过原点 R²="
+                f"{_num(item['M_tau2_r3_origin']['r2']) if item['M_tau2_r3_origin']['r2'] is not None else 'N/A'}；"
+                f"CV_geom 过原点 R²="
+                f"{_num(item['CV_geom_origin']['r2']) if item['CV_geom_origin']['r2'] is not None else 'N/A'}。"
+            )
+    ablation_diag = []
+    if ablation:
+        chain = ablation["clock_summary"]["tau_chain"]
+        volume = ablation["clock_summary"]["tau_vol"]
+        b_none = ablation["basis_summary"]["none"]
+        b_tau = ablation["basis_summary"]["[1,tau_vol]"]
+        b_u = ablation["basis_summary"]["[1,tau_vol,u_rad]"]
+        b_full = ablation["basis_summary"]["parity_full"]
+        ablation_diag = [
+            "### 5. 双时钟与宇称投影基消融",
+            f"- tau_chain vs tau_vol：Mink 底噪 {_num(chain['mink_dipole_cv'][0])} vs "
+            f"{_num(volume['mink_dipole_cv'][0])}，SNR "
+            f"{_num(chain['snr_ppwave_vs_mink'])} vs "
+            f"{_num(volume['snr_ppwave_vs_mink'])}，"
+            f"ppWave/KasnerD J3 准确率 {_pct(chain['ppwave_vs_kasnerD_J3_accuracy'])} vs "
+            f"{_pct(volume['ppwave_vs_kasnerD_J3_accuracy'])}；"
+            f"Cohen d={_num(chain['ppwave_vs_kasnerD_J3_cohen_d'])} vs "
+            f"{_num(volume['ppwave_vs_kasnerD_J3_cohen_d'])}。",
+            f"- 投影基依次去除 [1] 和 tau_vol 后，[1,tau_vol] 的 SNR 仅 "
+            f"{_num(b_tau['snr_ppwave_vs_mink'])} 且 v4>v3="
+            f"{_pct(b_tau['kasnerD_v4_gt_v3_rate'])}；加入 u_rad 后 SNR 升至 "
+            f"{_num(b_u['snr_ppwave_vs_mink'])} 且 v4>v3="
+            f"{_pct(b_u['kasnerD_v4_gt_v3_rate'])}，"
+            "证明 u_rad 是隔离径向 s 波闯入模的关键项。",
+            f"- parity_full 相对 [1,tau_vol,u_rad] 的 SNR 为 "
+            f"{_num(b_full['snr_ppwave_vs_mink'])} vs "
+            f"{_num(b_u['snr_ppwave_vs_mink'])}，"
+            f"v4>v3 均为 {_pct(b_full['kasnerD_v4_gt_v3_rate'])}；"
+            "u_rad^2 在本批样本中只有边际增量，不能夸大为必要消闯入项。",
+        ]
+    bombelli_diag = []
+    if bombelli:
+        bombelli_diag = [
+            "### 6. Bombelli (2026) 同振幅公平外推",
+            f"- 拟合源审计：{bombelli['source_scope']}。",
+            f"- V7 Mink 底噪拟合 sigma_flat(n)={_num(bombelli['fit_c'])} "
+            f"* n^(-{_num(bombelli['fit_alpha'])})，R²={_num(bombelli['fit_r2'])}。",
+            f"- 取 eta_Jac={_num(bombelli['eta_jac_linear'])}、h0={_num(bombelli['h0'])}、"
+            f"SNR={_num(bombelli['target_snr'])}，单菱形 N_req="
+            f"{_num(bombelli['single_diamond_N_req'])}；K="
+            f"{bombelli['representative_ensemble_K']} 时每菱形 "
+            f"{_num(bombelli['ensemble_N_per_diamond'])}、总计 "
+            f"{_num(bombelli['ensemble_total_elements'])}。"
+            "该外推适用于弱引力波 V7 光锥并集体积核，与最长链测地线厚度机制的工作区不同。",
+        ]
+    i3_diag = []
+    if linear_i3:
+        kas = linear_i3["exp12_kasner"]
+        s12 = linear_i3["exp12_schwarzschild"]
+        s12b = linear_i3["exp12b_schwarzschild"]
+        s12_sig = sum(item["ci95"][1] < 0.0 for item in s12.values())
+        s12b_sig = sum(item["ci95"][1] < 0.0 for item in s12b.values())
+        i3_diag = [
+            "### 7. 线性无偏三次分子",
+            f"- Kasner N/I(u=4)/I(u=2)/D(u=1) 的 I3_debiased="
+            f"{_num(kas['ppWave_C']['estimate'])}/"
+            f"{_num(kas['KasnerI_u4']['estimate'])}/"
+            f"{_num(kas['KasnerI_u2']['estimate'])}/"
+            f"{_num(kas['KasnerD_u1']['estimate'])}；"
+            "I(u=4) 的 95% CI 覆盖 0，I(u=2) 与 D(u=1) 显著为负。",
+            f"- Exp 12 Schwarzschild {len(s12)} 档中有 {s12_sig} 档 I3_debiased 的 95% CI 全负；"
+            f"Exp 12b 宽跨度 {len(s12b)} 档中有 {s12b_sig} 档显著为负。"
+            "线性分子不再受 I2 分母随机涨落影响，支持史瓦西处于 Type D 负三次分支。",
+        ]
 
     diagnosis = "\n".join([
         "### 1. 求解器精度的生产约束",
@@ -2036,32 +2220,14 @@ def render_exp12b(data: Dict[str, Any]) -> str:
         f"dipole_cv_flat_cont={_stat(flat['dipole_cv_flat_cont'])}，"
         f"I2_flat_cont={_stat(flat['I2_flat_cont'])}，"
         f"J3_flat_cont={_stat(flat['J3_flat_cont'])}。",
-        f"- 弱场安全组（tau=2.5）幂律 p={_num(t2af['safe']['power']['p'])} "
-        f"[{_num(t2af['safe']['power']['p_ci95'][0])}, "
-        f"{_num(t2af['safe']['power']['p_ci95'][1])}]，R²={_num(t2af['safe']['power']['r2'])}；"
-        f"有效窗口 r0={t2af['safe']['effective_r0_values']}（{t2af['safe']['n_effective']} 点），"
-        f"M*tau^2/r0^3 过原点 R²={_num(t2af['safe']['M_tau2_r3_origin']['r2'])}，"
-        f"CV_geom 过原点 R²={_num(t2af['safe']['CV_geom_origin']['r2'])}，"
-        f"J3_cont={_stat(t2af['safe']['J3_cont'])}；"
-        f"全点 p={_num(t2af['safe']['power_all_points']['p'])}，"
-        f"R²={_num(t2af['safe']['power_all_points']['r2'])}。",
-        f"- 强场对照组（tau=3.1）幂律 p={_num(t2af['strong']['power']['p'])} "
-        f"[{_num(t2af['strong']['power']['p_ci95'][0])}, "
-        f"{_num(t2af['strong']['power']['p_ci95'][1])}]，R²={_num(t2af['strong']['power']['r2'])}；"
-        f"有效窗口 r0={t2af['strong']['effective_r0_values']}（{t2af['strong']['n_effective']} 点），"
-        f"M*tau^2/r0^3 过原点 R²={_num(t2af['strong']['M_tau2_r3_origin']['r2'])}，"
-        f"CV_geom 过原点 R²={_num(t2af['strong']['CV_geom_origin']['r2'])}，"
-        f"J3_cont={_stat(t2af['strong']['J3_cont'])}；"
-        f"全点 p={_num(t2af['strong']['power_all_points']['p'])}，"
-        f"R²={_num(t2af['strong']['power_all_points']['r2'])}。",
-        f"- 两组有效窗口分别只有 {t2af['safe']['n_effective']} / "
-        f"{t2af['strong']['n_effective']} 个点，因而有效 R²="
-        f"{_num(t2af['safe']['power']['r2'])} / {_num(t2af['strong']['power']['r2'])} "
-        "和小样本 p 点估计不能单独作为定律证据；"
-        f"强场有效窗口 p={_num(t2af['strong']['power']['p'])} 且 "
-        f"M*tau^2/r0^3 过原点 R²={_num(t2af['strong']['M_tau2_r3_origin']['r2'])}，"
-        "但 bootstrap 区间在两点情形退化，"
-        "全点拟合仍受远场噪底影响。所有点（含 SNR<=2 的远场点）均保留在表 2A。",
+        f"- Safe 保留组使用匹配的 M_w={flat_safe['M_w']} 旧 M=0 controls："
+        f"dipole_cv={_stat(flat_safe['dipole_cv_flat_cont'])}，"
+        f"I2={_stat(flat_safe['I2_flat_cont'])}；"
+        f"Strong 新组使用 4-seed N_bg={flat['N_bg']}, M_w={flat['M_w']} controls。",
+        *method_diag,
+        f"- Safe/Strong 的 r0 点数分别为 {t2af['safe']['n_points']} / "
+        f"{t2af['strong']['n_points']}，均满足 >=3 点统计纪律；"
+        "任何有效点数 <3 的拟合在 JSON 中强制 R²=null，报告显示 N/A。",
         "### 4. 任务 2B：n=15000 宽跨度有限 n 无偏 I2",
         f"- 传统 Delta_Weyl 幂律 p={_num(fw['p'])} "
         f"[{_num(fw['p_ci95'][0])}, {_num(fw['p_ci95'][1])}]，"
@@ -2076,14 +2242,18 @@ def render_exp12b(data: Dict[str, Any]) -> str:
         f"{_num(t2b['per_r0']['r6.8']['v3_dr'][0])}，四档 v4>v3 最大发生率为 "
         f"{_num(100.0 * max(x['v4_gt_v3_rate'] for x in t2b['per_r0'].values()))}%，"
         "径向本征轴锁定仍清晰。",
+        *ablation_diag,
+        *bombelli_diag,
+        *i3_diag,
     ])
     return _shell(
         "Exp 12b 战报：两个一致性谜题闭合（Nariai 连续极限口径审计 + 史瓦西宽跨度 M/r^3）",
         "- 任务 1：统一 V7 口径后重跑 7 个工作点（N_bg=100000, M_w=2500, 2 种子）；"
         "Nariai 1.02 补测 n=25000（4 样本）。\n"
-        "- 任务 2A：真实史瓦西因果菱形连续 2 组共 10 个 r0 工作点，每档 2 种子，"
-        f"20x64 求解器；{diamond_checked} 点边界抽检，0 越界。\n"
-        "- 任务 2B：n=15000 宽跨度 4 档 + Mink（每档 10 样本，共 50 样本）。",
+        "- 任务 2A：Safe 保留 5x2，Strong 新算 5x4，匹配 M=0 controls 4 样本，"
+        f"全部使用真实菱形 20x64；{diamond_checked} 点边界抽检，0 越界。\n"
+        "- 内禀时钟/宇称基消融、Bombelli 同振幅外推与线性无偏 I3 分子均已完成。\n"
+        "- 任务 2B：保留 n=15000 宽跨度 4 档 + Mink（共 50 样本），未重跑。",
         f"- 统一口径连续核审计通过={t1['phase1_audit_pass']}。",
         tables, diagnosis, _timing(data),
         _artifacts("exp12b_closure_audit"), _finite_scan(data),

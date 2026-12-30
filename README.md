@@ -3,7 +3,7 @@
 CausetKernel is a reproducible research repository for coordinate-free curvature, electric-Weyl tidal spectroscopy, and discrete Petrov classification in four-dimensional causal sets. The central operator reads only the Boolean causal matrix \(D\), constructs a permutation-invariant light-cone union-Jaccard kernel, removes the low-order time/radius parity subspace, and extracts a three-dimensional spectral signature in double precision.
 
 Version: v1.0.0  
-Author: Chenxu Liang (Independent Researcher)
+Author: Chenxu Liang (Independent Researcher), ORCID: 0009-0001-6645-8829
 
 ## Core findings
 
@@ -18,16 +18,23 @@ Author: Chenxu Liang (Independent Researcher)
 | Kasner Type N versus Type D blind accuracy | 96.88% | Exp 12 |
 | Kasner Type I(u=4) versus Type D blind accuracy | 81.25% | Exp 12 |
 | Unified Nariai continuum dipole CV | 0.1819 +/- 0.001811 | Exp 12b |
-| Task 2A M=0 continuum dipole floor | 0.01224 +/- 0.003753 | Exp 12b |
-| Task 2A Safe all-point power fit | p=1.03, R²=0.7230 | Exp 12b |
-| Task 2A Strong SNR>2 window (2 radii) | p=3.144, Mτ²/r₀³ origin R²=0.9981 | Exp 12b |
+| Task 1 Minkowski continuum dipole floor | 0.009136 +/- 0.002998 | Exp 12b |
+| Task 2A M=0 continuum dipole floor (4 seeds, M_w=4000) | 0.009322 +/- 0.001285 | Exp 12b |
+| Task 2A Safe retained 5-point raw fit | p=1.03 [0.4247, 1.568], R^2=0.7230 | Exp 12b |
+| Task 2A Safe retained denoised Delta_I2 fit | p=1.819 [0.8403, 2.965], R^2=0.7970 | Exp 12b |
+| Task 2A Strong 5-point raw fit | p=2.543 [1.531, 3.297], R^2=0.9217 | Exp 12b |
+| Task 2A Strong amplitude-denoised fit | p=2.825 [1.584, 3.756], R^2=0.9241 | Exp 12b |
+| Task 2A Strong Delta_I2 fit | p=2.715 [1.468, 3.566], R^2=0.9118 | Exp 12b |
+| Waist-clock ablation, pp-wave/Mink SNR (chain/volume) | 4.033 / 4.006 | Exp 12b |
+| Basis ablation, Kasner-D v4>v3 (without/with u_rad) | 100% / 0% | Exp 12b |
+| Bombelli weak-wave V7 budget (h0=0.01, SNR=3) | 2.235e6 single; 1.883e6 for K=8 | Exp 12b |
 | Wide finite-n Delta_I2 exponent, 95% CI | 1.605 [0.4033, 4.209] | Exp 12b |
 | pp-wave boost Doppler log slope | 2.025 (theory 2), R² 0.9829 | Exp 12 |
 | Conformal orthogonal decoding | R²(alpha)=0.9020, R²(Omega_W)=0.7441 | Exp 12 |
 | pp-wave versus Kasner D, V7 blind accuracy | 91.67% | Exp 12 |
 | Minkowski versus Schwarzschild, V7 blind accuracy | 75.00% | Exp 12 |
 
-The results include negative and limiting findings. The unified continuum kernel does not establish a universal constant eta_Jac or a robust origin-forced M/r³ law. The low-noise Strong window is compatible with the expected cubic scaling, but it contains only two radii and its saturated R² is not independent evidence. All points, including those below SNR>2, remain in the report tables. The detailed statistics, runtimes, and physical diagnostics are maintained under reports/.
+The results include negative and limiting findings. The first-order RNC relation is written as Delta_Weyl ~ eta_Jac(M) CV_geom, with global fit eta_Jac=0.9069 and R^2=0.9846; the continuum audit resolves a mild spacetime dependence, so eta_Jac(M) is not a strict universal scalar. The four-seed Strong Schwarzschild protocol uses five radii and four M=0 controls. Raw, amplitude-denoised, and unbiased-I2 exponents all have 95% intervals covering three, but the intervals remain wide enough that the continuum audit is compatibility evidence rather than a precision measurement. All points, including those below SNR=2, remain in the report tables. The detailed statistics, runtimes, and physical diagnostics are maintained under reports/.
 
 ## Publication figures
 
@@ -57,7 +64,7 @@ All five figures are generated directly from finalized JSON by scripts/make_pape
 
 The manuscript source is paper/main.tex with bibliography paper/references.bib and generated numeric macros paper/verified_values.tex. The arXiv/Overleaf source bundle is paper/arxiv_submission.tar.gz.
 
-All quantitative macros and table rows are generated from the finalized results/**/summary.json files by scripts/verify_paper_numbers.py. The current verification report is reports/paper_verification_report.md and covers 117 numeric macros plus braces, environments, citations, labels, cross-references, and figure paths.
+All quantitative macros and table rows are generated from the finalized results/**/summary.json files by scripts/verify_paper_numbers.py. The current verification report is reports/paper_verification_report.md and covers generated numeric macros and table rows plus pure-ASCII, wide-table, BibTeX, path-compliance, brace, environment, citation, label, cross-reference, and figure checks.
 
 The current execution environment has no pdflatex, xelatex, latexmk, bibtex, or tectonic. Therefore paper/main.pdf is not present and no PDF compilation status is claimed. The source bundle can be compiled in Overleaf or in a local TeX installation with:
 
@@ -72,6 +79,7 @@ Run from the repository root in PowerShell. Replace <causet-python> with the pat
 
     $env:PYTHONPATH = (Get-Location).Path
     & "<causet-python>" -u experiments\exp12b_closure_audit.py
+    & "<causet-python>" -u scripts\exp12b_referee_extensions.py
     & "<causet-python>" -u scripts\generate_reports.py --experiment exp12b
     & "<causet-python>" -u scripts\make_paper_figures.py
     & "<causet-python>" -u scripts\verify_paper_numbers.py --refresh

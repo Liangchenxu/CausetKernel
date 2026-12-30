@@ -326,6 +326,12 @@ def make_fig3(e11: Dict[str, Any], e12: Dict[str, Any],
         ax_l.errorbar(xs, ys, yerr=es, fmt=marker + "-", ms=5.5, lw=1.0, capsize=2.5,
                       color=color, ecolor=color,
                       label=rf"continuum, $\tau_{{\rm half}}={grp['tau_half']:.1f}$")
+        ys_den = np.array([p["Delta_I2_cont"] for p in grp["points"]], dtype=float)
+        positive = ys_den > 0.0
+        if positive.any():
+            ax_l.loglog(xs[positive], ys_den[positive], ls="--", marker=".",
+                        ms=5.0, lw=1.0, color=color, alpha=0.78,
+                        label=rf"denoised $\Delta_{{I_2}}$, $\tau={grp['tau_half']:.1f}$")
     flat = e12b["task2A_flat_controls"]
     flat_dip = float(flat["dipole_cv_flat_cont"][0])
     ax_l.axhline(flat_dip, color=COLORS["gray"], ls="--", lw=1.0,

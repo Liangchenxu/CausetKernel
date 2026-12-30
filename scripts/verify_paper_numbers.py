@@ -18,6 +18,10 @@ MAIN = PAPER / "main.tex"
 MACROS = PAPER / "verified_values.tex"
 BIB = PAPER / "references.bib"
 REPORT = ROOT / "reports" / "paper_verification_report.md"
+REPORT_DIR = ROOT / "reports"
+README_MD = ROOT / "README.md"
+CITATION_CFF = ROOT / "CITATION.cff"
+ZENODO_JSON = ROOT / ".zenodo.json"
 
 SUMMARY_PATHS = {
     "exp10": ROOT / "results" / "exp10_schwarzschild_and_universal_law" / "summary.json",
@@ -74,6 +78,41 @@ def _ci(item: Dict[str, Any]) -> str:
     return f"$[{_num(lo)}, {_num(hi)}]$"
 
 
+_ASCII_REPLACEMENTS = {
+    "\u00b1": r"\pm ",
+    "\u00b2": "^2",
+    "\u00b3": "^3",
+    "\u2014": "---",
+    "\u2013": "--",
+    "\u2212": "-",
+    "\u03bc": r"\mu ",
+    "\u03b7": r"\eta ",
+    "\u03c4": r"\tau ",
+    "\u03b1": r"\alpha ",
+    "\u03a9": r"\Omega ",
+    "\u2264": r"\le ",
+    "\u2265": r"\ge ",
+    "\u00d7": r"\times ",
+    "\u2018": "`",
+    "\u2019": "'",
+    "\u201c": "``",
+    "\u201d": "''",
+}
+
+
+def _normalize_latex_ascii(text: str, path: Path) -> str:
+    repaired = text
+    for source, target in _ASCII_REPLACEMENTS.items():
+        repaired = repaired.replace(source, target)
+    remaining = sorted({char for char in repaired if ord(char) > 127})
+    if remaining:
+        rendered = ", ".join(f"U+{ord(char):04X}" for char in remaining)
+        raise AssertionError(
+            f"Unmapped non-ASCII character(s) in {path.relative_to(ROOT)}: {rendered}"
+        )
+    return repaired
+
+
 def _table_macro(name: str, rows: Iterable[str]) -> Tuple[str, str]:
     cleaned = [row.rstrip("%") for row in rows]
     return name, "%\n" + "%\n".join(cleaned) + "\n"
@@ -90,6 +129,10 @@ def _build_macros(data: Dict[str, Dict[str, Any]]) -> Dict[str, str]:
     t1, t1x = e12b["task1"], e12b["task1_extra"]
     t2a, t2af = e12b["task2A"], e12b["task2A_fits"]
     flat = e12b["task2A_flat_controls"]
+    flat_safe = e12b["task2A_flat_controls_safe_retained"]
+    ablation = e12b["ablation_clock_and_basis"]
+    bombelli = e12b["bombelli_scaling"]
+    i3 = e12b["linear_unbiased_I3"]
     t2b = e12b["task2B_analysis"]
     nar = next(p for p in t1["points"]
                if p["kind"] == "Nariai" and abs(p["eta0"] - 1.02) < 1e-9)
@@ -145,18 +188,38 @@ def _build_macros(data: Dict[str, Dict[str, Any]]) -> Dict[str, str]:
         "SolverErrFour": _num(e12b["solver_accuracy_audit"]["max_rel_err_solver_4x24_vs_20x64"]),
         "SchwContNbg": str(e12b["configs"]["N_bg_schw"]),
         "SchwContMw": str(e12b["configs"]["M_w_schw"]),
-        "SchwSafeP": _num(t2af["safe"]["power"]["p"]),
-        "SchwSafePlow": _num(t2af["safe"]["power"]["p_ci95"][0]),
-        "SchwSafePhigh": _num(t2af["safe"]["power"]["p_ci95"][1]),
-        "SchwSafeRtwo": _num(t2af["safe"]["power"]["r2"]),
-        "SchwSafeMOriginRtwo": _num(t2af["safe"]["M_tau2_r3_origin"]["r2"]),
-        "SchwSafeCvOriginRtwo": _num(t2af["safe"]["CV_geom_origin"]["r2"]),
-        "SchwStrongP": _num(t2af["strong"]["power"]["p"]),
-        "SchwStrongPlow": _num(t2af["strong"]["power"]["p_ci95"][0]),
-        "SchwStrongPhigh": _num(t2af["strong"]["power"]["p_ci95"][1]),
-        "SchwStrongRtwo": _num(t2af["strong"]["power"]["r2"]),
-        "SchwStrongMOriginRtwo": _num(t2af["strong"]["M_tau2_r3_origin"]["r2"]),
-        "SchwStrongCvOriginRtwo": _num(t2af["strong"]["CV_geom_origin"]["r2"]),
+        "SchwSafeP": _num(t2af["safe"]["methods"]["raw"]["power"]["p"]),
+        "SchwSafePlow": _num(t2af["safe"]["methods"]["raw"]["power"]["p_ci95"][0]),
+        "SchwSafePhigh": _num(t2af["safe"]["methods"]["raw"]["power"]["p_ci95"][1]),
+        "SchwSafeRtwo": _num(t2af["safe"]["methods"]["raw"]["power"]["r2"]),
+        "SchwSafeMOriginRtwo": _num(t2af["safe"]["methods"]["raw"]["M_tau2_r3_origin"]["r2"]),
+        "SchwStrongP": _num(t2af["strong"]["methods"]["raw"]["power"]["p"]),
+        "SchwStrongPlow": _num(t2af["strong"]["methods"]["raw"]["power"]["p_ci95"][0]),
+        "SchwStrongPhigh": _num(t2af["strong"]["methods"]["raw"]["power"]["p_ci95"][1]),
+        "SchwStrongRtwo": _num(t2af["strong"]["methods"]["raw"]["power"]["r2"]),
+        "SchwStrongMOriginRtwo": _num(t2af["strong"]["methods"]["raw"]["M_tau2_r3_origin"]["r2"]),
+        "SchwSafeDeltaP": _num(t2af["safe"]["methods"]["delta_amp"]["power"]["p"]),
+        "SchwSafeDeltaPlow": _num(t2af["safe"]["methods"]["delta_amp"]["power"]["p_ci95"][0]),
+        "SchwSafeDeltaPhigh": _num(t2af["safe"]["methods"]["delta_amp"]["power"]["p_ci95"][1]),
+        "SchwSafeDeltaRtwo": _num(t2af["safe"]["methods"]["delta_amp"]["power"]["r2"]),
+        "SchwSafeDeltaMOrigin": _num(t2af["safe"]["methods"]["delta_amp"]["M_tau2_r3_origin"]["r2"]),
+        "SchwSafeDeltaITwoP": _num(t2af["safe"]["methods"]["delta_I2"]["power"]["p"]),
+        "SchwSafeDeltaITwoPlow": _num(t2af["safe"]["methods"]["delta_I2"]["power"]["p_ci95"][0]),
+        "SchwSafeDeltaITwoPhigh": _num(t2af["safe"]["methods"]["delta_I2"]["power"]["p_ci95"][1]),
+        "SchwSafeDeltaITwoRtwo": _num(t2af["safe"]["methods"]["delta_I2"]["power"]["r2"]),
+        "SchwSafeDeltaITwoMOrigin": _num(t2af["safe"]["methods"]["delta_I2"]["M_tau2_r3_origin"]["r2"]),
+        "SchwSafeDeltaITwoCvOrigin": _num(t2af["safe"]["methods"]["delta_I2"]["CV_geom_origin"]["r2"]),
+        "SchwStrongDeltaP": _num(t2af["strong"]["methods"]["delta_amp"]["power"]["p"]),
+        "SchwStrongDeltaPlow": _num(t2af["strong"]["methods"]["delta_amp"]["power"]["p_ci95"][0]),
+        "SchwStrongDeltaPhigh": _num(t2af["strong"]["methods"]["delta_amp"]["power"]["p_ci95"][1]),
+        "SchwStrongDeltaRtwo": _num(t2af["strong"]["methods"]["delta_amp"]["power"]["r2"]),
+        "SchwStrongDeltaMOrigin": _num(t2af["strong"]["methods"]["delta_amp"]["M_tau2_r3_origin"]["r2"]),
+        "SchwStrongDeltaITwoP": _num(t2af["strong"]["methods"]["delta_I2"]["power"]["p"]),
+        "SchwStrongDeltaITwoPlow": _num(t2af["strong"]["methods"]["delta_I2"]["power"]["p_ci95"][0]),
+        "SchwStrongDeltaITwoPhigh": _num(t2af["strong"]["methods"]["delta_I2"]["power"]["p_ci95"][1]),
+        "SchwStrongDeltaITwoRtwo": _num(t2af["strong"]["methods"]["delta_I2"]["power"]["r2"]),
+        "SchwStrongDeltaITwoMOrigin": _num(t2af["strong"]["methods"]["delta_I2"]["M_tau2_r3_origin"]["r2"]),
+        "SchwStrongDeltaITwoCvOrigin": _num(t2af["strong"]["methods"]["delta_I2"]["CV_geom_origin"]["r2"]),
         "SchwSafeJthree": _num(t2af["safe"]["J3_cont"][0]),
         "SchwSafeJthreeStd": _num(t2af["safe"]["J3_cont"][1]),
         "SchwStrongJthree": _num(t2af["strong"]["J3_cont"][0]),
@@ -168,31 +231,68 @@ def _build_macros(data: Dict[str, Dict[str, Any]]) -> Dict[str, str]:
         "SchwFlatJthree": _num(flat["J3_flat_cont"][0]),
         "SchwFlatJthreeStd": _num(flat["J3_flat_cont"][1]),
         "SchwFlatSamples": str(flat["samples"]),
-        "SchwSafeEffN": str(t2af["safe"]["n_effective"]),
-        "SchwStrongEffN": str(t2af["strong"]["n_effective"]),
-        "SchwSafeEffRzero": ", ".join(
-            _num(x) for x in t2af["safe"]["effective_r0_values"]
-        ),
-        "SchwStrongEffRzero": ", ".join(
-            _num(x) for x in t2af["strong"]["effective_r0_values"]
-        ),
-        "SchwSafeAllP": _num(t2af["safe"]["power_all_points"]["p"]),
-        "SchwSafeAllPlow": _num(t2af["safe"]["power_all_points"]["p_ci95"][0]),
-        "SchwSafeAllPhigh": _num(t2af["safe"]["power_all_points"]["p_ci95"][1]),
-        "SchwSafeAllRtwo": _num(t2af["safe"]["power_all_points"]["r2"]),
-        "SchwSafeAllMOriginRtwo": _num(
-            t2af["safe"]["M_tau2_r3_origin_all_points"]["r2"]
-        ),
-        "SchwStrongAllP": _num(t2af["strong"]["power_all_points"]["p"]),
-        "SchwStrongAllPlow": _num(t2af["strong"]["power_all_points"]["p_ci95"][0]),
-        "SchwStrongAllPhigh": _num(t2af["strong"]["power_all_points"]["p_ci95"][1]),
-        "SchwStrongAllRtwo": _num(t2af["strong"]["power_all_points"]["r2"]),
-        "SchwStrongAllMOriginRtwo": _num(
-            t2af["strong"]["M_tau2_r3_origin_all_points"]["r2"]
-        ),
+        "SchwSafeFlatDip": _num(flat_safe["dipole_cv_flat_cont"][0]),
+        "SchwSafeFlatDipStd": _num(flat_safe["dipole_cv_flat_cont"][1]),
+        "SchwSafeFlatMw": str(flat_safe["M_w"]),
+        "SchwSafeNPoints": str(t2af["safe"]["n_points"]),
+        "SchwStrongNPoints": str(t2af["strong"]["n_points"]),
+        "SchwSafeRzero": ", ".join(_num(x) for x in t2af["safe"]["r0_values"]),
+        "SchwStrongRzero": ", ".join(_num(x) for x in t2af["strong"]["r0_values"]),
         "DiamondChecks": str(diamond_checks),
         "DiamondViolations": str(diamond_violations),
         "DiamondRatioDeficit": _num(1.0 - diamond_max_ratio),
+        "AblChainMink": _num(ablation["clock_summary"]["tau_chain"]["mink_dipole_cv"][0]),
+        "AblVolMink": _num(ablation["clock_summary"]["tau_vol"]["mink_dipole_cv"][0]),
+        "AblChainSnr": _num(ablation["clock_summary"]["tau_chain"]["snr_ppwave_vs_mink"]),
+        "AblVolSnr": _num(ablation["clock_summary"]["tau_vol"]["snr_ppwave_vs_mink"]),
+        "AblChainAcc": _pct(ablation["clock_summary"]["tau_chain"]["ppwave_vs_kasnerD_J3_accuracy"]),
+        "AblVolAcc": _pct(ablation["clock_summary"]["tau_vol"]["ppwave_vs_kasnerD_J3_accuracy"]),
+        "AblChainD": _num(ablation["clock_summary"]["tau_chain"]["ppwave_vs_kasnerD_J3_cohen_d"]),
+        "AblVolD": _num(ablation["clock_summary"]["tau_vol"]["ppwave_vs_kasnerD_J3_cohen_d"]),
+        "AblNoneSnr": _num(ablation["basis_summary"]["none"]["snr_ppwave_vs_mink"]),
+        "AblOneSnr": _num(ablation["basis_summary"]["[1]"]["snr_ppwave_vs_mink"]),
+        "AblTauSnr": _num(ablation["basis_summary"]["[1,tau_vol]"]["snr_ppwave_vs_mink"]),
+        "AblURadSnr": _num(ablation["basis_summary"]["[1,tau_vol,u_rad]"]["snr_ppwave_vs_mink"]),
+        "AblFullSnr": _num(ablation["basis_summary"]["parity_full"]["snr_ppwave_vs_mink"]),
+        "AblTauVfour": _pct(ablation["basis_summary"]["[1,tau_vol]"]["kasnerD_v4_gt_v3_rate"]),
+        "AblURadvfour": _pct(ablation["basis_summary"]["[1,tau_vol,u_rad]"]["kasnerD_v4_gt_v3_rate"]),
+        "AblFullVfour": _pct(ablation["basis_summary"]["parity_full"]["kasnerD_v4_gt_v3_rate"]),
+        "AblURadMink": _num(ablation["basis_summary"]["[1,tau_vol,u_rad]"]["mink_dipole_cv"][0]),
+        "AblFullMink": _num(ablation["basis_summary"]["parity_full"]["mink_dipole_cv"][0]),
+        "BombelliC": _num(bombelli["fit_c"]),
+        "BombelliAlpha": _num(bombelli["fit_alpha"]),
+        "BombelliRtwo": _num(bombelli["fit_r2"]),
+        "BombelliAlphaLow": _num(bombelli["fit"]["p_ci95"][0]),
+        "BombelliAlphaHigh": _num(bombelli["fit"]["p_ci95"][1]),
+        "BombelliSingleN": _num(bombelli["single_diamond_N_req"]),
+        "BombelliK": str(bombelli["representative_ensemble_K"]),
+        "BombelliEnsemblePer": _num(bombelli["ensemble_N_per_diamond"]),
+        "BombelliEnsembleTotal": _num(bombelli["ensemble_total_elements"]),
+        "BombelliBenchmark": _num(bombelli["bombelli_thickness_benchmark"]),
+        "IthreeKasN": _num(i3["exp12_kasner"]["ppWave_C"]["estimate"]),
+        "IthreeKasNlow": _num(i3["exp12_kasner"]["ppWave_C"]["ci95"][0]),
+        "IthreeKasNhigh": _num(i3["exp12_kasner"]["ppWave_C"]["ci95"][1]),
+        "IthreeKasUfour": _num(i3["exp12_kasner"]["KasnerI_u4"]["estimate"]),
+        "IthreeKasUfourlow": _num(i3["exp12_kasner"]["KasnerI_u4"]["ci95"][0]),
+        "IthreeKasUfourhigh": _num(i3["exp12_kasner"]["KasnerI_u4"]["ci95"][1]),
+        "IthreeKasUtwo": _num(i3["exp12_kasner"]["KasnerI_u2"]["estimate"]),
+        "IthreeKasUtwolow": _num(i3["exp12_kasner"]["KasnerI_u2"]["ci95"][0]),
+        "IthreeKasUtwohigh": _num(i3["exp12_kasner"]["KasnerI_u2"]["ci95"][1]),
+        "IthreeKasUone": _num(i3["exp12_kasner"]["KasnerD_u1"]["estimate"]),
+        "IthreeKasUonelow": _num(i3["exp12_kasner"]["KasnerD_u1"]["ci95"][0]),
+        "IthreeKasUonehigh": _num(i3["exp12_kasner"]["KasnerD_u1"]["ci95"][1]),
+        "IthreeSchwFour": _num(i3["exp12_schwarzschild"]["r4.00"]["estimate"]),
+        "IthreeSchwFourlow": _num(i3["exp12_schwarzschild"]["r4.00"]["ci95"][0]),
+        "IthreeSchwFourhigh": _num(i3["exp12_schwarzschild"]["r4.00"]["ci95"][1]),
+        "IthreeSchwFiveFive": _num(i3["exp12_schwarzschild"]["r5.50"]["estimate"]),
+        "IthreeSchwFiveFivelow": _num(i3["exp12_schwarzschild"]["r5.50"]["ci95"][0]),
+        "IthreeSchwFiveFivehigh": _num(i3["exp12_schwarzschild"]["r5.50"]["ci95"][1]),
+        "IthreeSchwNegCount": str(sum(
+            item["ci95"][1] < 0.0 for item in i3["exp12_schwarzschild"].values()
+        )),
+        "IthreeWideNegCount": str(sum(
+            item["ci95"][1] < 0.0 for item in i3["exp12b_schwarzschild"].values()
+        )),
         "WideN": str(t2b["n"]),
         "WideSamples": str(t2b["samples"]),
         "WideTotal": str(t2b["samples"] * (len(t2b["r0_values"]) + 1)),
@@ -230,7 +330,6 @@ def _build_macros(data: Dict[str, Dict[str, Any]]) -> Dict[str, str]:
         "FivePointPlow": _num(b12["fits"]["power"]["p_ci95"][0]),
         "FivePointPhigh": _num(b12["fits"]["power"]["p_ci95"][1]),
         "FivePointRtwo": _num(b12["fits"]["power"]["r2"]),
-        "FivePointCvOriginRtwo": _num(b12["fits"]["CV_geom_origin"]["r2"]),
         "MinkAnovaPChain": _num(c12["mink_anova"]["chain_chi2"]["p_value"]),
         "MinkAnovaPDip": _num(c12["mink_anova"]["dipole_cv"]["p_value"]),
         "MinkAnovaPJthree": _num(c12["mink_anova"]["J3"]["p_value"]),
@@ -303,12 +402,45 @@ def _build_macros(data: Dict[str, Dict[str, Any]]) -> Dict[str, str]:
             schw_rows.append(
                 f"{group_name} & {_num(group['tau_half'])} & {_num(r0)} & "
                 f"{_math(p['cv_geom'])} & {_stat(p['dipole_cv_cont'])} & "
-                f"{_math(p['Delta_I2_cont'])} & {_math(p['snr_vs_flat'])} & "
-                f"{'是' if p['effective_snr_gate'] else '否'} & "
+                f"{_math(p['Delta_cont'])} & {_math(p['Delta_I2_cont'])} & "
+                f"{_math(p['snr_vs_flat'])} & "
+                f"{'yes' if p['effective_snr_gate'] else 'no'} & "
                 f"{_stat(p['eta_jac_cont'])} & {_stat(p['petrov_skew_cont'])} & "
                 f"{_stat(p['J3_cont'])} \\tabularnewline%"
             )
     macros.update(dict([_table_macro("TableSchwContRows", schw_rows)]))
+
+    ablation_clock_rows = []
+    for key, label in (
+        ("tau_chain", "$\\tau^{\\mathrm{chain}}$"),
+        ("tau_vol", "$\\tau^{\\mathrm{vol}}$"),
+    ):
+        item = ablation["clock_summary"][key]
+        ablation_clock_rows.append(
+            f"{label} & {_stat(item['mink_dipole_cv'])} & "
+            f"{_stat(item['ppwave_dipole_cv'])} & "
+            f"{_math(item['snr_ppwave_vs_mink'])} & "
+            f"{_pct(item['ppwave_vs_kasnerD_J3_accuracy'])} & "
+            f"{_math(item['ppwave_vs_kasnerD_J3_cohen_d'])} \\tabularnewline%"
+        )
+    macros.update(dict([_table_macro("TableAblationClockRows", ablation_clock_rows)]))
+
+    ablation_basis_rows = []
+    for key, label in (
+        ("none", "none"),
+        ("[1]", "$[1]$"),
+        ("[1,tau_vol]", "$[1,\\tau^{\\mathrm{vol}}]$"),
+        ("[1,tau_vol,u_rad]", "$[1,\\tau^{\\mathrm{vol}},u_{\\mathrm{rad}}]$"),
+        ("parity_full", "full"),
+    ):
+        item = ablation["basis_summary"][key]
+        ablation_basis_rows.append(
+            f"{label} & {_stat(item['mink_dipole_cv'])} & "
+            f"{_stat(item['ppwave_dipole_cv'])} & "
+            f"{_math(item['snr_ppwave_vs_mink'])} & "
+            f"{_pct(item['kasnerD_v4_gt_v3_rate'])} \\tabularnewline%"
+        )
+    macros.update(dict([_table_macro("TableAblationBasisRows", ablation_basis_rows)]))
 
     finite_rows = []
     for r0 in t2b["r0_values"]:
@@ -488,6 +620,157 @@ def _audit_cross_references(tex: str) -> List[Tuple[str, bool, str]]:
     ]
 
 
+def _audit_ascii() -> List[Tuple[str, bool, str]]:
+    bad = {}
+    for path in (MAIN, MACROS, BIB):
+        data = path.read_bytes()
+        count = sum(byte > 127 for byte in data)
+        if count:
+            bad[str(path.relative_to(ROOT))] = count
+    return [(
+        "Pure ASCII sources",
+        not bad,
+        "0 non-ASCII bytes in main.tex/verified_values.tex/references.bib"
+        if not bad else f"non_ascii={bad}",
+    )]
+
+
+def _count_columns(row: str) -> int:
+    return len(re.findall(r"(?<!\\)&", row)) + 1
+
+
+def _audit_wide_tables(tex: str) -> List[Tuple[str, bool, str]]:
+    failures = []
+    checked = 0
+    for match in re.finditer(
+        r"\\begin\{(table\*?)\}(.*?)\\end\{\1\}", tex, re.DOTALL
+    ):
+        env, body = match.group(1), match.group(2)
+        if "\\begin{tabular}" not in body:
+            continue
+        top = body.split("\\toprule", 1)
+        if len(top) < 2:
+            continue
+        header = top[1].split("\\midrule", 1)[0]
+        columns = max(_count_columns(line) for line in header.splitlines() if "&" in line)
+        if columns < 6:
+            continue
+        checked += 1
+        compact = re.search(r"\\setlength\{\\tabcolsep\}\{([0-9.]+)pt\}", body)
+        colsep_ok = bool(compact and float(compact.group(1)) <= 3.5)
+        size_ok = any(token in body for token in (
+            "\\footnotesize", "\\scriptsize", "\\resizebox"
+        ))
+        if env != "table*" or not colsep_ok or not size_ok:
+            failures.append(
+                f"cols={columns}, env={env}, colsep={compact.group(1) if compact else None}, "
+                f"size={size_ok}"
+            )
+    return [(
+        "Wide-table overflow guard",
+        not failures,
+        f"{checked} wide tables compliant" if not failures
+        else "; ".join(failures),
+    )]
+
+
+def _audit_bibtex_quality(bib: str) -> List[Tuple[str, bool, str]]:
+    entries = re.findall(r"@\w+\{([^,]+),(.*?)(?=\n@|\Z)", bib, re.DOTALL)
+    failures = []
+    for key, body in entries:
+        fields = dict(re.findall(
+            r"([A-Za-z]+)\s*=\s*\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}",
+            body, re.DOTALL,
+        ))
+        required = {"author", "title", "year"}
+        missing = sorted(required - set(fields))
+        locator = any(name in fields for name in ("journal", "eprint", "doi", "howpublished"))
+        if missing or not locator:
+            failures.append(f"{key}: missing={missing}, locator={locator}")
+        for name, value in fields.items():
+            if name in ("doi", "eprint"):
+                continue
+            if re.search(r"(?<!\\)[%_&]", value):
+                failures.append(f"{key}.{name}: unescaped special character")
+    return [(
+        "BibTeX field and escape audit",
+        not failures,
+        f"{len(entries)} entries compliant" if not failures else "; ".join(failures),
+    )]
+
+
+def _audit_forbidden_paths() -> List[Tuple[str, bool, str]]:
+    files = {
+        MAIN, MACROS, BIB, README_MD, CITATION_CFF, ZENODO_JSON,
+        *PAPER.glob("*.tex"), *PAPER.glob("*.md"),
+        *PAPER.glob("**/*.tex"), *PAPER.glob("**/*.md"),
+        *REPORT_DIR.glob("*.md"),
+    }
+    files = sorted(path for path in files if path.is_file())
+    path_tokens = ("D:\\", "C:\\Users", "Lucifer", "/Users/", "/home/")
+    unrelated_names = re.compile(
+        r"\b(OpenAI|ChatGPT|Anthropic|Claude|Microsoft|Google|Meta|Amazon|Apple)\b",
+        re.IGNORECASE,
+    )
+    hits: List[str] = []
+    for path in files:
+        text = path.read_text(encoding="utf-8")
+        for token in path_tokens:
+            if token in text:
+                hits.append(f"{path.relative_to(ROOT)}:{token}")
+        for match in unrelated_names.finditer(text):
+            hits.append(f"{path.relative_to(ROOT)}:{match.group(0)}")
+    return [(
+        "Hard-coded path scan",
+        not hits,
+        f"0 local-path/unrelated-name leaks across {len(files)} files"
+        if not hits else f"hits={hits}",
+    )]
+
+
+def _audit_metadata_compliance(tex: str) -> List[Tuple[str, bool, str]]:
+    orcid = "0009-0001-6645-8829"
+    cff = CITATION_CFF.read_text(encoding="utf-8")
+    zenodo = ZENODO_JSON.read_text(encoding="utf-8")
+    readme = README_MD.read_text(encoding="utf-8")
+    orcid_ok = all(orcid in text for text in (tex, cff, zenodo, readme))
+    attribution_ok = (
+        "Chenxu Liang" in tex
+        and "Independent Researcher" in tex
+        and "family-names: Liang" in cff
+        and "given-names: Chenxu" in cff
+        and '"name": "Liang, Chenxu"' in zenodo
+        and "Independent Researcher" in zenodo
+    )
+    license_ok = "license: MIT" in cff and '"license": "mit"' in zenodo
+    return [(
+        "ORCID, attribution, and license metadata",
+        orcid_ok and attribution_ok and license_ok,
+        f"orcid={orcid_ok}, attribution={attribution_ok}, license={license_ok}",
+    )]
+
+
+def _audit_2026_references(bib: str) -> List[Tuple[str, bool, str]]:
+    required = (
+        "2611.09056", "10.48550/arXiv.2611.09056",
+        "10.5281/zenodo.19364212",
+        "2610.36695", "10.48550/arXiv.2610.36695",
+        "2605.27514", "10.48550/arXiv.2605.27514",
+        "2610.26221", "10.48550/arXiv.2610.26221",
+        "Ibrahim, Nauman and Bombelli, Luca",
+        "Alfyorov, David and Shnyukov, Igor",
+        "Madsen, Nathan",
+        "Eichhorn, Astrid and Mack, Harald and Le, Kim-Hang T. and Wagner, Fabian",
+        "Kastrati, Arsim",
+    )
+    missing = [token for token in required if token not in bib]
+    return [(
+        "2026 neighbor-reference identifiers and authors",
+        not missing,
+        "five entries verified" if not missing else f"missing={missing}",
+    )]
+
+
 def _write_report(checks: List[Tuple[str, bool, str]], macros: Dict[str, str],
                   main_hash: str, macro_hash: str, compiler: str | None) -> None:
     lines = [
@@ -520,7 +803,7 @@ def _write_report(checks: List[Tuple[str, bool, str]], macros: Dict[str, str],
         "",
         "## 结构与编译说明",
         "",
-        "- 所有标量宏及六张数据表的完整行宏均由 scripts/verify_paper_numbers.py "
+        "- 所有标量宏及数据表的完整行宏均由 scripts/verify_paper_numbers.py "
         "重新读取 results/**/summary.json 后逐字比对。",
         "- 脚本同时检查花括号、left/right、LaTeX 环境配对、占位符、图文件路径、"
         "references.bib 引用键完整性与所有文献条目覆盖。",
@@ -544,7 +827,12 @@ def main() -> None:
     expected = _build_macros(data)
     rendered = _render_macros(expected)
     if args.refresh:
-        MACROS.write_text(rendered, encoding="utf-8")
+        for path in (MAIN, BIB):
+            source = path.read_text(encoding="utf-8")
+            normalized = _normalize_latex_ascii(source, path)
+            if normalized != source:
+                path.write_text(normalized, encoding="ascii")
+        MACROS.write_text(_normalize_latex_ascii(rendered, MACROS), encoding="ascii")
     if not MACROS.is_file():
         raise FileNotFoundError(MACROS)
     actual = _parse_macro_file(MACROS.read_text(encoding="utf-8"))
@@ -566,6 +854,12 @@ def main() -> None:
     checks.extend(_audit_citations(tex, bib))
     checks.extend(_audit_figures(tex))
     checks.extend(_audit_cross_references(tex))
+    checks.extend(_audit_ascii())
+    checks.extend(_audit_wide_tables(tex))
+    checks.extend(_audit_bibtex_quality(bib))
+    checks.extend(_audit_forbidden_paths())
+    checks.extend(_audit_metadata_compliance(tex))
+    checks.extend(_audit_2026_references(bib))
     failures = [name for name, ok, _ in checks if not ok]
     if failures:
         raise AssertionError(f"Paper verification failed: {failures}")

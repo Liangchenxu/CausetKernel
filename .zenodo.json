@@ -6,7 +6,8 @@
   "creators": [
     {
       "name": "Liang, Chenxu",
-      "affiliation": "Independent Researcher"
+      "affiliation": "Independent Researcher",
+      "orcid": "0009-0001-6645-8829"
     }
   ],
   "description": "CausetKernel v1.0.0 provides a reproducible causal-set analysis pipeline for coordinate-free electric-Weyl tidal spectroscopy, discrete Petrov invariants, curved-spacetime numerical audits, experiment reports, publication figures, a verified LaTeX manuscript source, and an arXiv/Overleaf source bundle.",
