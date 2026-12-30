@@ -1852,6 +1852,17 @@ def render_exp12b(data: Dict[str, Any]) -> str:
     t2b = data["task2B_analysis"]
     audit = t1["audit"]
     sa = data.get("solver_accuracy_audit", {})
+    t2a_records = [
+        rec for group in t2a.values()
+        for point in group["points"]
+        for rec in point["records"]
+    ]
+    diamond_checked = sum(int(r["diamond_audit"]["checked"]) for r in t2a_records)
+    diamond_violations = sum(int(r["diamond_audit"]["violations"]) for r in t2a_records)
+    diamond_max_ratio = max(
+        float(r["diamond_audit"]["max_occupied_over_dt"]) for r in t2a_records
+    )
+    diamond_margin = 1.0 - diamond_max_ratio
 
     sa_rows = [
         ["连续核使用求解器", sa.get("solver_used", "20 modes x 64 GL points")],
@@ -1861,6 +1872,9 @@ def render_exp12b(data: Dict[str, Any]) -> str:
          _num(sa.get("max_rel_err_solver_4x24_vs_20x64", 0.0))],
         ["10x48 降级门（<1e-10）", sa.get("solver_10x48_gate_pass")],
         ["4x24 降级门（<1e-7）", sa.get("solver_4x24_gate_pass")],
+        ["Task 2A 真实史瓦西菱形边界抽检（每样本 200 点）",
+         f"{diamond_checked} 点，越界 {diamond_violations} 点，"
+         f"max((abs(t)+d_opt)/dt)=1-{_num(diamond_margin)}"],
     ]
 
     t1_rows = []
@@ -1913,6 +1927,7 @@ def render_exp12b(data: Dict[str, Any]) -> str:
             _num(pw["r2"]),
             _num(f["M_tau2_r3_origin"]["slope"]), _num(f["M_tau2_r3_origin"]["r2"]),
             _num(f["CV_geom_origin"]["slope"]), _num(f["CV_geom_origin"]["r2"]),
+            _stat(f["J3_cont"]),
         ])
 
     b_rows = []
@@ -1950,10 +1965,10 @@ def render_exp12b(data: Dict[str, Any]) -> str:
         f"N_bg={data['configs']['N_bg_schw']}, M_w={data['configs']['M_w_schw']}）\n\n"
         + _table(["组", "tau_half", "r0", "CV_geom", "dipole_cv_cont",
                   "eta_Jac^cont", "petrov_skew_cont", "J3_cont"], t2a_rows),
-        "### 表 2B：史瓦西连续潮汐幂律拟合\n\n"
+        "### 表 2B：真实史瓦西因果菱形连续潮汐幂律拟合\n\n"
         + _table(["组", "tau_half", "幂律 p（95% CI）", "R²",
                   "对 M*tau^2/r0^3 斜率", "过原点 R²",
-                  "对 CV_geom 斜率", "过原点 R²"], t2a_fit_rows),
+                  "对 CV_geom 斜率", "过原点 R²", "J3_cont"], t2a_fit_rows),
         "### 表 3A：n=15000 宽跨度史瓦西（每档 10 样本，tau_half=3.1）\n\n"
         + _table(["r0", "dipole_cv", "Delta_Weyl", "Delta_I2（无偏）",
                   "单样本 J3", "J3_debiased [95% CI]", "petrov_skew",
@@ -1990,16 +2005,21 @@ def render_exp12b(data: Dict[str, Any]) -> str:
         "连续核与有限尺度样本均值处于同量级平台，说明统一 `tau_vol` 腰围下"
         "该信号并未随 n 收敛到零。",
         "### 3. 任务 2A：史瓦西零噪声连续 M/r^3",
+        f"- 20 个样本均从真实因果菱形 abs(t)+d_opt(x,x0)<=dt 中加权采样；"
+        f"每样本精确抽检 200 点，共 {diamond_checked} 点，越界 {diamond_violations} 点，"
+        f"最小边界裕量 {_num(diamond_margin)}。",
         f"- 弱场安全组（tau=2.5）幂律 p={_num(t2af['safe']['power']['p'])} "
         f"[{_num(t2af['safe']['power']['p_ci95'][0])}, "
         f"{_num(t2af['safe']['power']['p_ci95'][1])}]，R²={_num(t2af['safe']['power']['r2'])}；"
         f"对 M*tau^2/r0^3 的过原点 R²={_num(t2af['safe']['M_tau2_r3_origin']['r2'])}，"
-        f"对 CV_geom 的过原点 R²={_num(t2af['safe']['CV_geom_origin']['r2'])}。",
+        f"对 CV_geom 的过原点 R²={_num(t2af['safe']['CV_geom_origin']['r2'])}，"
+        f"J3_cont={_stat(t2af['safe']['J3_cont'])}。",
         f"- 强场对照组（tau=3.1）幂律 p={_num(t2af['strong']['power']['p'])} "
         f"[{_num(t2af['strong']['power']['p_ci95'][0])}, "
         f"{_num(t2af['strong']['power']['p_ci95'][1])}]，R²={_num(t2af['strong']['power']['r2'])}；"
         f"对 M*tau^2/r0^3 的过原点 R²={_num(t2af['strong']['M_tau2_r3_origin']['r2'])}，"
-        f"对 CV_geom 的过原点 R²={_num(t2af['strong']['CV_geom_origin']['r2'])}。",
+        f"对 CV_geom 的过原点 R²={_num(t2af['strong']['CV_geom_origin']['r2'])}，"
+        f"J3_cont={_stat(t2af['strong']['J3_cont'])}。",
         "- 两组的 p 置信区间均排除 3，且对 M*tau^2/r0^3 与 CV_geom 的过原点 R² 均为负；"
         "因此统一 `tau_vol` 连续核不支持精确 r0^-3，也不支持过原点 M*tau^2/r0^3 标度。",
         "宽跨度数据存在明显的非零截距/有限背景噪声底；本报告保留该负结果，不用旧的坐标切面数据替代。",
@@ -2022,8 +2042,8 @@ def render_exp12b(data: Dict[str, Any]) -> str:
         "Exp 12b 战报：两个一致性谜题闭合（Nariai 连续极限口径审计 + 史瓦西宽跨度 M/r^3）",
         "- 任务 1：统一 V7 口径后重跑 7 个工作点（N_bg=100000, M_w=2500, 2 种子）；"
         "Nariai 1.02 补测 n=25000（4 样本）。\n"
-        "- 任务 2A：史瓦西零噪声连续 2 组共 10 个 r0 工作点，每档 2 种子，"
-        "20x64 求解器且单样本实测低于 45 s。\n"
+        "- 任务 2A：真实史瓦西因果菱形连续 2 组共 10 个 r0 工作点，每档 2 种子，"
+        f"20x64 求解器；{diamond_checked} 点边界抽检，0 越界。\n"
         "- 任务 2B：n=15000 宽跨度 4 档 + Mink（每档 10 样本，共 50 样本）。",
         f"- 统一口径连续核审计通过={t1['phase1_audit_pass']}。",
         tables, diagnosis, _timing(data),

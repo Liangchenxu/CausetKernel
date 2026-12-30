@@ -1,8 +1,8 @@
 # Paper 数值与静态语法核验报告
 
-- 手稿：paper/main.tex（SHA-256 99f221454874c05d）
-- 数值宏文件：paper/verified_values.tex（SHA-256 71b8287918b8ee3c）
-- 核验宏数量：117
+- 手稿：paper/main.tex（SHA-256 fc423be5bfb7edda）
+- 数值宏文件：paper/verified_values.tex（SHA-256 76d8bd4591e5f8f0）
+- 核验宏数量：124
 - TeX 编译器：本机未安装
 
 ## 核验闸门
@@ -10,7 +10,7 @@
 | 核验项 | 结果 | 证据 |
 |---|---|---|
 | Summary JSON finite scan | 通过 | 0 NaN/Inf in exp10/11/12/12b |
-| Numeric macro refresh | 通过 | 117 macros match finalized JSON |
+| Numeric macro refresh | 通过 | 124 macros match finalized JSON |
 | Macro usage | 通过 | all generated macros used |
 | Braces | 通过 | balance=0 |
 | LaTeX environments | 通过 | balanced |
@@ -60,18 +60,25 @@
 | \SolverErrFour | 0.02012 |
 | \SchwContNbg | 40000 |
 | \SchwContMw | 1200 |
-| \SchwSafeP | 0.2811 |
-| \SchwSafePlow | -0.1868 |
-| \SchwSafePhigh | 0.9161 |
-| \SchwSafeRtwo | 0.3559 |
-| \SchwSafeMOriginRtwo | -10.53 |
-| \SchwSafeCvOriginRtwo | -10.22 |
-| \SchwStrongP | 0.3409 |
-| \SchwStrongPlow | 0.1242 |
-| \SchwStrongPhigh | 0.5471 |
-| \SchwStrongRtwo | 0.8086 |
-| \SchwStrongMOriginRtwo | -19.24 |
-| \SchwStrongCvOriginRtwo | -17.69 |
+| \SchwSafeP | 0.3834 |
+| \SchwSafePlow | -0.879 |
+| \SchwSafePhigh | 1.851 |
+| \SchwSafeRtwo | 0.1527 |
+| \SchwSafeMOriginRtwo | -5.202 |
+| \SchwSafeCvOriginRtwo | -5.052 |
+| \SchwStrongP | -0.0692 |
+| \SchwStrongPlow | -0.4807 |
+| \SchwStrongPhigh | 0.7692 |
+| \SchwStrongRtwo | 0.02567 |
+| \SchwStrongMOriginRtwo | -21.85 |
+| \SchwStrongCvOriginRtwo | -20.73 |
+| \SchwSafeJthree | -0.4591 |
+| \SchwSafeJthreeStd | 0.3525 |
+| \SchwStrongJthree | -0.2364 |
+| \SchwStrongJthreeStd | 0.6852 |
+| \DiamondChecks | 4000 |
+| \DiamondViolations | 0 |
+| \DiamondRatioDeficit | 3.939\times10^{-5} |
 | \WideN | 15000 |
 | \WideSamples | 10 |
 | \WideTotal | 50 |
@@ -135,7 +142,7 @@
 | \WaistSePpHigh | 4.081 |
 | \WaistSeSchLow | 1.135 |
 | \WaistSeSchHigh | 1.507 |
-| \ExpTwelvebElapsed | 2628 |
+| \ExpTwelvebElapsed | 2901 |
 | \ExpTwelvebPeak | 9.717 |
 
 ## 结构与编译说明

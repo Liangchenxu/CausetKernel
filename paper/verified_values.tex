@@ -36,18 +36,25 @@
 \newcommand{\SolverErrFour}{0.02012}
 \newcommand{\SchwContNbg}{40000}
 \newcommand{\SchwContMw}{1200}
-\newcommand{\SchwSafeP}{0.2811}
-\newcommand{\SchwSafePlow}{-0.1868}
-\newcommand{\SchwSafePhigh}{0.9161}
-\newcommand{\SchwSafeRtwo}{0.3559}
-\newcommand{\SchwSafeMOriginRtwo}{-10.53}
-\newcommand{\SchwSafeCvOriginRtwo}{-10.22}
-\newcommand{\SchwStrongP}{0.3409}
-\newcommand{\SchwStrongPlow}{0.1242}
-\newcommand{\SchwStrongPhigh}{0.5471}
-\newcommand{\SchwStrongRtwo}{0.8086}
-\newcommand{\SchwStrongMOriginRtwo}{-19.24}
-\newcommand{\SchwStrongCvOriginRtwo}{-17.69}
+\newcommand{\SchwSafeP}{0.3834}
+\newcommand{\SchwSafePlow}{-0.879}
+\newcommand{\SchwSafePhigh}{1.851}
+\newcommand{\SchwSafeRtwo}{0.1527}
+\newcommand{\SchwSafeMOriginRtwo}{-5.202}
+\newcommand{\SchwSafeCvOriginRtwo}{-5.052}
+\newcommand{\SchwStrongP}{-0.0692}
+\newcommand{\SchwStrongPlow}{-0.4807}
+\newcommand{\SchwStrongPhigh}{0.7692}
+\newcommand{\SchwStrongRtwo}{0.02567}
+\newcommand{\SchwStrongMOriginRtwo}{-21.85}
+\newcommand{\SchwStrongCvOriginRtwo}{-20.73}
+\newcommand{\SchwSafeJthree}{-0.4591}
+\newcommand{\SchwSafeJthreeStd}{0.3525}
+\newcommand{\SchwStrongJthree}{-0.2364}
+\newcommand{\SchwStrongJthreeStd}{0.6852}
+\newcommand{\DiamondChecks}{4000}
+\newcommand{\DiamondViolations}{0}
+\newcommand{\DiamondRatioDeficit}{3.939\times10^{-5}}
 \newcommand{\WideN}{15000}
 \newcommand{\WideSamples}{10}
 \newcommand{\WideTotal}{50}
@@ -111,7 +118,7 @@
 \newcommand{\WaistSePpHigh}{4.081}
 \newcommand{\WaistSeSchLow}{1.135}
 \newcommand{\WaistSeSchHigh}{1.507}
-\newcommand{\ExpTwelvebElapsed}{2628}
+\newcommand{\ExpTwelvebElapsed}{2901}
 \newcommand{\ExpTwelvebPeak}{9.717}
 \newcommand{\TableConvergenceRows}{%
 8000 & 8 & $0.1818$ & -- & Exp 10 \tabularnewline%
@@ -130,16 +137,16 @@ Nariai & 0 & 0.65 & $0.05963\pm0.0123$ & $0.06971$ & $0.8555\pm0.1765$ & $-0.634
 Nariai & 0 & 1.02 & $0.1819\pm0.001811$ & $0.1859$ & $0.9782\pm0.009741$ & $-0.6758\pm0.08171$ & $-0.8907\pm0.05401$ \tabularnewline
 }
 \newcommand{\TableSchwContRows}{%
-safe & 2.5 & 4 & $0.04619$ & $0.1045\pm7.444\times10^{-4}$ & $2.261\pm0.01611$ & $-0.5477\pm0.1756$ & $-0.7601\pm0.167$ \tabularnewline%
-safe & 2.5 & 4.8 & $0.02749$ & $0.07469\pm0.004389$ & $2.717\pm0.1597$ & $-0.007335\pm0.3492$ & $-0.0101\pm0.562$ \tabularnewline%
-safe & 2.5 & 6 & $0.01426$ & $0.07483\pm4.525\times10^{-5}$ & $5.246\pm0.003172$ & $-0.415\pm0.001157$ & $-0.6484\pm0.001442$ \tabularnewline%
-safe & 2.5 & 7.5 & $0.007306$ & $0.06825\pm0.001436$ & $9.342\pm0.1965$ & $-0.3658\pm0.3252$ & $-0.4892\pm0.4189$ \tabularnewline%
-safe & 2.5 & 9.5 & $0.003576$ & $0.07904\pm0.004698$ & $22.11\pm1.314$ & $-0.6904\pm0.1071$ & $-0.8948\pm0.06731$ \tabularnewline%
-strong & 3.1 & 4 & $0.06713$ & $0.108\pm0.01398$ & $1.608\pm0.2083$ & $-0.4989\pm0.06813$ & $-0.7404\pm0.07255$ \tabularnewline%
-strong & 3.1 & 4.65 & $0.04479$ & $0.09878\pm0.01078$ & $2.205\pm0.2408$ & $-0.6114\pm0.02264$ & $-0.8505\pm0.01831$ \tabularnewline%
-strong & 3.1 & 5.5 & $0.02791$ & $0.09149\pm0.003388$ & $3.278\pm0.1214$ & $-0.3543\pm0.3894$ & $-0.4386\pm0.4993$ \tabularnewline%
-strong & 3.1 & 7 & $0.01376$ & $0.0796\pm0.005593$ & $5.784\pm0.4064$ & $-0.2154\pm0.1661$ & $-0.3453\pm0.2601$ \tabularnewline%
-strong & 3.1 & 9 & $0.006476$ & $0.08392\pm0.004518$ & $12.96\pm0.6976$ & $-0.3546\pm0.03154$ & $-0.5684\pm0.04309$ \tabularnewline
+safe & 2.5 & 4 & $0.04619$ & $0.04698\pm0.002085$ & $1.017\pm0.04515$ & $-0.6098\pm0.1228$ & $-0.8324\pm0.09976$ \tabularnewline%
+safe & 2.5 & 4.8 & $0.02749$ & $0.04341\pm0.01326$ & $1.579\pm0.4824$ & $-0.1602\pm0.09975$ & $-0.2684\pm0.1638$ \tabularnewline%
+safe & 2.5 & 6 & $0.01426$ & $0.0528\pm0.02006$ & $3.702\pm1.406$ & $-0.01911\pm0.01477$ & $-0.03308\pm0.02556$ \tabularnewline%
+safe & 2.5 & 7.5 & $0.007306$ & $0.06426\pm0.02203$ & $8.795\pm3.015$ & $-0.4277\pm0.2037$ & $-0.6216\pm0.2453$ \tabularnewline%
+safe & 2.5 & 9.5 & $0.003576$ & $0.02599\pm0.007145$ & $7.268\pm1.998$ & $-0.3941\pm0.2924$ & $-0.5402\pm0.3651$ \tabularnewline%
+strong & 3.1 & 4 & $0.06713$ & $0.04892\pm0.003657$ & $0.7286\pm0.05447$ & $-0.3927\pm0.5223$ & $-0.3857\pm0.608$ \tabularnewline%
+strong & 3.1 & 4.65 & $0.04479$ & $0.03411\pm0.001381$ & $0.7616\pm0.03083$ & $-0.01839\pm0.6316$ & $-0.01402\pm0.8665$ \tabularnewline%
+strong & 3.1 & 5.5 & $0.02791$ & $0.04073\pm0.002899$ & $1.46\pm0.1039$ & $-0.5432\pm0.229$ & $-0.7321\pm0.2194$ \tabularnewline%
+strong & 3.1 & 7 & $0.01376$ & $0.04081\pm0.004017$ & $2.966\pm0.2919$ & $-0.007825\pm0.5495$ & $-0.007444\pm0.7965$ \tabularnewline%
+strong & 3.1 & 9 & $0.006476$ & $0.04636\pm0.004344$ & $7.159\pm0.6708$ & $-0.02704\pm0.2202$ & $-0.0428\pm0.3698$ \tabularnewline
 }
 \newcommand{\TableWideFiniteRows}{%
 4 & $0.05894\pm0.01279$ & $0.05149$ & $0.05266$ & $[-1.259, -0.5385]$ & $0.8341\pm0.01318$ & 0\% \tabularnewline%

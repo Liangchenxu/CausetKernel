@@ -352,7 +352,7 @@ Type & $J_{3,\mathrm{debiased}}$ & Bootstrap 95\% CI & Exact \\
 
 \subsection{Schwarzschild wide-range closure and radial locking}
 
-The Schwarzschild finite-$n$ and continuum audits use different regimes and must not be conflated. For the continuum kernel with $N_{\mathrm{bg}}=\SchwContNbg$ and $M_w=\SchwContMw$, the two groups give
+The Schwarzschild finite-$n$ and continuum audits use different regimes and must not be conflated. The continuum Task~2A samples satisfy the exact causal-diamond condition $|t|+d_{\mathrm{opt}}(x,x_0)\le dt$; each of the 20 samples is checked at 200 randomly selected points with the audited 20-by-64 solver. Across $\DiamondChecks$ checks the violation count is $\DiamondViolations$, and the largest occupied-to-half-time ratio is $1-\DiamondRatioDeficit<1$. For the continuum kernel with $N_{\mathrm{bg}}=\SchwContNbg$ and $M_w=\SchwContMw$, the two groups give
 \begin{equation}
 p_{\mathrm{safe}}=\SchwSafeP\quad
 [\SchwSafePlow,\SchwSafePhigh],\quad
@@ -363,7 +363,7 @@ p_{\mathrm{strong}}=\SchwStrongP\quad
 [\SchwStrongPlow,\SchwStrongPhigh],\quad
 R^2=\SchwStrongRtwo.
 \end{equation}
-Both confidence intervals exclude the naive exponent three. The origin-forced $M\tau^2/r_0^3$ fits have $R^2=\SchwSafeMOriginRtwo$ and $\SchwStrongMOriginRtwo$, and the $\mathrm{CV}_{\mathrm{geom}}$ fits have $R^2=\SchwSafeCvOriginRtwo$ and $\SchwStrongCvOriginRtwo$. These negative values are caused by a non-zero finite-background floor and the forced zero intercept. They are reported rather than hidden; the earlier five-point finite-$n$ fit had $p=\FivePointP$ with interval $[\FivePointPlow,\FivePointPhigh]$, $R^2=\FivePointRtwo$, and $\mathrm{CV}_{\mathrm{geom}}$ origin $R^2=\FivePointCvOriginRtwo$, but it used a different ensemble size and is not the new continuum closure result.
+The fit quality differs sharply between the two confining widths. The safe group has a weak positive central exponent but a wide interval and $R^2=\SchwSafeRtwo$; its pooled cubic spectrum is $\SchwSafeJthree\pm\SchwSafeJthreeStd$. The strong group is essentially flat, with $p_{\mathrm{strong}}=\SchwStrongP$, interval $[\SchwStrongPlow,\SchwStrongPhigh]$, $R^2=\SchwStrongRtwo$, and $\SchwStrongJthree\pm\SchwStrongJthreeStd$. Both confidence intervals exclude the naive exponent three, but the data do not establish a positive inverse-power law either. The origin-forced $M\tau^2/r_0^3$ fits have $R^2=\SchwSafeMOriginRtwo$ and $\SchwStrongMOriginRtwo$, and the $\mathrm{CV}_{\mathrm{geom}}$ fits have $R^2=\SchwSafeCvOriginRtwo$ and $\SchwStrongCvOriginRtwo$. These negative values reflect the finite-background floor and the forced zero intercept. The earlier five-point finite-$n$ fit had $p=\FivePointP$ with interval $[\FivePointPlow,\FivePointPhigh]$, $R^2=\FivePointRtwo$, and $\mathrm{CV}_{\mathrm{geom}}$ origin $R^2=\FivePointCvOriginRtwo$; it used a different ensemble size and is retained only as the pre-closure comparison.
 
 The finite-$n$ audit is the appropriate place to compare the traditional amplitude subtraction with the second-order unbiased estimator. We use $n=\WideN$, $\tau_{\mathrm{half}}=3.1$, four distances $r_0=4.0,4.7,5.6,6.8$, and $\WideSamples$ independent samples per distance plus $\WideSamples$ Minkowski controls (total $\WideTotal$ samples). The traditional amplitude is
 \begin{equation}

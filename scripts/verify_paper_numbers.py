@@ -94,6 +94,18 @@ def _build_macros(data: Dict[str, Dict[str, Any]]) -> Dict[str, str]:
                if p["kind"] == "Nariai" and abs(p["eta0"] - 1.02) < 1e-9)
     pp = [p for p in t1["points"] if p["kind"] == "ppWave"]
     nn = [p for p in t1["points"] if p["kind"] == "Nariai"]
+    t2a_records = [
+        rec for group in t2a.values()
+        for point in group["points"]
+        for rec in point["records"]
+    ]
+    diamond_checks = sum(int(rec["diamond_audit"]["checked"]) for rec in t2a_records)
+    diamond_violations = sum(
+        int(rec["diamond_audit"]["violations"]) for rec in t2a_records
+    )
+    diamond_max_ratio = max(
+        float(rec["diamond_audit"]["max_occupied_over_dt"]) for rec in t2a_records
+    )
 
     macros: Dict[str, str] = {
         "BinetMaxErr": _num(m0["audit"]["max_relative_error"]),
@@ -142,6 +154,13 @@ def _build_macros(data: Dict[str, Dict[str, Any]]) -> Dict[str, str]:
         "SchwStrongRtwo": _num(t2af["strong"]["power"]["r2"]),
         "SchwStrongMOriginRtwo": _num(t2af["strong"]["M_tau2_r3_origin"]["r2"]),
         "SchwStrongCvOriginRtwo": _num(t2af["strong"]["CV_geom_origin"]["r2"]),
+        "SchwSafeJthree": _num(t2af["safe"]["J3_cont"][0]),
+        "SchwSafeJthreeStd": _num(t2af["safe"]["J3_cont"][1]),
+        "SchwStrongJthree": _num(t2af["strong"]["J3_cont"][0]),
+        "SchwStrongJthreeStd": _num(t2af["strong"]["J3_cont"][1]),
+        "DiamondChecks": str(diamond_checks),
+        "DiamondViolations": str(diamond_violations),
+        "DiamondRatioDeficit": _num(1.0 - diamond_max_ratio),
         "WideN": str(t2b["n"]),
         "WideSamples": str(t2b["samples"]),
         "WideTotal": str(t2b["samples"] * (len(t2b["r0_values"]) + 1)),
