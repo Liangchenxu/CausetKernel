@@ -1857,10 +1857,13 @@ def render_exp12b(data: Dict[str, Any]) -> str:
         for point in group["points"]
         for rec in point["records"]
     ]
-    diamond_checked = sum(int(r["diamond_audit"]["checked"]) for r in t2a_records)
-    diamond_violations = sum(int(r["diamond_audit"]["violations"]) for r in t2a_records)
+    flat = data.get("task2A_flat_controls")
+    flat_records = list(flat.get("records", [])) if flat else []
+    all_diamond_records = t2a_records + flat_records
+    diamond_checked = sum(int(r["diamond_audit"]["checked"]) for r in all_diamond_records)
+    diamond_violations = sum(int(r["diamond_audit"]["violations"]) for r in all_diamond_records)
     diamond_max_ratio = max(
-        float(r["diamond_audit"]["max_occupied_over_dt"]) for r in t2a_records
+        float(r["diamond_audit"]["max_occupied_over_dt"]) for r in all_diamond_records
     )
     diamond_margin = 1.0 - diamond_max_ratio
 
@@ -1876,6 +1879,14 @@ def render_exp12b(data: Dict[str, Any]) -> str:
          f"{diamond_checked} 点，越界 {diamond_violations} 点，"
          f"max((abs(t)+d_opt)/dt)=1-{_num(diamond_margin)}"],
     ]
+    if flat:
+        sa_rows.append([
+            f"Task 2A M=0 连续底噪（N_bg={flat['N_bg']}, M_w={flat['M_w']}, "
+            f"{flat['samples']} 样本）",
+            f"dipole_cv={_stat(flat['dipole_cv_flat_cont'])}；"
+            f"I2={_stat(flat['I2_flat_cont'])}；"
+            f"J3={_stat(flat['J3_flat_cont'])}",
+        ])
 
     t1_rows = []
     for p in t1["points"]:
@@ -1914,7 +1925,9 @@ def render_exp12b(data: Dict[str, Any]) -> str:
             p = grp["points"][i]
             t2a_rows.append([
                 gname, _num(grp["tau_half"]), _num(r0), _num(p["cv_geom"]),
-                _stat(p["dipole_cv_cont"]), _stat(p["eta_jac_cont"]),
+                _stat(p["dipole_cv_cont"]), _num(p["Delta_I2_cont"]),
+                _num(p["snr_vs_flat"]), "是" if p["effective_snr_gate"] else "否",
+                _stat(p["eta_jac_cont"]),
                 _stat(p["petrov_skew_cont"]), _stat(p["J3_cont"]),
             ])
     t2a_fit_rows = []
@@ -1923,10 +1936,16 @@ def render_exp12b(data: Dict[str, Any]) -> str:
         pw = f["power"]
         t2a_fit_rows.append([
             gname, _num(t2a[gname]["tau_half"]),
+            ", ".join(_num(x) for x in f["effective_r0_values"]),
+            str(f["n_effective"]),
             f"{_num(pw['p'])} [{_num(pw['p_ci95'][0])}, {_num(pw['p_ci95'][1])}]",
             _num(pw["r2"]),
-            _num(f["M_tau2_r3_origin"]["slope"]), _num(f["M_tau2_r3_origin"]["r2"]),
-            _num(f["CV_geom_origin"]["slope"]), _num(f["CV_geom_origin"]["r2"]),
+            _num(f["M_tau2_r3_origin"]["r2"]),
+            _num(f["CV_geom_origin"]["r2"]),
+            f"{_num(f['power_all_points']['p'])} "
+            f"[{_num(f['power_all_points']['p_ci95'][0])}, "
+            f"{_num(f['power_all_points']['p_ci95'][1])}]",
+            _num(f["power_all_points"]["r2"]),
             _stat(f["J3_cont"]),
         ])
 
@@ -1963,12 +1982,15 @@ def render_exp12b(data: Dict[str, Any]) -> str:
                   "J3 均值", "J3 标准差", "来源"], conv_rows),
         f"### 表 2A：史瓦西零噪声连续 M/r^3（V7 统一口径，"
         f"N_bg={data['configs']['N_bg_schw']}, M_w={data['configs']['M_w_schw']}）\n\n"
+        "说明：Delta_I2_cont=sqrt(max(0,(E[I2]-E[I2_flat])/3))；"
+        "SNR=(mean_obs-flat_mean)/sqrt(std_obs^2+flat_std^2)。\n\n"
         + _table(["组", "tau_half", "r0", "CV_geom", "dipole_cv_cont",
-                  "eta_Jac^cont", "petrov_skew_cont", "J3_cont"], t2a_rows),
+                  "Delta_I2_cont", "SNR_vs_flat", "SNR>2", "eta_Jac^cont",
+                  "petrov_skew_cont", "J3_cont"], t2a_rows),
         "### 表 2B：真实史瓦西因果菱形连续潮汐幂律拟合\n\n"
-        + _table(["组", "tau_half", "幂律 p（95% CI）", "R²",
-                  "对 M*tau^2/r0^3 斜率", "过原点 R²",
-                  "对 CV_geom 斜率", "过原点 R²", "J3_cont"], t2a_fit_rows),
+        + _table(["组", "tau_half", "SNR>2 有效 r0", "n_eff", "有效幂律 p（95% CI）",
+                  "有效 R²", "有效 M*tau²/r0³ 过原点 R²", "有效 CV_geom 过原点 R²",
+                  "全点幂律 p（95% CI）", "全点 R²", "J3_cont"], t2a_fit_rows),
         "### 表 3A：n=15000 宽跨度史瓦西（每档 10 样本，tau_half=3.1）\n\n"
         + _table(["r0", "dipole_cv", "Delta_Weyl", "Delta_I2（无偏）",
                   "单样本 J3", "J3_debiased [95% CI]", "petrov_skew",
@@ -2005,24 +2027,41 @@ def render_exp12b(data: Dict[str, Any]) -> str:
         "连续核与有限尺度样本均值处于同量级平台，说明统一 `tau_vol` 腰围下"
         "该信号并未随 n 收敛到零。",
         "### 3. 任务 2A：史瓦西零噪声连续 M/r^3",
-        f"- 20 个样本均从真实因果菱形 abs(t)+d_opt(x,x0)<=dt 中加权采样；"
+        f"- 20 个史瓦西 + {flat['samples']} 个 M=0 样本均从真实因果菱形 "
+        "abs(t)+d_opt(x,x0)<=dt 中加权采样；"
         f"每样本精确抽检 200 点，共 {diamond_checked} 点，越界 {diamond_violations} 点，"
         f"最小边界裕量 {_num(diamond_margin)}。",
+        f"- 5D Sobol 第 5 维直接体积接受、连续 Sobol 前缀 pool、"
+        f"N_bg={flat['N_bg']}, M_w={flat['M_w']} 的 M=0 controls："
+        f"dipole_cv_flat_cont={_stat(flat['dipole_cv_flat_cont'])}，"
+        f"I2_flat_cont={_stat(flat['I2_flat_cont'])}，"
+        f"J3_flat_cont={_stat(flat['J3_flat_cont'])}。",
         f"- 弱场安全组（tau=2.5）幂律 p={_num(t2af['safe']['power']['p'])} "
         f"[{_num(t2af['safe']['power']['p_ci95'][0])}, "
         f"{_num(t2af['safe']['power']['p_ci95'][1])}]，R²={_num(t2af['safe']['power']['r2'])}；"
-        f"对 M*tau^2/r0^3 的过原点 R²={_num(t2af['safe']['M_tau2_r3_origin']['r2'])}，"
-        f"对 CV_geom 的过原点 R²={_num(t2af['safe']['CV_geom_origin']['r2'])}，"
-        f"J3_cont={_stat(t2af['safe']['J3_cont'])}。",
+        f"有效窗口 r0={t2af['safe']['effective_r0_values']}（{t2af['safe']['n_effective']} 点），"
+        f"M*tau^2/r0^3 过原点 R²={_num(t2af['safe']['M_tau2_r3_origin']['r2'])}，"
+        f"CV_geom 过原点 R²={_num(t2af['safe']['CV_geom_origin']['r2'])}，"
+        f"J3_cont={_stat(t2af['safe']['J3_cont'])}；"
+        f"全点 p={_num(t2af['safe']['power_all_points']['p'])}，"
+        f"R²={_num(t2af['safe']['power_all_points']['r2'])}。",
         f"- 强场对照组（tau=3.1）幂律 p={_num(t2af['strong']['power']['p'])} "
         f"[{_num(t2af['strong']['power']['p_ci95'][0])}, "
         f"{_num(t2af['strong']['power']['p_ci95'][1])}]，R²={_num(t2af['strong']['power']['r2'])}；"
-        f"对 M*tau^2/r0^3 的过原点 R²={_num(t2af['strong']['M_tau2_r3_origin']['r2'])}，"
-        f"对 CV_geom 的过原点 R²={_num(t2af['strong']['CV_geom_origin']['r2'])}，"
-        f"J3_cont={_stat(t2af['strong']['J3_cont'])}。",
-        "- 两组的 p 置信区间均排除 3，且对 M*tau^2/r0^3 与 CV_geom 的过原点 R² 均为负；"
-        "因此统一 `tau_vol` 连续核不支持精确 r0^-3，也不支持过原点 M*tau^2/r0^3 标度。",
-        "宽跨度数据存在明显的非零截距/有限背景噪声底；本报告保留该负结果，不用旧的坐标切面数据替代。",
+        f"有效窗口 r0={t2af['strong']['effective_r0_values']}（{t2af['strong']['n_effective']} 点），"
+        f"M*tau^2/r0^3 过原点 R²={_num(t2af['strong']['M_tau2_r3_origin']['r2'])}，"
+        f"CV_geom 过原点 R²={_num(t2af['strong']['CV_geom_origin']['r2'])}，"
+        f"J3_cont={_stat(t2af['strong']['J3_cont'])}；"
+        f"全点 p={_num(t2af['strong']['power_all_points']['p'])}，"
+        f"R²={_num(t2af['strong']['power_all_points']['r2'])}。",
+        f"- 两组有效窗口分别只有 {t2af['safe']['n_effective']} / "
+        f"{t2af['strong']['n_effective']} 个点，因而有效 R²="
+        f"{_num(t2af['safe']['power']['r2'])} / {_num(t2af['strong']['power']['r2'])} "
+        "和小样本 p 点估计不能单独作为定律证据；"
+        f"强场有效窗口 p={_num(t2af['strong']['power']['p'])} 且 "
+        f"M*tau^2/r0^3 过原点 R²={_num(t2af['strong']['M_tau2_r3_origin']['r2'])}，"
+        "但 bootstrap 区间在两点情形退化，"
+        "全点拟合仍受远场噪底影响。所有点（含 SNR<=2 的远场点）均保留在表 2A。",
         "### 4. 任务 2B：n=15000 宽跨度有限 n 无偏 I2",
         f"- 传统 Delta_Weyl 幂律 p={_num(fw['p'])} "
         f"[{_num(fw['p_ci95'][0])}, {_num(fw['p_ci95'][1])}]，"

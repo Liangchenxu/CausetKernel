@@ -7,9 +7,9 @@ This checklist covers the final human actions that cannot be completed safely wi
 - Review paper/main.tex, paper/references.bib, paper/verified_values.tex, and reports/paper_verification_report.md.
 - Re-run the automated numeric and static checks:
 
-      $env:PYTHONPATH = "D:\CausetKernel"
-      & "D:\miniconda\envs\causet\python.exe" -u scripts\verify_paper_numbers.py --refresh
-      & "D:\miniconda\envs\causet\python.exe" -u scripts\build_arxiv_bundle.py
+      $env:PYTHONPATH = (Get-Location).Path
+      & "<causet-python>" -u scripts\verify_paper_numbers.py --refresh
+      & "<causet-python>" -u scripts\build_arxiv_bundle.py
 
 - Extract paper/arxiv_submission.tar.gz in a clean directory or upload it to Overleaf.
 - Compile with pdflatex -> bibtex -> pdflatex -> pdflatex, or use Overleaf's pdfLaTeX plus BibTeX job.
@@ -39,6 +39,7 @@ The current workspace intentionally has no paper/main.pdf because pdflatex, xela
 
 - Enable the GitHub repository in the Zenodo GitHub integration before publishing the release.
 - Verify that Zenodo reads .zenodo.json and associates the release tag v1.0.0 with the record.
+- If the author supplies an ORCID, add it to CITATION.cff as authors[0].orcid with the https://orcid.org/0000-0000-0000-0000 form and to .zenodo.json as creators[0].orcid with the bare 16-character identifier.
 - Publish the Zenodo record and copy the assigned version DOI.
 - Add the DOI to README.md, CITATION.cff, and any release notes, then commit and push the metadata update.
 - Verify the concept DOI and version DOI separately; cite the version DOI for v1.0.0 and retain the concept DOI for future releases.

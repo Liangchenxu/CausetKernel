@@ -1,8 +1,8 @@
 # Paper 数值与静态语法核验报告
 
-- 手稿：paper/main.tex（SHA-256 fc423be5bfb7edda）
-- 数值宏文件：paper/verified_values.tex（SHA-256 76d8bd4591e5f8f0）
-- 核验宏数量：124
+- 手稿：paper/main.tex（SHA-256 ff8d14c51e288378）
+- 数值宏文件：paper/verified_values.tex（SHA-256 b80dec3a3a6d4040）
+- 核验宏数量：145
 - TeX 编译器：本机未安装
 
 ## 核验闸门
@@ -10,7 +10,7 @@
 | 核验项 | 结果 | 证据 |
 |---|---|---|
 | Summary JSON finite scan | 通过 | 0 NaN/Inf in exp10/11/12/12b |
-| Numeric macro refresh | 通过 | 124 macros match finalized JSON |
+| Numeric macro refresh | 通过 | 145 macros match finalized JSON |
 | Macro usage | 通过 | all generated macros used |
 | Braces | 通过 | balance=0 |
 | LaTeX environments | 通过 | balanced |
@@ -20,7 +20,7 @@
 | Bibliography coverage | 通过 | all entries cited |
 | Figure files | 通过 | 5 paths, all present |
 | Label definitions | 通过 | 37 labels, no duplicates |
-| Cross references | 通过 | 13 references resolved |
+| Cross references | 通过 | 14 references resolved |
 
 ## 核心数值来源
 
@@ -43,42 +43,63 @@
 | \CrossEtaCV | 0.05168 |
 | \ContNbg | 100000 |
 | \ContMw | 2500 |
-| \ContMinkDip | 0.02873 |
-| \ContMinkDipStd | 0.007643 |
-| \PpEtaLow | 1.417 |
-| \PpEtaMid | 0.8909 |
-| \PpEtaHigh | 0.9956 |
-| \NarEtaLow | 1.073 |
-| \NarEtaMid | 0.8555 |
-| \NarEtaHigh | 0.9782 |
-| \NarContDip | 0.1819 |
-| \NarContDipStd | 0.001811 |
-| \NarContJthree | -0.8907 |
-| \NarContJthreeStd | 0.05401 |
+| \ContMinkDip | 0.009136 |
+| \ContMinkDipStd | 0.002998 |
+| \PpEtaLow | 0.9325 |
+| \PpEtaMid | 1.002 |
+| \PpEtaHigh | 0.918 |
+| \NarEtaLow | 0.9388 |
+| \NarEtaMid | 0.8901 |
+| \NarEtaHigh | 0.9399 |
+| \NarContDip | 0.1748 |
+| \NarContDipStd | 0.001317 |
+| \NarContJthree | -0.9899 |
+| \NarContJthreeStd | 0.002665 |
 | \CoordSliceDip | 0.1308 |
 | \SolverErrTen | 0.003405 |
 | \SolverErrFour | 0.02012 |
-| \SchwContNbg | 40000 |
-| \SchwContMw | 1200 |
-| \SchwSafeP | 0.3834 |
-| \SchwSafePlow | -0.879 |
-| \SchwSafePhigh | 1.851 |
-| \SchwSafeRtwo | 0.1527 |
-| \SchwSafeMOriginRtwo | -5.202 |
-| \SchwSafeCvOriginRtwo | -5.052 |
-| \SchwStrongP | -0.0692 |
-| \SchwStrongPlow | -0.4807 |
-| \SchwStrongPhigh | 0.7692 |
-| \SchwStrongRtwo | 0.02567 |
-| \SchwStrongMOriginRtwo | -21.85 |
-| \SchwStrongCvOriginRtwo | -20.73 |
-| \SchwSafeJthree | -0.4591 |
-| \SchwSafeJthreeStd | 0.3525 |
-| \SchwStrongJthree | -0.2364 |
-| \SchwStrongJthreeStd | 0.6852 |
-| \DiamondChecks | 4000 |
+| \SchwContNbg | 20000 |
+| \SchwContMw | 5000 |
+| \SchwSafeP | 0.921 |
+| \SchwSafePlow | 0.921 |
+| \SchwSafePhigh | 0.921 |
+| \SchwSafeRtwo | 1 |
+| \SchwSafeMOriginRtwo | -1.911 |
+| \SchwSafeCvOriginRtwo | -1.709 |
+| \SchwStrongP | 3.144 |
+| \SchwStrongPlow | 3.144 |
+| \SchwStrongPhigh | 3.144 |
+| \SchwStrongRtwo | 1 |
+| \SchwStrongMOriginRtwo | 0.9981 |
+| \SchwStrongCvOriginRtwo | 0.9809 |
+| \SchwSafeJthree | -0.5835 |
+| \SchwSafeJthreeStd | 0.3325 |
+| \SchwStrongJthree | -0.5784 |
+| \SchwStrongJthreeStd | 0.406 |
+| \SchwFlatDip | 0.01224 |
+| \SchwFlatDipStd | 0.003753 |
+| \SchwFlatITwo | 4.918\times10^{-4} |
+| \SchwFlatITwoStd | 2.756\times10^{-4} |
+| \SchwFlatJthree | 0.5959 |
+| \SchwFlatJthreeStd | 0.3887 |
+| \SchwFlatSamples | 2 |
+| \SchwSafeEffN | 2 |
+| \SchwStrongEffN | 2 |
+| \SchwSafeEffRzero | 4, 6 |
+| \SchwStrongEffRzero | 4, 4.65 |
+| \SchwSafeAllP | 1.03 |
+| \SchwSafeAllPlow | 0.4247 |
+| \SchwSafeAllPhigh | 1.568 |
+| \SchwSafeAllRtwo | 0.723 |
+| \SchwSafeAllMOriginRtwo | -0.04636 |
+| \SchwStrongAllP | 1.641 |
+| \SchwStrongAllPlow | 1.271 |
+| \SchwStrongAllPhigh | 2.133 |
+| \SchwStrongAllRtwo | 0.9479 |
+| \SchwStrongAllMOriginRtwo | 0.7968 |
+| \DiamondChecks | 4400 |
 | \DiamondViolations | 0 |
-| \DiamondRatioDeficit | 3.939\times10^{-5} |
+| \DiamondRatioDeficit | 2.968\times10^{-5} |
 | \WideN | 15000 |
 | \WideSamples | 10 |
 | \WideTotal | 50 |
@@ -142,7 +163,7 @@
 | \WaistSePpHigh | 4.081 |
 | \WaistSeSchLow | 1.135 |
 | \WaistSeSchHigh | 1.507 |
-| \ExpTwelvebElapsed | 2901 |
+| \ExpTwelvebElapsed | 3774 |
 | \ExpTwelvebPeak | 9.717 |
 
 ## 结构与编译说明

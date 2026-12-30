@@ -71,10 +71,11 @@ EXP12_SUMMARY = ROOT / "results" / "exp12_referee_proofing_closure" / "summary.j
 N_BG = 100000
 M_W = 2500
 N_BG_FULL = 100000   # threshold for "full" scale (below this = reduced smoke)
-N_BG_SCHW = 40000
-M_W_SCHW = 1200
+N_BG_SCHW = 20000
+M_W_SCHW = 5000
 FEATURE_KEYS = ("dipole_cv", "petrov_skew", "J3", "I2", "I3", "split13", "log_gap_ratio")
-SAMPLER_VERSION = "exact_schwarzschild_diamond_v1"
+SAMPLER_VERSION = "exact_schwarzschild_diamond_sobol5d_v2"
+TASK1_SAMPLER_VERSION = "sobol_prefix_v1"
 _WAIST_BOX_CACHE: Dict[Tuple[float, float, float, str], Dict[str, float]] = {}
 
 
@@ -213,8 +214,7 @@ def _continuum_v7_record(
     # from those counts and the central half (closest to 0.5) is retained.
     n_take = min(int(M_w), int(bg_t.shape[0]))
     pool_size = min(2 * n_take, int(bg_t.shape[0]))
-    pool_idx = np.random.default_rng(int(seed) + 4242).choice(
-        int(bg_t.shape[0]), size=pool_size, replace=False)
+    pool_idx = np.arange(pool_size, dtype=np.int64)
     pool_t = bg_t[pool_idx]
     P = cone(pool_t, "past")
     F = cone(pool_t, "future")
@@ -247,6 +247,8 @@ def _continuum_v7_record(
         "kind": kind, "seed": int(seed), "omega": float(omega), "eta0": float(eta0),
         "N_bg": int(N_bg), "M_w": int(n_take), "waist_pool": int(pool_size),
         "waist_definition": "central half of candidate pool by coordinate-free tau_vol",
+        "pool_selection": "continuous Sobol prefix (no rng.choice)",
+        "sampler_version": TASK1_SAMPLER_VERSION,
         "features": {k: float(dm[k]) for k in FEATURE_KEYS},
         "mu": [float(x) for x in res["mu"][:6]],
         "elapsed_sec": float(time.perf_counter() - t0),
@@ -304,6 +306,8 @@ def run_task1() -> Dict[str, Any]:
             "waist": "central 50% candidate band ordered by coordinate-free tau_vol from N_bg cone counts",
             "parity_basis": "[1, tau_vol, u_rad, u_rad^2] via parity_project_gram",
             "sampling": "sqrt(-g) volume weighting, N_bg=100000, M_w=2500",
+            "pool_selection": "continuous Sobol prefix (no rng.choice)",
+            "sampler_version": TASK1_SAMPLER_VERSION,
         },
     }
     path.write_text(json.dumps(result), encoding="utf-8")
@@ -339,6 +343,17 @@ def run_task1_extra() -> Dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 def _schwarzschild_rho_bounds(M: float, r0: float, tau_half: float) -> Dict[str, float]:
+    if M == 0.0:
+        if r0 <= tau_half:
+            raise ValueError("flat diamond requires r0 > tau_half")
+        r_min = float(r0) - float(tau_half)
+        r_max = float(r0) + float(tau_half)
+        return {
+            "dt": float(tau_half), "rho0": float(r0),
+            "rho_min": r_min, "rho_max": r_max,
+            "r_min": r_min, "r_max": r_max,
+            "n_min": 1.0, "n_max": 1.0,
+        }
     dt = tau_half / math.sqrt(1.0 - 2.0 * M / r0)
     rstar0 = float(_schwarzschild_tortoise(r0, M))
     r_min = brentq(lambda r: float(_schwarzschild_tortoise(r, M)) - (rstar0 - dt),
@@ -371,10 +386,17 @@ def _schwarzschild_sampling_box(
     if cached is not None:
         return cached
     geom = _schwarzschild_rho_bounds(M, r0, tau_half)
-    waist = schwarzschild_waist_half_widths(
-        r0=float(r0), tau_half=float(tau_half), M=float(M), device=str(device)
-    )
-    transverse = float(waist["transverse_endpoint_lambda"])
+    if M == 0.0:
+        transverse = float(tau_half)
+        waist_radial = float(tau_half)
+        waist_transverse = float(tau_half)
+    else:
+        waist = schwarzschild_waist_half_widths(
+            r0=float(r0), tau_half=float(tau_half), M=float(M), device=str(device)
+        )
+        transverse = float(waist["transverse_endpoint_lambda"])
+        waist_radial = float(waist["radial"])
+        waist_transverse = float(waist["transverse_y"])
     half_x = max(
         float(geom["rho0"] - geom["rho_min"]),
         float(geom["rho_max"] - geom["rho0"]),
@@ -390,8 +412,8 @@ def _schwarzschild_sampling_box(
         "rho_max": float(geom["rho_max"]),
         "half_x": float(half_x),
         "half_transverse": float(transverse),
-        "waist_radial": float(waist["radial"]),
-        "waist_transverse": float(waist["transverse_y"]),
+        "waist_radial": waist_radial,
+        "waist_transverse": waist_transverse,
     }
     _WAIST_BOX_CACHE[key] = box
     return box
@@ -413,14 +435,19 @@ def _schwarzschild_diamond_boundary_audit(
         np.asarray([[geom["rho0"], 0.0, 0.0]], dtype=np.float64),
         (n_checked, 3),
     ).copy()
-    audit_device = "cuda" if torch.cuda.is_available() else "cpu"
-    distances = np.asarray(
-        schwarzschild_optical_distance(
-            centers, np.asarray(chosen[:, 1:4], dtype=np.float64),
-            M=float(M), device=audit_device,
-        ),
-        dtype=np.float64,
-    )
+    if M == 0.0:
+        distances = np.linalg.norm(
+            np.asarray(chosen[:, 1:4], dtype=np.float64) - centers, axis=1
+        )
+    else:
+        audit_device = "cuda" if torch.cuda.is_available() else "cpu"
+        distances = np.asarray(
+            schwarzschild_optical_distance(
+                centers, np.asarray(chosen[:, 1:4], dtype=np.float64),
+                M=float(M), device=audit_device,
+            ),
+            dtype=np.float64,
+        )
     occupied = np.abs(np.asarray(chosen[:, 0], dtype=np.float64)) + distances
     excess = occupied - float(geom["dt"])
     tolerance = 5.0e-13
@@ -454,6 +481,10 @@ def _schwarzschild_inside_diamond_mask(
     center = torch.tensor([[geom["rho0"], 0.0, 0.0]], dtype=torch.float64, device=device)
     t_t = torch.as_tensor(t, dtype=torch.float64, device=device)
     xyz_t = torch.as_tensor(xyz, dtype=torch.float64, device=device)
+    available = float(geom["dt"]) - torch.abs(t_t)
+    if M == 0.0:
+        inside = available >= torch.linalg.vector_norm(xyz_t - center, dim=1)
+        return inside.to("cpu").numpy().astype(bool, copy=False)
     rho = torch.linalg.vector_norm(xyz_t, dim=1)
     r = torch.as_tensor(
         _schwarzschild_radius(rho.to("cpu").numpy(), M),
@@ -469,7 +500,6 @@ def _schwarzschild_inside_diamond_mask(
             np.asarray([_schwarzschild_radius(np.asarray([geom["rho0"]]), M)[0]]), M
         )[0]
     )
-    available = float(geom["dt"]) - torch.abs(t_t)
     lower = _schwarzschild_radial_angular_lower_bound(
         center.expand(n, 3), xyz_t, center_radius, rho, center_rstar, rstar, M
     )
@@ -518,7 +548,7 @@ def _sample_schwarzschild_volume(
     rho0, rho_min, rho_max = box["rho0"], box["rho_min"], box["rho_max"]
     half_x, half_transverse = box["half_x"], box["half_transverse"]
     w_max = float(_schw_volume_weight(np.asarray([rho_min]), M)[0])
-    sobol = Sobol(d=4, scramble=True, seed=int(seed))
+    sobol = Sobol(d=5, scramble=True, seed=int(seed))
     chunks = []
     have = 0
     offset = 0
@@ -526,7 +556,7 @@ def _sample_schwarzschild_volume(
         need = max(4096, 8 * (int(width) - int(have)))
         batch_size = 1 << max(12, (need - 1).bit_length())
         q = (sobol.random(batch_size) if offset == 0
-             else Sobol(d=4, scramble=True, seed=int(seed) + offset).random(batch_size))
+             else Sobol(d=5, scramble=True, seed=int(seed) + offset).random(batch_size))
         offset += 1
         t = (2.0 * q[:, 0] - 1.0) * dt
         ux = 2.0 * q[:, 1] - 1.0
@@ -537,8 +567,8 @@ def _sample_schwarzschild_volume(
         z = uz * half_transverse
         rho = np.sqrt(x * x + y * y + z * z)
         w = _schw_volume_weight(rho, M) / max(w_max, 1e-30)
-        u_draw = np.random.default_rng(int(seed) + 100000 + offset).random(rho.size)
-        ok = (rho >= rho_min) & (rho <= rho_max) & (u_draw < np.clip(w, 0.0, 1.0))
+        volume_draw = q[:, 4]
+        ok = (rho >= rho_min) & (rho <= rho_max) & (volume_draw < np.clip(w, 0.0, 1.0))
         if not ok.any():
             continue
         cand_xyz_np = np.column_stack([x[ok], y[ok], z[ok]])
@@ -572,6 +602,22 @@ def _schwarzschild_cone_batch(
     """
     if int(n_modes) != 20 or int(gl_order) != 64:
         raise ValueError("Schwarzschild production cones require the audited 20x64 solver")
+    if M == 0.0:
+        out = torch.empty((S_t.shape[0], bg_t.shape[0]), dtype=torch.bool, device=S_t.device)
+        for start in range(0, S_t.shape[0], 64):
+            stop = min(start + 64, S_t.shape[0])
+            dt_m = S_t[start:stop, None] - bg_t[None, :]
+            euclid = torch.linalg.vector_norm(
+                S_xyz[start:stop, None, :] - bg_xyz[None, :, :], dim=-1
+            )
+            causal = torch.abs(dt_m) >= euclid
+            if which == "past":
+                out[start:stop] = (dt_m > 0.0) & causal
+            elif which == "future":
+                out[start:stop] = (dt_m < 0.0) & causal
+            else:
+                out[start:stop] = causal
+        return out
     from src.curved_sprinkling import schwarzschild_optical_distance
     dev = S_t.device
     rho_bg = torch.linalg.vector_norm(bg_xyz, dim=1)
@@ -669,8 +715,7 @@ def _schwarzschild_continuum_record(
 
     n_take = min(int(M_w), int(bg_t.shape[0]))
     pool_size = min(2 * n_take, int(bg_t.shape[0]))
-    pool_idx = np.random.default_rng(int(seed) + 9424).choice(
-        int(bg_t.shape[0]), size=pool_size, replace=False)
+    pool_idx = np.arange(pool_size, dtype=np.int64)
     pool_t = bg_t[pool_idx]
     pool_xyz = bg_xyz[pool_idx]
     causal = _schwarzschild_cone_batch(
@@ -705,10 +750,12 @@ def _schwarzschild_continuum_record(
     res = _metrics_from_kernel(S, tau_sub, u_rad_sub)
     dm = res["metrics"]
     return {
-        "kind": "Schwarzschild", "seed": int(seed), "r0": float(r0),
+        "kind": "Schwarzschild", "seed": int(seed), "r0": float(r0), "M": float(M),
         "tau_half": float(tau_half), "N_bg": int(N_bg), "M_w": int(n_take),
         "waist_pool": int(pool_size),
         "waist_definition": "central half of candidate pool by coordinate-free tau_vol",
+        "pool_selection": "continuous Sobol prefix (no rng.choice)",
+        "volume_sampling": "5D Sobol with fifth coordinate as acceptance draw",
         "sampler_version": SAMPLER_VERSION,
         "diamond_audit": diamond_audit,
         "sampling_box": {
@@ -777,6 +824,76 @@ def _valid_task2a_checkpoint(rec: Dict[str, Any]) -> bool:
     )
 
 
+def _valid_flat_checkpoint(rec: Dict[str, Any]) -> bool:
+    return bool(
+        _valid_task2a_checkpoint(rec)
+        and rec.get("M") == 0.0
+        and rec.get("pool_selection") == "continuous Sobol prefix (no rng.choice)"
+    )
+
+
+def run_task2a_flat_controls() -> Dict[str, Any]:
+    """Two M=0 controls under the exact Task 2A kernel protocol."""
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    path = OUT_DIR / "_checkpoint_task2a_flat.json"
+    records = []
+    for j in range(2):
+        cp = OUT_DIR / f"_checkpoint_t2a_flat_{j}.json"
+        rec = None
+        if cp.exists():
+            rec = json.loads(cp.read_text(encoding="utf-8"))
+            if not _valid_flat_checkpoint(rec):
+                cp.unlink()
+                rec = None
+        if rec is None:
+            print(f"  [t2a-flat] M=0 seed={j+1}/2", flush=True)
+            rec = _schwarzschild_continuum_record(
+                4.0, 3.1, 126200 + j, N_bg=N_BG_SCHW, M_w=M_W_SCHW, M=0.0
+            )
+            cp.write_text(json.dumps(rec), encoding="utf-8")
+        if not _valid_flat_checkpoint(rec):
+            raise AssertionError("invalid Task 2A M=0 flat checkpoint")
+        records.append(rec)
+    result = {
+        "M": 0.0,
+        "r0": 4.0,
+        "tau_half": 3.1,
+        "N_bg": int(N_BG_SCHW),
+        "M_w": int(M_W_SCHW),
+        "samples": len(records),
+        "dipole_cv_flat_cont": _mean_std(
+            [rec["features"]["dipole_cv"] for rec in records]
+        ),
+        "I2_flat_cont": _mean_std([rec["features"]["I2"] for rec in records]),
+        "J3_flat_cont": _mean_std([rec["features"]["J3"] for rec in records]),
+        "records": records,
+    }
+    path.write_text(json.dumps(result), encoding="utf-8")
+    return result
+
+
+def _annotate_task2a_flat(
+    task2a: Dict[str, Any], flat_controls: Dict[str, Any],
+) -> None:
+    flat_dip, flat_dip_std = flat_controls["dipole_cv_flat_cont"]
+    flat_i2, _flat_i2_std = flat_controls["I2_flat_cont"]
+    for group in task2a.values():
+        for point in group["points"]:
+            mean_dip, std_dip = point["dipole_cv_cont"]
+            noise = math.sqrt(float(std_dip) ** 2 + float(flat_dip_std) ** 2)
+            delta_dip = max(0.0, float(mean_dip) - float(flat_dip))
+            snr = delta_dip / max(noise, 1.0e-15)
+            point["dipole_cv_flat_cont"] = [float(flat_dip), float(flat_dip_std)]
+            point["snr_vs_flat"] = float(snr)
+            point["Delta_I2_cont"] = float(
+                math.sqrt(max(
+                    0.0,
+                    (float(point["mean_I2"]) - float(flat_i2)) / 3.0,
+                ))
+            )
+            point["effective_snr_gate"] = bool(snr > 2.0)
+
+
 def run_task2a() -> Dict[str, Any]:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     path = OUT_DIR / "_checkpoint_task2a.json"
@@ -815,17 +932,21 @@ def run_task2a() -> Dict[str, Any]:
                     rec = _schwarzschild_continuum_record(r0, tau_half, seed)
                     cp.write_text(json.dumps(rec), encoding="utf-8")
                 if not _valid_task2a_checkpoint(rec):
-                    raise AssertionError("task-2A checkpoint does not match N_bg=40000, M_w=1200")
+                    raise AssertionError(
+                        f"task-2A checkpoint does not match N_bg={N_BG_SCHW}, M_w={M_W_SCHW}"
+                    )
                 recs.append(rec)
             geom = _schwarzschild_geometry(r0, tau_half)
             dip = [r["features"]["dipole_cv"] for r in recs]
             sk = [r["features"]["petrov_skew"] for r in recs]
             j3 = [r["features"]["J3"] for r in recs]
+            i2 = [r["features"]["I2"] for r in recs]
             eta = [d / geom["cv_geom"] for d in dip] if geom["cv_geom"] > 0 else [0.0]
             grp.append({
                 "r0": float(r0), "cv_geom": float(geom["cv_geom"]),
                 "dipole_cv_cont": _mean_std(dip), "petrov_skew_cont": _mean_std(sk),
                 "J3_cont": _mean_std(j3), "eta_jac_cont": _mean_std(eta),
+                "mean_I2": float(np.mean(i2)), "std_I2": float(np.std(i2)),
                 "records": recs,
             })
         out_groups[gname] = {"tau_half": float(tau_half), "r0_values": list(r0s), "points": grp}
@@ -833,24 +954,62 @@ def run_task2a() -> Dict[str, Any]:
     return out_groups
 
 
-def _fit_group(group: Dict[str, Any]) -> Dict[str, Any]:
+def _empty_fit() -> Dict[str, Any]:
+    return {
+        "p": 0.0, "prefactor": 0.0, "r2": 0.0, "p_ci95": [0.0, 0.0],
+        "insufficient_effective_points": True,
+    }
+
+
+def _fit_group(group: Dict[str, Any], flat_controls: Dict[str, Any]) -> Dict[str, Any]:
     r0s = np.array(group["r0_values"], dtype=np.float64)
     dip = np.array([p["dipole_cv_cont"][0] for p in group["points"]])
-    power = _fit_power_ci(r0s, dip, seed=125000)
+    mask = np.array([bool(p["effective_snr_gate"]) for p in group["points"]])
+    r0_eff = r0s[mask]
+    dip_eff = dip[mask]
+    power_all = _fit_power_ci(r0s, dip, seed=125000) if len(r0s) >= 2 else _empty_fit()
+    if len(r0_eff) >= 2:
+        power = _fit_power_ci(r0_eff, dip_eff, seed=125000)
+    else:
+        power = _empty_fit()
     j3_records = [
         float(rec["features"]["J3"])
         for point in group["points"]
         for rec in point["records"]
     ]
-    mt2r3 = group["tau_half"] ** 2 / r0s ** 3
-    cv = np.array([p["cv_geom"] for p in group["points"]])
+    mt2r3_all = group["tau_half"] ** 2 / r0s ** 3
+    cv_all = np.array([p["cv_geom"] for p in group["points"]])
+    mt2r3_eff = group["tau_half"] ** 2 / r0_eff ** 3
+    cv_eff = np.array([
+        point["cv_geom"]
+        for point, selected in zip(group["points"], mask)
+        if selected
+    ], dtype=np.float64)
+    origin_mt = _origin_fit(mt2r3_eff, dip_eff) if len(r0_eff) >= 2 else {
+        "slope": 0.0, "r2": 0.0
+    }
+    origin_cv = _origin_fit(cv_eff, dip_eff) if len(r0_eff) >= 2 else {
+        "slope": 0.0, "r2": 0.0
+    }
     return {
         "r0_values": list(group["r0_values"]),
         "dipole_cont": [float(x) for x in dip],
         "J3_cont": _mean_std(j3_records),
+        "effective_mask": [bool(x) for x in mask],
+        "effective_r0_values": [float(x) for x in r0_eff],
+        "n_effective": int(mask.sum()),
         "power": power,
-        "M_tau2_r3_origin": _origin_fit(mt2r3, dip),
-        "CV_geom_origin": _origin_fit(cv, dip),
+        "M_tau2_r3_origin": origin_mt,
+        "CV_geom_origin": origin_cv,
+        "power_all_points": power_all,
+        "M_tau2_r3_origin_all_points": _origin_fit(mt2r3_all, dip),
+        "CV_geom_origin_all_points": _origin_fit(cv_all, dip),
+        "flat_controls": {
+            "dipole_cv_flat_cont": flat_controls["dipole_cv_flat_cont"],
+            "I2_flat_cont": flat_controls["I2_flat_cont"],
+            "snr_definition": "(mean_obs-flat_mean)/sqrt(std_obs^2+flat_std^2)",
+            "effective_threshold": 2.0,
+        },
         "theory_p": 3.0,
     }
 
@@ -1023,6 +1182,11 @@ def plot_results(summary: Dict[str, Any], path: Path) -> None:
         fit = summary["task2A_fits"][gname]["power"]
         axR.loglog(r0s, dip, marker + "-", color=color,
                    label=f"cont tau={grp['tau_half']} p={fit['p']:.2f}")
+    flat = summary.get("task2A_flat_controls")
+    if flat:
+        flat_dip = float(flat["dipole_cv_flat_cont"][0])
+        axR.axhline(flat_dip, color="#777777", ls="--", lw=1.1,
+                    label=f"M=0 flat={flat_dip:.4f}")
     if t2b:
         r0s_f = np.array(t2b["r0_values"])
         dw = np.array([t2b["per_r0"][f"r{r:.1f}"]["Delta_Weyl"] for r in r0s_f])
@@ -1053,6 +1217,11 @@ def _recorded_elapsed(summary: Dict[str, Any]) -> float:
     for g in summary["task2A"].values():
         for p in g["points"]:
             total += sum(r.get("elapsed_sec", 0.0) for r in p["records"])
+    if summary.get("task2A_flat_controls"):
+        total += sum(
+            r.get("elapsed_sec", 0.0)
+            for r in summary["task2A_flat_controls"].get("records", [])
+        )
     for r in summary["task2B"].get("records", []):
         total += r.get("timing", {}).get("sample_sec", 0.0)
     for r in summary["task2B"].get("mink", []):
@@ -1115,6 +1284,8 @@ def update_research_log(summary: Dict[str, Any]) -> None:
     t2b = summary["task2B_analysis"]
     nariai = next(p for p in t1["points"]
                   if p["kind"] == "Nariai" and abs(p["eta0"] - 1.02) < 1e-9)
+    mink = next(p for p in t1["points"] if p["kind"] == "Mink")
+    mink_i2 = float(np.mean([rec["features"]["I2"] for rec in mink["records"]]))
     extra = summary.get("task1_extra")
     lines = [
         LOG_MARKER,
@@ -1128,6 +1299,8 @@ def update_research_log(summary: Dict[str, Any]) -> None:
         "连续核的腰围严格用 `tau_vol` 选取（无坐标），与 V7 的腰围是同一体积观测量。",
         f"- 统一口径连续极限：Nariai 1.02 连续 dipole_cv={nariai['dipole_cv_cont'][0]:.4f}+/-"
         f"{nariai['dipole_cv_cont'][1]:.4f}，J3_cont={nariai['J3_cont'][0]:.4f}。",
+        f"- Task 1 Mink 连续底噪：dipole_cv={mink['dipole_cv_cont'][0]:.4f}+/-"
+        f"{mink['dipole_cv_cont'][1]:.4f}，I2={mink_i2:.6f}。",
     ]
     if extra:
         lines.append(
@@ -1138,26 +1311,41 @@ def update_research_log(summary: Dict[str, Any]) -> None:
         for point in group["points"]
         for rec in point["records"]
     ]
-    diamond_checked = sum(int(r["diamond_audit"]["checked"]) for r in t2a_records)
-    diamond_violations = sum(int(r["diamond_audit"]["violations"]) for r in t2a_records)
-    diamond_max_excess = max(float(r["diamond_audit"]["max_excess_sec"]) for r in t2a_records)
+    flat = summary.get("task2A_flat_controls")
+    flat_records = list(flat.get("records", [])) if flat else []
+    all_diamond_records = t2a_records + flat_records
+    diamond_checked = sum(int(r["diamond_audit"]["checked"]) for r in all_diamond_records)
+    diamond_violations = sum(int(r["diamond_audit"]["violations"]) for r in all_diamond_records)
+    diamond_max_excess = max(float(r["diamond_audit"]["max_excess_sec"]) for r in all_diamond_records)
     diamond_min_margin = 1.0 - max(
-        float(r["diamond_audit"]["max_occupied_over_dt"]) for r in t2a_records
+        float(r["diamond_audit"]["max_occupied_over_dt"]) for r in all_diamond_records
     )
     lines.append(
-        f"- Task 2A 史瓦西因果菱形边界审计：20 个样本每样本抽检 200 点，共 {diamond_checked} 点；"
+        f"- Task 2A 史瓦西因果菱形边界审计：20 个史瓦西 + {len(flat_records)} 个 M=0 样本，"
+        f"每样本抽检 200 点，共 {diamond_checked} 点；"
         f"越界 {diamond_violations} 点，最大越界 {diamond_max_excess:.3e} s，"
         f"最小边界裕量 {diamond_min_margin:.3e}。"
     )
+    if flat:
+        lines.append(
+            f"- Task 2A M=0 连续底噪（N_bg={flat['N_bg']}, M_w={flat['M_w']}, "
+            f"{flat['samples']} 样本）：dipole_cv_flat_cont="
+            f"{flat['dipole_cv_flat_cont'][0]:.4f}+/-{flat['dipole_cv_flat_cont'][1]:.4f}，"
+            f"I2_flat_cont={flat['I2_flat_cont'][0]:.6f}+/-{flat['I2_flat_cont'][1]:.6f}。"
+        )
     for gname in ("safe", "strong"):
         g = t2a[gname]
         fit = summary["task2A_fits"][gname]
+        effective_text = (
+            f"SNR>2 有效窗口 {fit['n_effective']} 点 {fit['effective_r0_values']}。"
+            if "n_effective" in fit else "。"
+        )
         lines.append(
             f"- 史瓦西连续 {gname} 组（tau={g['tau_half']}）：p_cont={fit['power']['p']:.4f} "
             f"[{fit['power']['p_ci95'][0]:.4f}, {fit['power']['p_ci95'][1]:.4f}]，"
             f"R2={fit['power']['r2']:.4f}；对 M*tau^2/r0^3 过原点 R2="
             f"{fit['M_tau2_r3_origin']['r2']:.4f}；J3_cont="
-            f"{fit['J3_cont'][0]:.4f}+/-{fit['J3_cont'][1]:.4f}。"
+            f"{fit['J3_cont'][0]:.4f}+/-{fit['J3_cont'][1]:.4f}；" + effective_text
         )
     lines.append(
         f"- 有限 n=15000 宽跨度（每档 10 样本）：Delta_Weyl p="
@@ -1190,8 +1378,10 @@ def main() -> None:
     extra = run_task1_extra()
     if extra:
         extra["existing_convergence"] = _existing_nariai_convergence()
+    task2a_flat = run_task2a_flat_controls()
     task2a = run_task2a()
-    task2a_fits = {g: _fit_group(task2a[g]) for g in task2a}
+    _annotate_task2a_flat(task2a, task2a_flat)
+    task2a_fits = {g: _fit_group(task2a[g], task2a_flat) for g in ("safe", "strong")}
     task2b = run_task2b()
     task2b_analysis = _analyze_task2b(task2b)
     summary = {
@@ -1203,6 +1393,7 @@ def main() -> None:
                     "task2b_samples": int(task2b.get("n_samples", 10))},
         "solver_accuracy_audit": solver_audit,
         "task1": task1, "task1_extra": extra,
+        "task2A_flat_controls": task2a_flat,
         "task2A": task2a, "task2A_fits": task2a_fits,
         "task2B": task2b, "task2B_analysis": task2b_analysis,
         "peak_gpu_memory_gb": float(torch.cuda.max_memory_allocated() / (1024.0 ** 3)),
@@ -1232,9 +1423,14 @@ def main_task2a_only() -> None:
     task2a_checkpoint = OUT_DIR / "_checkpoint_task2a.json"
     if task2a_checkpoint.exists():
         task2a_checkpoint.unlink()
+    flat_checkpoint = OUT_DIR / "_checkpoint_task2a_flat.json"
+    if flat_checkpoint.exists():
+        flat_checkpoint.unlink()
     wall_start = time.perf_counter()
+    task2a_flat = run_task2a_flat_controls()
     task2a = run_task2a()
-    task2a_fits = {g: _fit_group(task2a[g]) for g in task2a}
+    _annotate_task2a_flat(task2a, task2a_flat)
+    task2a_fits = {g: _fit_group(task2a[g], task2a_flat) for g in ("safe", "strong")}
     wall_sec = float(time.perf_counter() - wall_start)
     new_peak = float(torch.cuda.max_memory_allocated() / (1024.0 ** 3)) if torch.cuda.is_available() else 0.0
     old_task2a_elapsed = sum(
@@ -1243,39 +1439,61 @@ def main_task2a_only() -> None:
         for point in group["points"]
         for rec in point["records"]
     )
+    old_flat_elapsed = sum(
+        float(rec.get("elapsed_sec", 0.0))
+        for rec in existing.get("task2A_flat_controls", {}).get("records", [])
+    )
     new_task2a_elapsed = sum(
         float(rec.get("elapsed_sec", 0.0))
         for group in task2a.values()
         for point in group["points"]
         for rec in point["records"]
     )
+    new_flat_elapsed = sum(
+        float(rec.get("elapsed_sec", 0.0))
+        for rec in task2a_flat["records"]
+    )
     records = [
         rec for group in task2a.values()
         for point in group["points"]
         for rec in point["records"]
     ]
+    all_records = records + list(task2a_flat["records"])
     updated = dict(existing)
+    updated["configs"] = {
+        **existing.get("configs", {}),
+        "N_bg_schw": int(N_BG_SCHW),
+        "M_w_schw": int(M_W_SCHW),
+        "task2a_sampler_version": SAMPLER_VERSION,
+        "task2a_flat_samples": int(task2a_flat["samples"]),
+    }
+    updated["task2A_flat_controls"] = task2a_flat
     updated["task2A"] = task2a
     updated["task2A_fits"] = task2a_fits
     updated["elapsed_sec"] = float(
-        existing["elapsed_sec"] - old_task2a_elapsed + new_task2a_elapsed
+        existing["elapsed_sec"] - old_task2a_elapsed - old_flat_elapsed
+        + new_task2a_elapsed + new_flat_elapsed
     )
     updated["peak_gpu_memory_gb"] = float(
         max(float(existing["peak_gpu_memory_gb"]), new_peak)
     )
     updated["task2A_rerun"] = {
         "sampler_version": SAMPLER_VERSION,
-        "samples": len(records),
-        "sample_elapsed_sec": new_task2a_elapsed,
+        "samples": len(all_records),
+        "schwarzschild_samples": len(records),
+        "flat_samples": len(task2a_flat["records"]),
+        "sample_elapsed_sec": float(new_task2a_elapsed + new_flat_elapsed),
+        "schwarzschild_sample_elapsed_sec": new_task2a_elapsed,
+        "flat_sample_elapsed_sec": new_flat_elapsed,
         "wall_sec": wall_sec,
         "peak_gpu_memory_gb": new_peak,
-        "boundary_checks": sum(int(r["diamond_audit"]["checked"]) for r in records),
-        "boundary_violations": sum(int(r["diamond_audit"]["violations"]) for r in records),
+        "boundary_checks": sum(int(r["diamond_audit"]["checked"]) for r in all_records),
+        "boundary_violations": sum(int(r["diamond_audit"]["violations"]) for r in all_records),
         "max_boundary_excess_sec": max(
-            float(r["diamond_audit"]["max_excess_sec"]) for r in records
+            float(r["diamond_audit"]["max_excess_sec"]) for r in all_records
         ),
         "min_boundary_margin": 1.0 - max(
-            float(r["diamond_audit"]["max_occupied_over_dt"]) for r in records
+            float(r["diamond_audit"]["max_occupied_over_dt"]) for r in all_records
         ),
         "preserved_sections": [
             "solver_accuracy_audit", "task1", "task1_extra", "task2B", "task2B_analysis"
@@ -1291,6 +1509,8 @@ def main_task2a_only() -> None:
         checkpoint.unlink()
     if task2a_checkpoint.exists():
         task2a_checkpoint.unlink()
+    if flat_checkpoint.exists():
+        flat_checkpoint.unlink()
     print(
         f"Exp 12b Task 2A hotfix complete: wall={wall_sec:.1f}s, "
         f"sample_elapsed={new_task2a_elapsed:.1f}s, peak={new_peak:.3f}GB, "
@@ -1299,8 +1519,76 @@ def main_task2a_only() -> None:
     )
 
 
+def main_task1_only() -> None:
+    """Recompute Task 1 continuum points while preserving Task 1 extra."""
+    summary_path = OUT_DIR / "summary.json"
+    if not summary_path.is_file():
+        raise FileNotFoundError("existing finalized summary.json is required")
+    existing = json.loads(summary_path.read_text(encoding="utf-8"))
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    torch.backends.cuda.matmul.allow_tf32 = False
+    if torch.cuda.is_available():
+        torch.cuda.reset_peak_memory_stats()
+    task1_checkpoint = OUT_DIR / "_checkpoint_task1.json"
+    if task1_checkpoint.exists():
+        task1_checkpoint.unlink()
+    for checkpoint in OUT_DIR.glob("_checkpoint_t1_*.json"):
+        checkpoint.unlink()
+    wall_start = time.perf_counter()
+    task1 = run_task1()
+    wall_sec = float(time.perf_counter() - wall_start)
+    new_peak = float(torch.cuda.max_memory_allocated() / (1024.0 ** 3)) if torch.cuda.is_available() else 0.0
+    old_task1_elapsed = sum(
+        float(rec.get("elapsed_sec", 0.0))
+        for point in existing["task1"]["points"]
+        for rec in point["records"]
+    )
+    new_task1_elapsed = sum(
+        float(rec.get("elapsed_sec", 0.0))
+        for point in task1["points"]
+        for rec in point["records"]
+    )
+    updated = dict(existing)
+    updated["task1"] = task1
+    updated["elapsed_sec"] = float(
+        existing["elapsed_sec"] - old_task1_elapsed + new_task1_elapsed
+    )
+    updated["peak_gpu_memory_gb"] = float(
+        max(float(existing["peak_gpu_memory_gb"]), new_peak)
+    )
+    updated["task1_rerun"] = {
+        "sampler_version": TASK1_SAMPLER_VERSION,
+        "samples": sum(len(point["records"]) for point in task1["points"]),
+        "sample_elapsed_sec": new_task1_elapsed,
+        "wall_sec": wall_sec,
+        "peak_gpu_memory_gb": new_peak,
+        "pool_selection": "continuous Sobol prefix (no rng.choice)",
+        "preserved_sections": [
+            "solver_accuracy_audit", "task1_extra", "task2A", "task2A_fits",
+            "task2B", "task2B_analysis",
+        ],
+    }
+    _validate_finite(updated)
+    summary_path.write_text(
+        json.dumps(updated, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    plot_results(updated, OUT_DIR / "exp12b_closure_audit.png")
+    update_research_log(updated)
+    if task1_checkpoint.exists():
+        task1_checkpoint.unlink()
+    for checkpoint in OUT_DIR.glob("_checkpoint_t1_*.json"):
+        checkpoint.unlink()
+    print(
+        f"Exp 12b Task 1 hotfix complete: wall={wall_sec:.1f}s, "
+        f"mink={task1['points'][0]['dipole_cv_cont'][0]:.6f}, peak={new_peak:.3f}GB",
+        flush=True,
+    )
+
+
 if __name__ == "__main__":
     if "--task2a-only" in sys.argv:
         main_task2a_only()
+    elif "--task1-only" in sys.argv:
+        main_task1_only()
     else:
         main()

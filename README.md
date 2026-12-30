@@ -18,13 +18,16 @@ Author: Chenxu Liang (Independent Researcher)
 | Kasner Type N versus Type D blind accuracy | 96.88% | Exp 12 |
 | Kasner Type I(u=4) versus Type D blind accuracy | 81.25% | Exp 12 |
 | Unified Nariai continuum dipole CV | 0.1819 +/- 0.001811 | Exp 12b |
+| Task 2A M=0 continuum dipole floor | 0.01224 +/- 0.003753 | Exp 12b |
+| Task 2A Safe all-point power fit | p=1.03, R²=0.7230 | Exp 12b |
+| Task 2A Strong SNR>2 window (2 radii) | p=3.144, Mτ²/r₀³ origin R²=0.9981 | Exp 12b |
 | Wide finite-n Delta_I2 exponent, 95% CI | 1.605 [0.4033, 4.209] | Exp 12b |
 | pp-wave boost Doppler log slope | 2.025 (theory 2), R² 0.9829 | Exp 12 |
 | Conformal orthogonal decoding | R²(alpha)=0.9020, R²(Omega_W)=0.7441 | Exp 12 |
 | pp-wave versus Kasner D, V7 blind accuracy | 91.67% | Exp 12 |
 | Minkowski versus Schwarzschild, V7 blind accuracy | 75.00% | Exp 12 |
 
-The results include negative and limiting findings. The unified coordinate-free continuum kernel does not support a universal constant eta_Jac or an origin-forced M/r³ law at finite background. The finite-n wide-range Schwarzschild confidence intervals are too broad to establish an exact r⁻³ exponent. The detailed tables, statistics, runtimes, and physical diagnostics are maintained in the experiment reports under reports/.
+The results include negative and limiting findings. The unified continuum kernel does not establish a universal constant eta_Jac or a robust origin-forced M/r³ law. The low-noise Strong window is compatible with the expected cubic scaling, but it contains only two radii and its saturated R² is not independent evidence. All points, including those below SNR>2, remain in the report tables. The detailed statistics, runtimes, and physical diagnostics are maintained under reports/.
 
 ## Publication figures
 
@@ -65,19 +68,19 @@ The current execution environment has no pdflatex, xelatex, latexmk, bibtex, or 
 
 ## Reproduce
 
-Run from D:\CausetKernel in PowerShell. The full Exp 12b run with restored 20x64 Schwarzschild calculations takes about 45 minutes on the recorded GPU and keeps per-sample checkpoints until final finite-value validation:
+Run from the repository root in PowerShell. Replace <causet-python> with the path to the prepared Python interpreter. The full Exp 12b run with restored 20x64 Schwarzschild calculations takes about an hour on the recorded GPU and keeps per-sample checkpoints until final finite-value validation:
 
-    $env:PYTHONPATH = "D:\CausetKernel"
-    & "D:\miniconda\envs\causet\python.exe" -u experiments\exp12b_closure_audit.py
-    & "D:\miniconda\envs\causet\python.exe" -u scripts\generate_reports.py --experiment exp12b
-    & "D:\miniconda\envs\causet\python.exe" -u scripts\make_paper_figures.py
-    & "D:\miniconda\envs\causet\python.exe" -u scripts\verify_paper_numbers.py --refresh
-    & "D:\miniconda\envs\causet\python.exe" -u scripts\build_arxiv_bundle.py
-    & "D:\miniconda\envs\causet\python.exe" -m unittest discover -s tests -p "test_*.py" -v
+    $env:PYTHONPATH = (Get-Location).Path
+    & "<causet-python>" -u experiments\exp12b_closure_audit.py
+    & "<causet-python>" -u scripts\generate_reports.py --experiment exp12b
+    & "<causet-python>" -u scripts\make_paper_figures.py
+    & "<causet-python>" -u scripts\verify_paper_numbers.py --refresh
+    & "<causet-python>" -u scripts\build_arxiv_bundle.py
+    & "<causet-python>" -m unittest discover -s tests -p "test_*.py" -v
 
 Install the recorded environment with:
 
-    & "D:\miniconda\envs\causet\python.exe" -m pip install -r requirements.txt
+    & "<causet-python>" -m pip install -r requirements.txt
 
 For a CUDA build of PyTorch matching the recorded environment, install PyTorch 2.14.1 from the CUDA 12.6 wheel index before installing the remaining requirements.
 

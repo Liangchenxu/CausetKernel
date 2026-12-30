@@ -89,6 +89,7 @@ def _build_macros(data: Dict[str, Dict[str, Any]]) -> Dict[str, str]:
     )
     t1, t1x = e12b["task1"], e12b["task1_extra"]
     t2a, t2af = e12b["task2A"], e12b["task2A_fits"]
+    flat = e12b["task2A_flat_controls"]
     t2b = e12b["task2B_analysis"]
     nar = next(p for p in t1["points"]
                if p["kind"] == "Nariai" and abs(p["eta0"] - 1.02) < 1e-9)
@@ -99,12 +100,14 @@ def _build_macros(data: Dict[str, Dict[str, Any]]) -> Dict[str, str]:
         for point in group["points"]
         for rec in point["records"]
     ]
-    diamond_checks = sum(int(rec["diamond_audit"]["checked"]) for rec in t2a_records)
+    flat_records = list(flat["records"])
+    diamond_records = t2a_records + flat_records
+    diamond_checks = sum(int(rec["diamond_audit"]["checked"]) for rec in diamond_records)
     diamond_violations = sum(
-        int(rec["diamond_audit"]["violations"]) for rec in t2a_records
+        int(rec["diamond_audit"]["violations"]) for rec in diamond_records
     )
     diamond_max_ratio = max(
-        float(rec["diamond_audit"]["max_occupied_over_dt"]) for rec in t2a_records
+        float(rec["diamond_audit"]["max_occupied_over_dt"]) for rec in diamond_records
     )
 
     macros: Dict[str, str] = {
@@ -158,6 +161,35 @@ def _build_macros(data: Dict[str, Dict[str, Any]]) -> Dict[str, str]:
         "SchwSafeJthreeStd": _num(t2af["safe"]["J3_cont"][1]),
         "SchwStrongJthree": _num(t2af["strong"]["J3_cont"][0]),
         "SchwStrongJthreeStd": _num(t2af["strong"]["J3_cont"][1]),
+        "SchwFlatDip": _num(flat["dipole_cv_flat_cont"][0]),
+        "SchwFlatDipStd": _num(flat["dipole_cv_flat_cont"][1]),
+        "SchwFlatITwo": _num(flat["I2_flat_cont"][0]),
+        "SchwFlatITwoStd": _num(flat["I2_flat_cont"][1]),
+        "SchwFlatJthree": _num(flat["J3_flat_cont"][0]),
+        "SchwFlatJthreeStd": _num(flat["J3_flat_cont"][1]),
+        "SchwFlatSamples": str(flat["samples"]),
+        "SchwSafeEffN": str(t2af["safe"]["n_effective"]),
+        "SchwStrongEffN": str(t2af["strong"]["n_effective"]),
+        "SchwSafeEffRzero": ", ".join(
+            _num(x) for x in t2af["safe"]["effective_r0_values"]
+        ),
+        "SchwStrongEffRzero": ", ".join(
+            _num(x) for x in t2af["strong"]["effective_r0_values"]
+        ),
+        "SchwSafeAllP": _num(t2af["safe"]["power_all_points"]["p"]),
+        "SchwSafeAllPlow": _num(t2af["safe"]["power_all_points"]["p_ci95"][0]),
+        "SchwSafeAllPhigh": _num(t2af["safe"]["power_all_points"]["p_ci95"][1]),
+        "SchwSafeAllRtwo": _num(t2af["safe"]["power_all_points"]["r2"]),
+        "SchwSafeAllMOriginRtwo": _num(
+            t2af["safe"]["M_tau2_r3_origin_all_points"]["r2"]
+        ),
+        "SchwStrongAllP": _num(t2af["strong"]["power_all_points"]["p"]),
+        "SchwStrongAllPlow": _num(t2af["strong"]["power_all_points"]["p_ci95"][0]),
+        "SchwStrongAllPhigh": _num(t2af["strong"]["power_all_points"]["p_ci95"][1]),
+        "SchwStrongAllRtwo": _num(t2af["strong"]["power_all_points"]["r2"]),
+        "SchwStrongAllMOriginRtwo": _num(
+            t2af["strong"]["M_tau2_r3_origin_all_points"]["r2"]
+        ),
         "DiamondChecks": str(diamond_checks),
         "DiamondViolations": str(diamond_violations),
         "DiamondRatioDeficit": _num(1.0 - diamond_max_ratio),
@@ -271,6 +303,8 @@ def _build_macros(data: Dict[str, Dict[str, Any]]) -> Dict[str, str]:
             schw_rows.append(
                 f"{group_name} & {_num(group['tau_half'])} & {_num(r0)} & "
                 f"{_math(p['cv_geom'])} & {_stat(p['dipole_cv_cont'])} & "
+                f"{_math(p['Delta_I2_cont'])} & {_math(p['snr_vs_flat'])} & "
+                f"{'是' if p['effective_snr_gate'] else '否'} & "
                 f"{_stat(p['eta_jac_cont'])} & {_stat(p['petrov_skew_cont'])} & "
                 f"{_stat(p['J3_cont'])} \\tabularnewline%"
             )

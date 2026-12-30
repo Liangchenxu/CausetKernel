@@ -326,6 +326,10 @@ def make_fig3(e11: Dict[str, Any], e12: Dict[str, Any],
         ax_l.errorbar(xs, ys, yerr=es, fmt=marker + "-", ms=5.5, lw=1.0, capsize=2.5,
                       color=color, ecolor=color,
                       label=rf"continuum, $\tau_{{\rm half}}={grp['tau_half']:.1f}$")
+    flat = e12b["task2A_flat_controls"]
+    flat_dip = float(flat["dipole_cv_flat_cont"][0])
+    ax_l.axhline(flat_dip, color=COLORS["gray"], ls="--", lw=1.0,
+                 label=rf"$M=0$ flat ({flat_dip:.4f})")
     t2b = e12b["task2B_analysis"]
     xs_f = np.array(t2b["r0_values"], dtype=float)
     ys_f = np.array([t2b["per_r0"][f"r{r0:.1f}"]["Delta_I2"] for r0 in xs_f], dtype=float)
