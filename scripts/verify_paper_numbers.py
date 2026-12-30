@@ -355,6 +355,9 @@ def _build_macros(data: Dict[str, Dict[str, Any]]) -> Dict[str, str]:
         "WaistSePpHigh": _num(d12["waist_frac_ablation"][-1]["SNR_pp_vs_Mink"]),
         "WaistSeSchLow": _num(d12["waist_frac_ablation"][0]["SNR_Schw_vs_Mink"]),
         "WaistSeSchHigh": _num(d12["waist_frac_ablation"][-1]["SNR_Schw_vs_Mink"]),
+        "WaistVfourRate": _pct(max(
+            row["Nariai_v4_gt_v3_rate"] for row in d12["waist_frac_ablation"]
+        )),
         "ExpTwelvebElapsed": _num(e12b["elapsed_sec"]),
         "ExpTwelvebPeak": _num(e12b["peak_gpu_memory_gb"]),
     }
@@ -635,6 +638,29 @@ def _audit_ascii() -> List[Tuple[str, bool, str]]:
     )]
 
 
+_STANDARD_UPPERCASE_MACROS = frozenset({
+    "Big", "Bigg", "Biggl", "Biggr", "Bigl", "Bigr", "Bigm",
+    "Delta", "Gamma", "Lambda", "LaTeX", "Leftarrow", "Leftrightarrow",
+    "Longrightarrow", "Longleftarrow", "Longleftrightarrow", "Omega", "Phi",
+    "Pi", "Psi", "Rightarrow", "Sigma", "TeX", "Theta", "Upsilon", "Xi",
+})
+
+
+def _audit_uppercase_macros(
+    tex: str, defined: Dict[str, str],
+) -> List[Tuple[str, bool, str]]:
+    clean = _strip_comments(tex)
+    referenced = set(re.findall(r"(?<!\\)\\([A-Z][A-Za-z0-9]*)", clean))
+    custom = referenced - _STANDARD_UPPERCASE_MACROS
+    missing = sorted(custom - set(defined))
+    return [(
+        "Uppercase custom macro definitions",
+        not missing,
+        f"{len(custom)} uppercase custom macros resolved"
+        if not missing else f"undefined={missing}",
+    )]
+
+
 def _count_columns(row: str) -> int:
     return len(re.findall(r"(?<!\\)&", row)) + 1
 
@@ -687,6 +713,8 @@ def _audit_bibtex_quality(bib: str) -> List[Tuple[str, bool, str]]:
         locator = any(name in fields for name in ("journal", "eprint", "doi", "howpublished"))
         if missing or not locator:
             failures.append(f"{key}: missing={missing}, locator={locator}")
+        if "number" in fields and "volume" not in fields:
+            failures.append(f"{key}: number without volume")
         for name, value in fields.items():
             if name in ("doi", "eprint"):
                 continue
@@ -854,6 +882,7 @@ def main() -> None:
     checks.extend(_audit_citations(tex, bib))
     checks.extend(_audit_figures(tex))
     checks.extend(_audit_cross_references(tex))
+    checks.extend(_audit_uppercase_macros(tex, actual))
     checks.extend(_audit_ascii())
     checks.extend(_audit_wide_tables(tex))
     checks.extend(_audit_bibtex_quality(bib))

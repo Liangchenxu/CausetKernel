@@ -13,3 +13,7 @@ results/**/_run.*
 # Finalized experiment outputs are tracked
 !results/*/summary.json
 !results/*/*.png
+
+# Local upload and copy-paste helpers
+paper/overleaf_upload.zip
+paper/RELEASE_COPY.txt

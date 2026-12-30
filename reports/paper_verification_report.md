@@ -1,8 +1,8 @@
 # Paper 数值与静态语法核验报告
 
-- 手稿：paper/main.tex（SHA-256 249e18a2afaac345）
-- 数值宏文件：paper/verified_values.tex（SHA-256 9e60ad821401d4a2）
-- 核验宏数量：207
+- 手稿：paper/main.tex（SHA-256 a4361baa0d87f40b）
+- 数值宏文件：paper/verified_values.tex（SHA-256 8a206c16f658138f）
+- 核验宏数量：208
 - TeX 编译器：本机未安装
 
 ## 核验闸门
@@ -10,7 +10,7 @@
 | 核验项 | 结果 | 证据 |
 |---|---|---|
 | Summary JSON finite scan | 通过 | 0 NaN/Inf in exp10/11/12/12b |
-| Numeric macro refresh | 通过 | 207 macros match finalized JSON |
+| Numeric macro refresh | 通过 | 208 macros match finalized JSON |
 | Macro usage | 通过 | all generated macros used |
 | Braces | 通过 | balance=0 |
 | LaTeX environments | 通过 | balanced |
@@ -21,6 +21,7 @@
 | Figure files | 通过 | 5 paths, all present |
 | Label definitions | 通过 | 43 labels, no duplicates |
 | Cross references | 通过 | 20 references resolved |
+| Uppercase custom macro definitions | 通过 | 208 uppercase custom macros resolved |
 | Pure ASCII sources | 通过 | 0 non-ASCII bytes in main.tex/verified_values.tex/references.bib |
 | Wide-table overflow guard | 通过 | 5 wide tables compliant |
 | BibTeX field and escape audit | 通过 | 11 entries compliant |
@@ -229,6 +230,7 @@
 | \WaistSePpHigh | 4.081 |
 | \WaistSeSchLow | 1.135 |
 | \WaistSeSchHigh | 1.507 |
+| \WaistVfourRate | 0\% |
 | \ExpTwelvebElapsed | 5370 |
 | \ExpTwelvebPeak | 9.717 |
 
