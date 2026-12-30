@@ -48,7 +48,8 @@ try {
         "--preset", "production",
         "--n-seeds", "8",
         "--n-bg", "10000",
-        "--m-w", "2000"
+        "--m-w", "2000",
+        "--workers", "1"
     )
 
     Invoke-PythonStep -Name "render Task 2.2 report" -Arguments @(
@@ -70,3 +71,5 @@ finally {
 
 Write-Host ""
 Write-Host "v2 production queue completed successfully."
+$DonePath = Join-Path $RepoRoot "v2_outputs\queue.done"
+Set-Content -LiteralPath $DonePath -Value (Get-Date -Format "o") -Encoding UTF8

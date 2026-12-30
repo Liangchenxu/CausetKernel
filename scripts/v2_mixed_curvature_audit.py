@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ProcessPoolExecutor, as_completed
 import json
 import math
+import multiprocessing
 import os
 import sys
 import time
@@ -83,9 +85,49 @@ def _finite(obj: Any, path: str = "") -> None:
 
 def _write_atomic(path: Path, payload: Dict[str, Any]) -> None:
     _finite(payload)
-    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
     tmp.write_text(json.dumps(payload, indent=2), encoding="utf-8")
     os.replace(tmp, path)
+
+
+def _worker_init() -> None:
+    os.environ["OMP_NUM_THREADS"] = "1"
+    os.environ["OPENBLAS_NUM_THREADS"] = "1"
+    os.environ["MKL_NUM_THREADS"] = "1"
+    torch.set_num_threads(1)
+    torch.backends.cuda.matmul.allow_tf32 = False
+
+
+def _compute_and_save_record(task: Dict[str, Any]) -> Tuple[str, int, Dict[str, Any]]:
+    cfg = task["cfg"]
+    cid = str(cfg["id"])
+    seed_index = int(task["seed_index"])
+    seed = int(task["seed"])
+    n_bg = int(task["n_bg"])
+    m_w = int(task["m_w"])
+    preset = str(task["preset"])
+    margin = float(task["margin"])
+    path = Path(task["path"])
+    rec = static_spherical_continuum_record(
+        cfg["M"], cfg["Q"], cfg["Lambda"], cfg["r0"], TAU_HALF, seed,
+        n_bg=n_bg, m_w=m_w,
+    )
+    rec["horizon_margin"] = margin
+    rec["horizon_gate_pass"] = bool(margin > 0.0)
+    payload = {
+        "schema_version": "v2_mixed_curvature_record_v2",
+        "config_id": cid,
+        "group": cfg["group"],
+        "seed_index": seed_index,
+        "preset": preset,
+        "n_bg": n_bg,
+        "m_w": m_w,
+        "record": rec,
+    }
+    _write_atomic(path, payload)
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
+    return cid, seed_index, rec
 
 
 def _record_seed(config_index: int, seed_index: int) -> int:
@@ -637,8 +679,11 @@ def main() -> None:
     parser.add_argument("--n-bg", type=int, default=None)
     parser.add_argument("--m-w", type=int, default=None)
     parser.add_argument("--limit-records", type=int, default=None)
+    parser.add_argument("--workers", type=int, default=1)
     parser.add_argument("--optical-only", action="store_true")
     args = parser.parse_args()
+    if args.workers < 1:
+        raise ValueError("--workers must be >= 1")
     if args.optical_only:
         _run_optical_only()
         return
@@ -723,8 +768,8 @@ def main() -> None:
         raise AssertionError(f"transitivity audit failed: {audits}")
 
     margin_by_id = {cfg["id"]: float(horizon_audits[cfg["id"]]["margin"] or 0.0) for cfg in configs}
-    records_by_config: Dict[str, List[Dict[str, Any]]] = {cfg["id"]: [] for cfg in configs}
-    new_done = 0
+    records_map: Dict[Tuple[str, int], Dict[str, Any]] = {}
+    pending_tasks: List[Dict[str, Any]] = []
     for seed_index in range(n_seeds):
         for cfg_index, cfg in enumerate(configs):
             cid = cfg["id"]
@@ -734,42 +779,88 @@ def main() -> None:
                 saved = json.loads(path.read_text(encoding="utf-8"))
                 if not _validate_checkpoint(saved, cfg, seed_index, n_bg, m_w):
                     raise AssertionError(f"invalid checkpoint: {path}")
-                rec = saved["record"]
+                records_map[(cid, seed_index)] = saved["record"]
             else:
-                if args.limit_records is not None and new_done >= args.limit_records:
+                if args.limit_records is not None and len(pending_tasks) >= args.limit_records:
                     continue
-                print(
-                    f"[mixed {args.preset} {seed_index + 1}/{n_seeds}] {cid} "
-                    f"r0={cfg['r0']:.1f} M={cfg['M']:.1f} Q={cfg['Q']:.2f} "
-                    f"Lambda={cfg['Lambda']:.3f} seed={seed}",
-                    flush=True,
-                )
-                rec = static_spherical_continuum_record(
-                    cfg["M"], cfg["Q"], cfg["Lambda"], cfg["r0"], TAU_HALF, seed,
-                    n_bg=n_bg, m_w=m_w,
-                )
-                rec["horizon_margin"] = margin_by_id[cid]
-                rec["horizon_gate_pass"] = bool(margin_by_id[cid] > 0.0)
-                payload = {
-                    "schema_version": "v2_mixed_curvature_record_v2",
-                    "config_id": cid,
-                    "group": cfg["group"],
+                pending_tasks.append({
+                    "cfg": cfg,
                     "seed_index": int(seed_index),
-                    "preset": args.preset,
+                    "seed": int(seed),
                     "n_bg": int(n_bg),
                     "m_w": int(m_w),
-                    "record": rec,
+                    "preset": str(args.preset),
+                    "margin": float(margin_by_id[cid]),
+                    "path": str(path),
+                })
+
+    if args.workers == 1 or len(pending_tasks) <= 1:
+        for task in pending_tasks:
+            cfg = task["cfg"]
+            cid = cfg["id"]
+            seed_index = task["seed_index"]
+            print(
+                f"[mixed {args.preset} {seed_index + 1}/{n_seeds}] {cid} "
+                f"r0={cfg['r0']:.1f} M={cfg['M']:.1f} Q={cfg['Q']:.2f} "
+                f"Lambda={cfg['Lambda']:.3f} seed={task['seed']}",
+                flush=True,
+            )
+            _cid, _sidx, rec = _compute_and_save_record(task)
+            records_map[(_cid, _sidx)] = rec
+            print(
+                f"  saved elapsed={rec['elapsed_sec']:.1f}s dip={rec['features']['dipole_cv']:.4f} "
+                f"violations={rec['diamond_audit']['violations']}",
+                flush=True,
+            )
+    else:
+        print(
+            f"[mixed {args.preset}] running {len(pending_tasks)} pending records "
+            f"with workers={args.workers} (OMP/OPENBLAS/MKL=1)",
+            flush=True,
+        )
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+        thread_vars = ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS")
+        prev_env = {k: os.environ.get(k) for k in thread_vars}
+        for k in thread_vars:
+            os.environ[k] = "1"
+        try:
+            ctx = multiprocessing.get_context("spawn")
+            with ProcessPoolExecutor(
+                max_workers=int(args.workers),
+                mp_context=ctx,
+                initializer=_worker_init,
+            ) as executor:
+                future_to_task = {
+                    executor.submit(_compute_and_save_record, task): task
+                    for task in pending_tasks
                 }
-                _write_atomic(path, payload)
-                new_done += 1
-                print(
-                    f"  saved elapsed={rec['elapsed_sec']:.1f}s dip={rec['features']['dipole_cv']:.4f} "
-                    f"violations={rec['diamond_audit']['violations']}",
-                    flush=True,
-                )
-            records_by_config[cid].append(rec)
-            if torch.cuda.is_available():
-                torch.cuda.empty_cache()
+                done_count = 0
+                for future in as_completed(future_to_task):
+                    cid, seed_index, rec = future.result()
+                    records_map[(cid, seed_index)] = rec
+                    done_count += 1
+                    print(
+                        f"  [{done_count}/{len(pending_tasks)}] {cid} seed={seed_index + 1}/{n_seeds} "
+                        f"elapsed={rec['elapsed_sec']:.1f}s dip={rec['features']['dipole_cv']:.4f} "
+                        f"violations={rec['diamond_audit']['violations']}",
+                        flush=True,
+                    )
+        finally:
+            for k, val in prev_env.items():
+                if val is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = val
+
+    records_by_config: Dict[str, List[Dict[str, Any]]] = {
+        cfg["id"]: [
+            records_map[(cfg["id"], s)]
+            for s in range(n_seeds)
+            if (cfg["id"], s) in records_map
+        ]
+        for cfg in configs
+    }
 
     complete = all(len(records_by_config[cfg["id"]]) == n_seeds for cfg in configs)
     if not complete:
