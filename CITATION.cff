@@ -13,6 +13,7 @@ date-released: 2026-12-30
 license: MIT
 repository-code: "https://github.com/Liangchenxu/CausetKernel"
 url: "https://github.com/Liangchenxu/CausetKernel"
+doi: "10.5281/zenodo.25782991"
 keywords:
   - causal sets
   - discrete gravity
@@ -21,3 +22,16 @@ keywords:
   - spectral geometry
   - causal-set curvature
   - reproducible research
+preferred-citation:
+  type: article
+  title: "Coordinate-Free Electric Weyl Tidal Spectroscopy and Discrete Petrov Classification in Four-Dimensional Causal Sets"
+  authors:
+    - family-names: Liang
+      given-names: Chenxu
+      affiliation: Independent Researcher
+      orcid: "https://orcid.org/0009-0001-6645-8829"
+  year: 2026
+  publisher:
+    name: Zenodo
+  doi: "10.5281/zenodo.25783104"
+  url: "https://doi.org/10.5281/zenodo.25783104"

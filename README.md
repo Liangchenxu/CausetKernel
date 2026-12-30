@@ -1,5 +1,8 @@
 # CausetKernel
 
+[![Preprint DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25783104.svg)](https://doi.org/10.5281/zenodo.25783104)
+[![Code DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25782991.svg)](https://doi.org/10.5281/zenodo.25782991)
+
 CausetKernel is a reproducible research repository for coordinate-free curvature, electric-Weyl tidal spectroscopy, and discrete Petrov classification in four-dimensional causal sets. The central operator reads only the Boolean causal matrix \(D\), constructs a permutation-invariant light-cone union-Jaccard kernel, removes the low-order time/radius parity subspace, and extracts a three-dimensional spectral signature in double precision.
 
 Version: v1.0.0  
@@ -96,14 +99,32 @@ The repository separates results/, reports/, paper/, and scripts/. Each experime
 
 ## Citation
 
+### BibTeX
+
     @software{liang2026causetkernel,
-      author  = {Liang, Chenxu},
-      title   = {CausetKernel: Coordinate-Free Electric Weyl Tidal Spectroscopy and Discrete Petrov Classification in Four-Dimensional Causal Sets},
-      version = {1.0.0},
-      year    = {2026},
-      note    = {Independent Researcher},
-      url     = {https://github.com/Liangchenxu/CausetKernel}
+      author    = {Liang, Chenxu},
+      title     = {CausetKernel: Coordinate-Free Electric Weyl Tidal Spectroscopy and Discrete Petrov Classification in Four-Dimensional Causal Sets},
+      version   = {1.0.0},
+      year      = {2026},
+      publisher = {Zenodo},
+      doi       = {10.5281/zenodo.25782991},
+      url       = {https://doi.org/10.5281/zenodo.25782991}
     }
+
+    @misc{liang2026preprint,
+      author    = {Liang, Chenxu},
+      title     = {Coordinate-Free Electric Weyl Tidal Spectroscopy and Discrete Petrov Classification in Four-Dimensional Causal Sets},
+      year      = {2026},
+      publisher = {Zenodo},
+      doi       = {10.5281/zenodo.25783104},
+      url       = {https://doi.org/10.5281/zenodo.25783104}
+    }
+
+### APA (7th edition)
+
+    Liang, C. (2026). CausetKernel: Coordinate-Free Electric Weyl Tidal Spectroscopy and Discrete Petrov Classification in Four-Dimensional Causal Sets (Version 1.0.0) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.25782991
+
+    Liang, C. (2026). Coordinate-Free Electric Weyl Tidal Spectroscopy and Discrete Petrov Classification in Four-Dimensional Causal Sets [Preprint]. Zenodo. https://doi.org/10.5281/zenodo.25783104
 
 Machine-readable citation metadata is provided by CITATION.cff and .zenodo.json.
 
