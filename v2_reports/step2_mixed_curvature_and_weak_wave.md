@@ -1,4 +1,4 @@
-# Task 2.2：非真空 Ricci-Weyl 剥离与弱引力波降方差实测
+# Task 2.2b：非真空 Ricci-Weyl 剥离、正交预算纠错与生产接口审计
 
 ## 1. 审计红线
 
@@ -13,97 +13,112 @@
 | RN (Q/M=0.9) | 600 | 0 | 0 | True |
 
 - 连续核全部记录边界抽检：`6600` 点，违背 `0`。
-- 网格配置：`N_bg=1500`, `M_w=500`, `seeds=3`, `records=33`，全部使用 20-mode × 64-point FP64 光学求解器。
+- pilot 网格配置：`N_bg=1500`, `M_w=500`, `seeds=3`, `records=33`。
 
-## 2. Schwarzschild-de Sitter：Ricci 抗污染审计
+## 2. 确定性连续极限光学腰围检查（无撒点噪声）
 
-| 组 | Lambda | R=4Lambda | M/r0^3 | mu1/mu2/mu3 | dipole_cv | Delta_Weyl | eta_raw | eta_Weyl | skew | Delta_skew | I3_debiased [95% CI] |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Schw_ref | 0 | 0 | 0.01562 | 17.71 / 16.4 / 14.84 | 0.07195 +/- 0.02874 | 0.05567 | 1.358 | 1.209 | -0.09548 | -0.3773 | -2.044e-4 [-5.432e-4, 2.627e-6] |
-| SdS_L0.005 | 0.005 | 0.02 | 0.01562 | 17.46 / 16.79 / 15.75 | 0.04248 +/- 0.01561 | 0 | 0.7974 | 0 | -0.1629 | -0.336 | -5.316e-4 [-0.001259, 4.095e-5] |
-| SdS_L0.010 | 0.01 | 0.04 | 0.01562 | 18.43 / 16.46 / 16.1 | 0.06133 +/- 0.03236 | 0.04544 | 1.152 | 0.987 | 0.6428 | 0.4699 | 8.471e-4 [3.138e-5, 0.002415] |
-| SdS_L0.020 | 0.02 | 0.08 | 0.01562 | 17.9 / 16.28 / 15.02 | 0.07212 +/- 0.03457 | 0.04013 | 1.384 | 0.8718 | 0.1902 | 0.3098 | 1.645e-4 [2.902e-5, 3.360e-4] |
+| r0 | 最大 SdS 相对漂移 | SdS 展宽 | 漂移对 Lambda 斜率 |
+| --- | --- | --- | --- |
+| r0=3.2 | 0.02463 | 0.02463 | 1.205 |
+| r0=4.0 | 0.01609 | 0.02178 | -0.8936 |
 
-- `eta_Weyl` 使用纯 Weyl 弱场腰围几何 CV；`eta_raw=dipole/cv_geom_opt`。
-- `Delta_Weyl` 对 SdS(Lambda>0) 使用同 Lambda 的纯 de Sitter 零 Weyl 控制组，Schwarzschild 参考点使用 Mink 控制。
-- Delta_Weyl 对 Lambda 线性拟合：斜率 `0.09685`，R²=`0.001148`；相对展宽 `1.577`。
-- eta_Weyl 相对展宽 `1.577`，对 Lambda 斜率 `2.104`，R²=`0.001148`。
+| RN 拟合 | c_Q | alpha | beta | R² |
+| --- | --- | --- | --- | --- |
+| best | 1.296 | 0.002156 | 3.226 | 0.9999 |
+| c_Q=1 | 1 | 1.291e-4 | 3.174 | 0.9843 |
+| c_Q=4/3 | 1.333 | 0.002552 | 3.226 | 0.9996 |
 
-## 3. Reissner-Nordstrom：Weyl 电性衰减追踪
+- 零噪声光学腰围在固定 M 下仍随 Lambda 漂移约 `1.6%–2.5%`；RN 最佳有效系数 `c_Q=1.296`，位于纯电性 Weyl 的 1 与全黎曼潮汐的 4/3 之间，说明连续极限腰围同时受 Weyl 与各向异性无迹 Ricci 影响。完整 20 行数值表见 `v2_reports/step2b_code_audit.md`。
 
-| 组 | Q/M | W=M/r^3-Q^2/r^4 | Q^2/r^4 | mu1/mu2/mu3 | dipole_cv | Delta_Weyl | eta_raw | eta_Weyl | skew | Delta_skew | I3_debiased [95% CI] |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Schw_ref | 0 | 0.01562 | 0 | 17.71 / 16.4 / 14.84 | 0.07195 +/- 0.02874 | 0.05567 | 1.358 | 1.209 | -0.09548 | -0.3773 | -2.044e-4 [-5.432e-4, 2.627e-6] |
-| RN_Q0.4 | 0.4 | 0.015 | 6.250e-4 | 17.74 / 16.56 / 15.42 | 0.05809 +/- 0.01242 | 0.036 | 1.156 | 0.8147 | -0.0707 | -0.3525 | 5.375e-5 [-1.560e-4, 2.171e-4] |
-| RN_Q0.7 | 0.7 | 0.01371 | 0.001914 | 18.82 / 16.67 / 14.9 | 0.09603 +/- 0.02365 | 0.08452 | 2.154 | 2.092 | 0.07558 | -0.2062 | 5.195e-4 [-5.811e-4, 0.002084] |
-| RN_Q0.9 | 0.9 | 0.01246 | 0.003164 | 17.91 / 16.67 / 15.45 | 0.06083 +/- 0.008366 | 0.04029 | 1.558 | 1.097 | 0.03101 | -0.2508 | -7.238e-5 [-2.148e-4, 1.117e-4] |
+## 3. 混合曲率 pilot 结果与限制
 
-- `Delta_Weyl` 对 Weyl 幅值 W 线性拟合：斜率 `-0.5212`，R²=`0.001114`，Pearson r=`-0.03338`。
-- 幂律拟合：指数 `0.08013`，R²=`4.436e-4`。
-- 对无迹 Ricci 尺度 Q²/r^4 的线性拟合：斜率 `0.5212`，R²=`0.001114`，Pearson r=`0.03338`。
-- 若 V7 追踪电性 Weyl 而非无迹 Ricci，应看到 Delta_Weyl 随 W 正相关、而随 Q²/r^4 反向；实测 `r(W)=-0.03338`、`r(Q²/r^4)=0.03338`。
+- SdS 3-seed pilot 的 Delta_Weyl 与 eta_Weyl 相对展宽均为 `1.577`；该 pilot 统计功效不足，不能证明完全 Ricci 免疫。
+- RN 的 Delta_Weyl 与 Weyl 幅值相关 `r=-0.03338`、R²=`0.001114`；对无迹 Ricci 尺度的相关 `r=0.03338`。当前 pilot 未建立可靠追踪。
 
-## 4. 弱引力波降方差与样本壁垒
+## 4. 弱引力波统计纠错与诚实样本预算
 
-三种无偏处理（其中前两种为独立降方差策略）：
+- **已废弃**：Task 2.2 的 naive 线性 K=8 `8.978e4` 口径标记为 `DEPRECATED_OVER_OPTIMISTIC`；原因是未计入非负 dipole_cv 的正交平方根底 `sqrt(f(n)^2+(eta*s)^2)-f(n)`，会严重低估样本壁垒。
+- Mink holdout 零假阳性（raw/projected/GLS/I2 全部 n 档）：`True`。
 
-1. **3-fold 交叉拟合平直控制扣除**：每个 Mink 折只用另外两折估计噪声均值，对 `dipole_cv` 做中心化；严格去除正向平直偏差，并保留 Mink holdout 零假阳性检验。
-2. **投影特征值线性无偏组合**：以 top-3 归一化偏差的二维子空间为特征，在 Mink 上估计岭化协方差，以独立 ppWave(omega=0.9) 校准方向的 GLS 投影作为 Weyl 幅度估计；采用 3-fold 交叉拟合检验零假阳性。
-3. **多菱形 GLS/逆协方差组合**：将中心化 dipole_cv 与投影幅度在统一 CV 单位下联合，用 Mink 协方差构造最小方差线性无偏权重；零信号下期望严格为 0。
-
-### 4.1 噪声底与功率律
-
-| n | v1 原始均值底 | raw 中心化 RMS(dipole) | projected RMS(CV) | GLS RMS(CV) | 零假阳性 |
+| n | v1 原始均值底 | raw 中心化 RMS | projected RMS(CV) | GLS RMS(CV) | I2 中心化 RMS |
 | --- | --- | --- | --- | --- | --- |
-| 2000 | 0.07008 | 0.02315 | 0.06985 | 0.06771 | True |
-| 5000 | 0.05158 | 0.01295 | 0.03115 | 0.03233 | True |
-| 10000 | 0.0304 | 0.008076 | 0.01381 | 0.01392 | True |
-| 15000 | 0.02714 | 0.008137 | 0.01246 | 0.01267 | True |
+| 2000 | 0.07008 | 0.02315 | 0.06985 | 0.06771 | 0.009446 |
+| 5000 | 0.05158 | 0.01295 | 0.03115 | 0.03233 | 0.003768 |
+| 10000 | 0.0304 | 0.008076 | 0.01381 | 0.01392 | 0.001546 |
+| 15000 | 0.02714 | 0.008137 | 0.01246 | 0.01267 | 0.001548 |
 
-| 估计量 | c | alpha | alpha 95% CI | R² | 单菱形 N_req | K=8 总元素 |
+| 预算口径 | 单菱形 N_req | K=8 总元素 | 备注 |
+| --- | --- | --- | --- |
+| A v1 已发表 | 2.235e+6 | 1.883e+6 | v1 原口径 |
+| A 当前复算 | 1.199e+6 | 1.190e+6 | 未扣底均值底 |
+| B 正交校正 dipole | 2.494e+5 | 6.279e+5 | sqrt(f^2+(eta*s)^2)-f |
+| C 无偏 Delta_I2 | 2.087e+5 | 5.669e+5 | 单菱形范围 [2.052e+5, 2.124e+5] |
+
+### 4.1 正交模型 vs 实测
+
+| omega | 解析 CV | 正交预测 raw Diff | 实测 raw Diff | 实测 SE | z 分数 | 2σ 一致 |
 | --- | --- | --- | --- | --- | --- | --- |
-| 当前复算 v1 原始均值底 | 3.226 | 0.4981 | [0.2795, 0.7625] | 0.9678 | 1.199e+6 | 1.190e+6 |
-| 中心化 raw dipole | 1.49 | 0.5533 | [-0.01875, 0.6816] | 0.9601 | 7.347e+4 | 8.978e+4 |
-| 投影特征值线性无偏 | 65.85 | 0.9028 | [0.2524, 1.174] | 0.9809 | 5.731e+4 | 1.449e+5 |
-| 多菱形 GLS | 55.98 | 0.8833 | [0.2317, 1.216] | 0.9778 | 6.070e+4 | 1.497e+5 |
+| 0.35 | 0.008336 | 0.001045 | 6.918e-4 | 0.002772 | -0.1275 | True |
+| 0.5 | 0.01702 | 0.004124 | 0.004866 | 0.002672 | 0.2776 | True |
 
-- v1 已发布基线：c=`2.589`, alpha=`0.4619`, 单菱形 `2.235e+6`, K=8 总元素 `1.883e+6`。
-- v1 基线使用的是未扣除正向噪声底的 `mean(dipole_cv)`；新无偏估计量使用中心化 RMS，因此 N_req 降低同时反映了偏差扣除与投影/GLS 方差削减，不能全部归因于代数方差下降。
-- 所有 n 档 Mink holdout 零假阳性检验：`True`。
+### 4.2 实测 Delta_I2 响应斜率
 
-### 4.2 低幅值 ppWave 实测
+| omega | CV_geom | Delta_I2 | 预测 Delta_I2 | 实测/预测 |
+| --- | --- | --- | --- | --- |
+| 0.9 | 0.05534 | 0.009522 | 0.009492 | 1.003 |
+| 0.35 | 0.008336 | 1.425e-4 | 2.154e-4 | 0.6618 |
+| 0.5 | 0.01702 | 8.727e-4 | 8.975e-4 | 0.9723 |
 
-| omega | 解析 CV_geom | raw Diff [95% CI] / SNR | 投影 CV [95% CI] / SNR | GLS [95% CI] / SNR | 投影/解析 | GLS/解析 |
-| --- | --- | --- | --- | --- | --- | --- |
-| 0.35 | 0.008336 | 6.918e-4 [-0.00489, 0.005963] SNR=0.2496 | 8.099e-4 [-0.008012, 0.009553] SNR=0.1818 | 9.298e-4 [-0.008098, 0.009803] SNR=0.2079 | 0.09716 | 0.1115 |
-| 0.5 | 0.01702 | 0.004866 [-2.832e-4, 0.01018] SNR=1.821 | 0.007676 [-6.867e-4, 0.01645] SNR=1.778 | 0.007694 [-4.453e-4, 0.01645] SNR=1.799 | 0.4511 | 0.4521 |
+- 实测联合斜率 `b=3.099` +/- `0.05167`；未使用未经测量的解析斜率。
+- 线性无偏投影/GLS（实测 omega=0.9 斜率校准）K=8 预算分别为 `1.449e+5` 与 `1.497e+5`，属于线性无偏 aux 口径，不替代 B/C 的物理非负口径。
 
-## 5. 核心判断与限制
+## 5. 生产级接口与 smoke 校验
 
-- **SdS**：3-seed pilot 的 Delta_Weyl 与 eta_Weyl 相对展宽分别为 `1.577` 与 `1.577`；以 20% 为弱敏感性门槛，Ricci 抗污染判据=未通过/未证实。该负结果主要反映 `M_w=500, 3 seeds` 下的有限腰围/种子噪声，不能宣称完全 Ricci 免疫。
-- **RN**：`Delta_Weyl` 与 Weyl 幅值的线性相关 `r=-0.03338`、R²=`0.001114`，与无迹 Ricci 尺度 Q²/r⁴ 的相关 `r=0.03338`、R²=`0.001114`；当前 pilot 未显示可靠的 Weyl 追踪，且未显示对无迹 Ricci 的追踪。需要扩大种子数或腰围后复核。
-- **弱波降方差**：Mink holdout 零假阳性所有 n 档通过=`True`；最优样本壁垒估计量为 `中心化 raw dipole`，K=8 总元素 `8.978e+4`，相对 v1 基线 `1.883e+6` 的比值为 `0.04769`。投影估计量的单菱形外推 `5.731e+4` 低于中心化 raw 的 `7.347e+4`，但其 K=8 总量 `1.449e+5` 并未优于中心化 raw；因此多菱形预算的稳健改进主要来自平直偏差扣除，而非投影/GLS 项。低幅值实测 omega=0.35: raw/proj/GLS SNR=0.2496/0.1818/0.2079, omega=0.5: raw/proj/GLS SNR=1.821/1.778/1.799。
+- `--preset production --smoke` 已完成：`r0=3.2`, `N_bg=1500`, `M_w=500`, `n_seeds=1`；生产默认仍为 `N_bg=10000, M_w=2000, n_seeds=8`。
+- smoke Binet：SdS `9.808e-16`，RN `1.330e-15`；传递性违背 `0`；外层 RN `r_min-r_+` 断言通过。
 
-## 6. 复现命令
+| smoke 点 | r0 | M | Q | Lambda | dipole_cv | 边界违背 | 耗时(s) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| SdS_L0.020 | 3.2 | 1 | 0 | 0.02 | 0.1256 | 0 | 27.32 |
+| RN_Q0.95 | 3.2 | 1 | 0.95 | 0 | 0.03917 | 0 | 17.17 |
+
+- `--detect-omega 0.5 --n-diamonds 2` 检查点接口已验证：`2/2` 已落盘，重复执行可直接 resume；该 2 菱形 SNR 不用于统计显著性宣称。
+
+## 6. 核心判断与限制
+
+- **SdS**：pilot 统计功效不足；零噪声光学检查显示固定 M 下 `cv_geom_opt` 仍随 Λ 漂移约 1.6%–2.5%，因此几何层面存在高阶 Ricci/Λ 耦合，不能宣称连续腰围纯 Weyl 免疫。
+- **RN**：精确 `c_Q=1.296` 介于 1 与 4/3，表明连续腰围同时感受 Weyl 与各向异性无迹 Ricci；pilot 有限样本尚不能给出干净的 V7 Weyl 追踪。
+- **弱波**：废弃线性 `8.978e4`；诚实 K=8 总量为 B `6.279e+5`、C `5.669e+5`；低幅实测 SNR 仍低于 3σ。
+
+## 7. 后台接力命令
 
 ```powershell
 $env:PYTHONPATH=(Get-Location).Path
-& "D:\miniconda\envs\causet\python.exe" -u scripts\v2_mixed_curvature_audit.py --n-seeds 3 --n-bg 1500 --m-w 500
-# 扩充至 12 个种子（自动复用现有 checkpoints）
-& "D:\miniconda\envs\causet\python.exe" -u scripts\v2_mixed_curvature_audit.py --n-seeds 12 --n-bg 1500 --m-w 500
+& "D:\miniconda\envs\causet\python.exe" -u scripts\v2_mixed_curvature_audit.py --preset production --n-seeds 8 --n-bg 10000 --m-w 2000
+& "D:\miniconda\envs\causet\python.exe" -u scripts\v2_weak_wave_variance.py --detect-omega 0.50 --n-diamonds 24 --output-dir v2_outputs\weak_wave_detect\
+```
+
+## 8. 复现与校验命令
+
+```powershell
+& "D:\miniconda\envs\causet\python.exe" -u scripts\v2_mixed_curvature_audit.py --optical-only
+& "D:\miniconda\envs\causet\python.exe" -u scripts\v2_mixed_curvature_audit.py --preset production --smoke
 & "D:\miniconda\envs\causet\python.exe" -u scripts\v2_weak_wave_variance.py
 & "D:\miniconda\envs\causet\python.exe" -u scripts\v2_render_step2_report.py
 ```
 
-## 7. 新增文件
+## 9. 新增与更新文件
 
 - `src/v2_spherical_metrics.py`
-- `src/v2_mixed_curvature.py`
-- `scripts/v2_mixed_curvature_audit.py`
-- `scripts/v2_weak_wave_variance.py`
+- `src/v2_mixed_curvature.py` (含批量确定性光学腰围求解)
+- `scripts/v2_mixed_curvature_audit.py` (`--optical-only`, `--preset production`, `--smoke`)
+- `scripts/v2_weak_wave_variance.py` (三套诚实预算 + `--detect-omega` 检查点接口)
 - `scripts/v2_render_step2_report.py`
 - `tests/test_v2_mixed_curvature.py`
-- `v2_outputs/mixed_curvature/`
-- `v2_outputs/weak_wave_v2/`
-- `v2_reports/V2_PROGRESS.md`
+- `v2_outputs/mixed_curvature_prod/optical_check.json` (本地不入库)
+- `v2_outputs/mixed_curvature_prod/smoke_summary.json` (本地不入库)
+- `v2_outputs/weak_wave_v2/summary.json` (本地不入库)
+- `v2_outputs/weak_wave_detect/` (本地不入库)
+- `v2_reports/step2b_code_audit.md`
 - `v2_reports/step2_mixed_curvature_and_weak_wave.md`
+- `v2_reports/V2_PROGRESS.md`

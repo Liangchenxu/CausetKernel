@@ -4,7 +4,17 @@ import unittest
 import numpy as np
 import torch
 
-from scripts.v2_weak_wave_variance import _apply_team, _fit_team, _ppwave_cv_geom
+from scripts.v2_mixed_curvature_audit import (
+    HORIZON_SAFETY_FRACTION,
+    PRODUCTION_CONFIGS,
+    _horizon_margin,
+)
+from scripts.v2_weak_wave_variance import (
+    _apply_team,
+    _fit_team,
+    _ppwave_cv_geom,
+    _quadrature_budget,
+)
 from src.curved_sprinkling import (
     _schwarzschild_isotropic_from_radius,
     schwarzschild_optical_distance,
@@ -13,6 +23,8 @@ from src.ppwave_sprinkling import transitivity_violations
 from src.v2_mixed_curvature import (
     sample_static_spherical_diamond,
     static_spherical_causal_matrix,
+    static_spherical_waist_geometry,
+    static_spherical_waist_geometry_batch,
 )
 from src.v2_spherical_metrics import (
     static_spherical_binet_bvp_distance,
@@ -54,6 +66,49 @@ class V2MixedCurvatureTest(unittest.TestCase):
             D = static_spherical_causal_matrix(pts, M, Q, Lam)
             self.assertEqual(int(transitivity_violations(D, device=device)), 0)
 
+    def test_deterministic_optical_scan_and_horizon_safety(self) -> None:
+        specs = [
+            (1.0, 0.0, 0.02, 3.2),
+            (1.0, 0.95, 0.0, 3.2),
+            (0.0, 0.0, 0.01, 3.2),
+        ]
+        batch = static_spherical_waist_geometry_batch(specs, 2.5)
+        self.assertEqual(len(batch), len(specs))
+        for spec, value in zip(specs, batch):
+            self.assertTrue(math.isfinite(value["cv_geom"]))
+            self.assertGreater(value["cv_geom"], 0.0)
+            if spec[1] > 0.0:
+                r_plus = 1.0 + math.sqrt(1.0 - spec[1] * spec[1])
+                self.assertGreater(value["r_min"] - r_plus, 0.2)
+        sequential = static_spherical_waist_geometry(3.2, 2.5, 1.0, 0.95, 0.0)
+        self.assertLess(
+            abs(batch[1]["cv_geom"] - sequential["cv_geom"]), 1.0e-10
+        )
+
+    def test_production_preset_and_horizon_gates(self) -> None:
+        self.assertTrue(all(cfg["r0"] == 3.2 for cfg in PRODUCTION_CONFIGS))
+        massive_flat = {
+            float(cfg["Q"]) for cfg in PRODUCTION_CONFIGS
+            if cfg["M"] > 0.0 and cfg["Lambda"] == 0.0
+        }
+        self.assertEqual(massive_flat, {0.0, 0.5, 0.8, 0.95})
+        sds_lambdas = {
+            float(cfg["Lambda"]) for cfg in PRODUCTION_CONFIGS
+            if cfg["group"] == "SdS"
+        }
+        ds_lambdas = {
+            float(cfg["Lambda"]) for cfg in PRODUCTION_CONFIGS
+            if cfg["group"] == "dS_control" and cfg["Lambda"] > 0.0
+        }
+        self.assertEqual(sds_lambdas, ds_lambdas)
+        for cfg in PRODUCTION_CONFIGS:
+            if cfg["M"] > 0.0:
+                margin = _horizon_margin(cfg, 2.5)
+                self.assertGreater(
+                    float(margin["margin"]),
+                    HORIZON_SAFETY_FRACTION * float(cfg["M"]),
+                )
+
 
 class V2WeakVarianceTest(unittest.TestCase):
     def test_projected_and_gls_calibration_is_unbiased(self) -> None:
@@ -89,6 +144,23 @@ class V2WeakVarianceTest(unittest.TestCase):
         )
         self.assertEqual(_ppwave_cv_geom(0.0), 0.0)
         self.assertGreater(_ppwave_cv_geom(0.2), _ppwave_cv_geom(0.1))
+
+    def test_quadrature_corrected_budget_boundaries(self) -> None:
+        floor_fit = {"c": 3.2257017741651866, "alpha": 0.49814595798955424}
+        sigma_fit = {"c": 1.4895714372383362, "alpha": 0.5533453837438843}
+        amplitude = 0.009068501502492722
+        result = _quadrature_budget(floor_fit, sigma_fit, amplitude)
+        n = float(result["ensemble"]["N_per_diamond"])
+        floor = floor_fit["c"] * n ** (-floor_fit["alpha"])
+        sigma = sigma_fit["c"] * n ** (-sigma_fit["alpha"])
+        delta = math.sqrt(floor * floor + amplitude * amplitude) - floor
+        snr = math.sqrt(8.0) * delta / sigma
+        self.assertAlmostEqual(snr, 3.0, places=8)
+        self.assertAlmostEqual(
+            float(result["ensemble"]["total_elements"]), 8.0 * n, places=6
+        )
+        with self.assertRaises(AssertionError):
+            _quadrature_budget(floor_fit, sigma_fit, 0.0)
 
 
 if __name__ == "__main__":

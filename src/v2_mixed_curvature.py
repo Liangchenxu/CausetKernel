@@ -346,6 +346,98 @@ def static_spherical_waist_geometry(
     }
 
 
+def static_spherical_waist_geometry_batch(
+    specs: list[Tuple[float, float, float, float]],
+    tau_half: float,
+) -> list[Dict[str, Any]]:
+    """Vectorized deterministic optical-waist geometry for many (M,Q,Lambda,r0)."""
+    dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    geoms = [
+        static_spherical_diamond_geometry(r0, tau_half, M, Q, Lambda)
+        for M, Q, Lambda, r0 in specs
+    ]
+    batch = len(specs)
+    Mv = torch.tensor([x[0] for x in specs], dtype=torch.float64, device=dev)
+    Qv = torch.tensor([x[1] for x in specs], dtype=torch.float64, device=dev)
+    Lv = torch.tensor([x[2] for x in specs], dtype=torch.float64, device=dev)
+    r0v = torch.tensor([x[3] for x in specs], dtype=torch.float64, device=dev)
+    dtv = torch.tensor([g["dt"] for g in geoms], dtype=torch.float64, device=dev)
+    zeros = torch.zeros(batch, dtype=torch.float64, device=dev)
+    centers = torch.stack([r0v, zeros, zeros], dim=1)
+
+    def endpoints(lam: torch.Tensor) -> torch.Tensor:
+        return torch.stack([r0v, lam, zeros], dim=1)
+
+    def distances(lam: torch.Tensor) -> torch.Tensor:
+        return _static_spherical_optical_solve_batch(
+            centers, endpoints(lam), Mv, Qv, Lv
+        )[0]
+
+    lam_lo = torch.full((batch,), 1.0e-10, dtype=torch.float64, device=dev)
+    lam_hi = 2.0 * dtv
+    f_lo = distances(lam_lo) - dtv
+    f_hi = distances(lam_hi) - dtv
+    if bool((f_lo >= 0.0).any().item()) or bool((f_hi <= 0.0).any().item()):
+        raise RuntimeError("failed to bracket transverse optical waist root")
+    lam = dtv * torch.sqrt(torch.tensor(
+        [g["f0"] for g in geoms], dtype=torch.float64, device=dev
+    ))
+    for _ in range(24):
+        lam = lam_lo - f_lo * (lam_hi - lam_lo) / (f_hi - f_lo)
+        lam = torch.maximum(
+            torch.full_like(lam, 1.0e-10), torch.minimum(lam, 2.0 * dtv)
+        )
+        f_mid = distances(lam) - dtv
+        update_lo = f_mid < 0.0
+        lam_lo = torch.where(update_lo, lam, lam_lo)
+        f_lo = torch.where(update_lo, f_mid, f_lo)
+        lam_hi = torch.where(~update_lo, lam, lam_hi)
+        f_hi = torch.where(~update_lo, f_mid, f_hi)
+        if bool((torch.abs(f_mid) < 1.0e-12).all().item()):
+            break
+    endpoint = endpoints(lam)
+    _energy, c, e2, L_chord, s_nodes, weights, sin_mat, cos_mat, mode_k = (
+        _static_spherical_optical_solve_batch(centers, endpoint, Mv, Qv, Lv)
+    )
+    dx = endpoint - centers
+    E = c @ sin_mat.t()
+    Ep = (c * mode_k[None, :]) @ cos_mat.t()
+    q = centers[:, None, :] + s_nodes[None, :, None] * dx[:, None, :] + (L_chord[:, None] * E)[:, :, None] * e2[:, None, :]
+    p = dx[:, None, :] + (L_chord[:, None] * Ep)[:, :, None] * e2[:, None, :]
+    r = torch.linalg.vector_norm(q, dim=-1)
+    rdot = torch.sum(q * p, dim=-1) / r
+    p2 = torch.sum(p * p, dim=-1)
+    f = metric_f_torch(r, Mv[:, None], Qv[:, None], Lv[:, None])
+    proper_speed = torch.sqrt(torch.clamp_min(rdot * rdot / f + (p2 - rdot * rdot), 0.0))
+    transverse = torch.sum(weights[None, :] * proper_speed, dim=1).cpu().numpy()
+    out: list[Dict[str, Any]] = []
+    for index, ((M, Q, Lambda, r0), geom) in enumerate(zip(specs, geoms)):
+        radial = 0.5 * (
+            _proper_radial_distance(geom["r_min"], r0, M, Q, Lambda)
+            + _proper_radial_distance(r0, geom["r_max"], M, Q, Lambda)
+        )
+        trans = float(transverse[index])
+        axes = np.array([radial, trans, trans], dtype=np.float64)
+        axes_sq = axes * axes
+        cv_geom = float(np.std(axes_sq) / np.mean(axes_sq))
+        weyl_amp = float(M / (r0 ** 3) - (Q * Q) / (r0 ** 4))
+        weak_axes_sq = 1.0 + (float(tau_half) ** 2 / 3.0) * np.array(
+            [-2.0 * weyl_amp, weyl_amp, weyl_amp], dtype=np.float64
+        )
+        cv_geom_weyl_weak = float(np.std(weak_axes_sq) / max(np.mean(weak_axes_sq), 1.0e-15))
+        out.append({
+            **geom,
+            "L_radial": float(radial),
+            "L_transverse": trans,
+            "cv_geom": cv_geom,
+            "cv_geom_weyl_weak": cv_geom_weyl_weak,
+            "weyl_amplitude": weyl_amp,
+            "ricci_scalar": float(4.0 * Lambda),
+            "traceless_ricci_scale": float(Q * Q / (r0 ** 4)),
+        })
+    return out
+
+
 def static_spherical_continuum_record(
     M: float,
     Q: float,

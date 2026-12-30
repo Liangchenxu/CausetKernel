@@ -23,9 +23,12 @@ from src.v2_mixed_curvature import (
     sample_static_spherical_diamond,
     static_spherical_causal_matrix,
     static_spherical_continuum_record,
+    static_spherical_waist_geometry,
+    static_spherical_waist_geometry_batch,
 )
 from src.v2_spherical_metrics import (
     _general_binet_full,
+    static_spherical_diamond_geometry,
     static_spherical_binet_bvp_distance,
     static_spherical_optical_distance,
 )
@@ -33,22 +36,38 @@ from src.v2_spherical_metrics import (
 
 OUT_DIR = ROOT / "v2_outputs" / "mixed_curvature"
 CHECKPOINT_DIR = OUT_DIR / "checkpoints"
+PROD_DIR = ROOT / "v2_outputs" / "mixed_curvature_prod"
 TAU_HALF = 2.5
 R0 = 4.0
 
 CONFIGS: List[Dict[str, Any]] = [
-    {"id": "Mink", "group": "control", "M": 0.0, "Q": 0.0, "Lambda": 0.0},
-    {"id": "dS_L0.005", "group": "dS_control", "M": 0.0, "Q": 0.0, "Lambda": 0.005},
-    {"id": "dS_L0.010", "group": "dS_control", "M": 0.0, "Q": 0.0, "Lambda": 0.010},
-    {"id": "dS_L0.020", "group": "dS_control", "M": 0.0, "Q": 0.0, "Lambda": 0.020},
-    {"id": "Schw_ref", "group": "reference", "M": 1.0, "Q": 0.0, "Lambda": 0.0},
-    {"id": "SdS_L0.005", "group": "SdS", "M": 1.0, "Q": 0.0, "Lambda": 0.005},
-    {"id": "SdS_L0.010", "group": "SdS", "M": 1.0, "Q": 0.0, "Lambda": 0.010},
-    {"id": "SdS_L0.020", "group": "SdS", "M": 1.0, "Q": 0.0, "Lambda": 0.020},
-    {"id": "RN_Q0.4", "group": "RN", "M": 1.0, "Q": 0.4, "Lambda": 0.0},
-    {"id": "RN_Q0.7", "group": "RN", "M": 1.0, "Q": 0.7, "Lambda": 0.0},
-    {"id": "RN_Q0.9", "group": "RN", "M": 1.0, "Q": 0.9, "Lambda": 0.0},
+    {"id": "Mink", "group": "control", "M": 0.0, "Q": 0.0, "Lambda": 0.0, "r0": 4.0},
+    {"id": "dS_L0.005", "group": "dS_control", "M": 0.0, "Q": 0.0, "Lambda": 0.005, "r0": 4.0},
+    {"id": "dS_L0.010", "group": "dS_control", "M": 0.0, "Q": 0.0, "Lambda": 0.010, "r0": 4.0},
+    {"id": "dS_L0.020", "group": "dS_control", "M": 0.0, "Q": 0.0, "Lambda": 0.020, "r0": 4.0},
+    {"id": "Schw_ref", "group": "reference", "M": 1.0, "Q": 0.0, "Lambda": 0.0, "r0": 4.0},
+    {"id": "SdS_L0.005", "group": "SdS", "M": 1.0, "Q": 0.0, "Lambda": 0.005, "r0": 4.0},
+    {"id": "SdS_L0.010", "group": "SdS", "M": 1.0, "Q": 0.0, "Lambda": 0.010, "r0": 4.0},
+    {"id": "SdS_L0.020", "group": "SdS", "M": 1.0, "Q": 0.0, "Lambda": 0.020, "r0": 4.0},
+    {"id": "RN_Q0.4", "group": "RN", "M": 1.0, "Q": 0.4, "Lambda": 0.0, "r0": 4.0},
+    {"id": "RN_Q0.7", "group": "RN", "M": 1.0, "Q": 0.7, "Lambda": 0.0, "r0": 4.0},
+    {"id": "RN_Q0.9", "group": "RN", "M": 1.0, "Q": 0.9, "Lambda": 0.0, "r0": 4.0},
 ]
+
+PRODUCTION_CONFIGS: List[Dict[str, Any]] = [
+    {"id": "Mink", "group": "control", "M": 0.0, "Q": 0.0, "Lambda": 0.0, "r0": 3.2},
+    {"id": "dS_L0.005", "group": "dS_control", "M": 0.0, "Q": 0.0, "Lambda": 0.005, "r0": 3.2},
+    {"id": "dS_L0.010", "group": "dS_control", "M": 0.0, "Q": 0.0, "Lambda": 0.010, "r0": 3.2},
+    {"id": "dS_L0.020", "group": "dS_control", "M": 0.0, "Q": 0.0, "Lambda": 0.020, "r0": 3.2},
+    {"id": "Schw_ref", "group": "reference", "M": 1.0, "Q": 0.0, "Lambda": 0.0, "r0": 3.2},
+    {"id": "SdS_L0.005", "group": "SdS", "M": 1.0, "Q": 0.0, "Lambda": 0.005, "r0": 3.2},
+    {"id": "SdS_L0.010", "group": "SdS", "M": 1.0, "Q": 0.0, "Lambda": 0.010, "r0": 3.2},
+    {"id": "SdS_L0.020", "group": "SdS", "M": 1.0, "Q": 0.0, "Lambda": 0.020, "r0": 3.2},
+    {"id": "RN_Q0.5", "group": "RN", "M": 1.0, "Q": 0.5, "Lambda": 0.0, "r0": 3.2},
+    {"id": "RN_Q0.8", "group": "RN", "M": 1.0, "Q": 0.8, "Lambda": 0.0, "r0": 3.2},
+    {"id": "RN_Q0.95", "group": "RN", "M": 1.0, "Q": 0.95, "Lambda": 0.0, "r0": 3.2},
+]
+HORIZON_SAFETY_FRACTION = 0.05
 
 
 def _finite(obj: Any, path: str = "") -> None:
@@ -73,8 +92,38 @@ def _record_seed(config_index: int, seed_index: int) -> int:
     return 240000 + 1000 * int(seed_index) + 10 * int(config_index)
 
 
+def _rn_outer_horizon(M: float, Q: float) -> float:
+    disc = float(M * M - Q * Q)
+    if disc < 0.0:
+        raise ValueError("RN charge exceeds M; no regular outer horizon")
+    return float(M + math.sqrt(max(disc, 0.0)))
+
+
+def _horizon_margin(cfg: Dict[str, Any], tau_half: float) -> Dict[str, float]:
+    geom = static_spherical_diamond_geometry(
+        cfg["r0"], tau_half, cfg["M"], cfg["Q"], cfg["Lambda"]
+    )
+    if cfg["Q"] > 0.0:
+        horizon = _rn_outer_horizon(float(cfg["M"]), float(cfg["Q"]))
+        kind = "RN outer horizon"
+    elif cfg["M"] > 0.0:
+        horizon = float(geom["r_black_horizon"])
+        kind = "black-hole horizon"
+    else:
+        horizon = None
+        kind = "none"
+    margin = None if horizon is None else float(geom["r_min"] - horizon)
+    return {
+        "horizon_kind": kind,
+        "horizon_radius": horizon,
+        "r_min": float(geom["r_min"]),
+        "margin": margin,
+    }
+
+
 def _validate_checkpoint(
     obj: Dict[str, Any], cfg: Dict[str, Any], seed_index: int,
+    n_bg: int, m_w: int,
 ) -> bool:
     rec = obj.get("record", {})
     audit = rec.get("diamond_audit", {})
@@ -84,6 +133,9 @@ def _validate_checkpoint(
         and abs(float(rec.get("M", -1.0)) - float(cfg["M"])) < 1.0e-15
         and abs(float(rec.get("Q", -1.0)) - float(cfg["Q"])) < 1.0e-15
         and abs(float(rec.get("Lambda", -1.0)) - float(cfg["Lambda"])) < 1.0e-15
+        and abs(float(rec.get("r0", -1.0)) - float(cfg["r0"])) < 1.0e-15
+        and int(rec.get("N_bg", -1)) == int(n_bg)
+        and int(rec.get("M_w", -1)) == int(m_w)
         and int(audit.get("checked", 0)) >= 200
         and int(audit.get("violations", 1)) == 0
         and all(math.isfinite(float(v)) for v in rec.get("features", {}).values())
@@ -91,9 +143,12 @@ def _validate_checkpoint(
 
 
 def _audit_binet(
-    config_id: str, M: float, Q: float, Lambda: float,
+    config_id: str, M: float, Q: float, Lambda: float, r0: float,
 ) -> Dict[str, Any]:
-    radius_pairs = ((3.7, 3.2), (4.2, 3.0), (4.5, 2.9), (3.5, 4.8))
+    geom = static_spherical_diamond_geometry(r0, TAU_HALF, M, Q, Lambda)
+    r_lo = float(max(geom["r_min"] + 0.08, r0 - 0.7))
+    r_hi = float(min(geom["r_max"] - 0.08, r0 + 0.8))
+    radius_pairs = ((r0, r_lo), (r0, r_hi), (r_lo, r_hi), (r0, r0))
     angles = np.linspace(0.25, 1.15, 5)
     pairs = [
         (r1, r2, float(ang))
@@ -122,7 +177,7 @@ def _audit_binet(
     ]
     return {
         "config_id": config_id,
-        "M": float(M), "Q": float(Q), "Lambda": float(Lambda),
+        "M": float(M), "Q": float(Q), "Lambda": float(Lambda), "r0": float(r0),
         "pairs": len(pairs),
         "max_relative_error": float(np.max(rel)),
         "median_relative_error": float(np.median(rel)),
@@ -133,22 +188,162 @@ def _audit_binet(
 
 
 def _audit_transitivity(
-    label: str, M: float, Q: float, Lambda: float, seed: int,
+    label: str, M: float, Q: float, Lambda: float, r0: float, seed: int,
 ) -> Dict[str, Any]:
     pts, _geom, audit = sample_static_spherical_diamond(
-        600, M, Q, Lambda, R0, TAU_HALF, seed=seed, audit_count=200
+        600, M, Q, Lambda, r0, TAU_HALF, seed=seed, audit_count=200
     )
     D = static_spherical_causal_matrix(pts, M, Q, Lambda)
     violations = int(transitivity_violations(D, device="cuda" if torch.cuda.is_available() else "cpu"))
     return {
         "label": label,
-        "M": float(M), "Q": float(Q), "Lambda": float(Lambda),
+        "M": float(M), "Q": float(Q), "Lambda": float(Lambda), "r0": float(r0),
         "n": 600,
         "seed": int(seed),
         "diamond_audit": audit,
         "transitivity_violations": violations,
         "pass": bool(violations == 0 and int(audit["violations"]) == 0),
     }
+
+
+def _fit_rn_effective_cq(rows: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
+    from scipy.optimize import minimize_scalar
+
+    r0s = np.asarray([row["r0"] for row in rows], dtype=np.float64)
+    qs = np.asarray([row["Q"] for row in rows], dtype=np.float64)
+    ms = np.ones_like(r0s)
+    cv = np.asarray([row["cv_geom_opt"] for row in rows], dtype=np.float64)
+
+    def solve(cq: float) -> Dict[str, Any]:
+        weff = ms / (r0s ** 3) - cq * (qs ** 2) / (r0s ** 4)
+        design = np.column_stack([np.ones_like(weff), weff])
+        coef, _res, _rank, _sv = np.linalg.lstsq(design, cv, rcond=None)
+        pred = design @ coef
+        sse = float(np.sum((cv - pred) ** 2))
+        sst = float(np.sum((cv - cv.mean()) ** 2))
+        r2 = 1.0 - sse / max(sst, 1.0e-30)
+        return {
+            "cQ": float(cq),
+            "alpha": float(coef[0]),
+            "beta": float(coef[1]),
+            "sse": sse,
+            "r2": float(r2),
+        }
+
+    opt = minimize_scalar(
+        lambda cq: solve(float(cq))["sse"],
+        bounds=(-2.0, 4.0), method="bounded",
+        options={"xatol": 1.0e-10},
+    )
+    best = solve(float(opt.x))
+    return {
+        "best": best,
+        "cQ_1": solve(1.0),
+        "cQ_4_over_3": solve(4.0 / 3.0),
+        "definition": "cv_geom_opt = alpha + beta*(M/r0^3 - cQ*Q^2/r0^4), joint least squares over r0 and Q",
+    }
+
+
+def _run_optical_only() -> Dict[str, Any]:
+    t0 = time.perf_counter()
+    lambdas = (0.0, 0.005, 0.010, 0.020)
+    r0_values = (3.2, 4.0)
+    rn_q = (0.0, 0.4, 0.6, 0.8, 0.9, 0.95)
+    sds_specs = [(1.0, 0.0, lam, r0) for r0 in r0_values for lam in lambdas]
+    ds_specs = [(0.0, 0.0, lam, r0) for r0 in r0_values for lam in lambdas]
+    rn_specs = [(1.0, q, 0.0, r0) for r0 in r0_values for q in rn_q]
+    all_geoms = static_spherical_waist_geometry_batch(
+        sds_specs + ds_specs + rn_specs, TAU_HALF
+    )
+    offset = 0
+    sds_geoms = all_geoms[offset:offset + len(sds_specs)]
+    offset += len(sds_specs)
+    ds_geoms = all_geoms[offset:offset + len(ds_specs)]
+    offset += len(ds_specs)
+    rn_geoms = all_geoms[offset:offset + len(rn_specs)]
+    sds_rows: List[Dict[str, Any]] = []
+    ds_zero_rows: List[Dict[str, Any]] = []
+    sds_drift = {}
+    sds_index = 0
+    ds_index = 0
+    for r0 in r0_values:
+        base = None
+        rels = []
+        for lam in lambdas:
+            wg = sds_geoms[sds_index]
+            sds_index += 1
+            if base is None:
+                base = float(wg["cv_geom"])
+            rel = float((wg["cv_geom"] - base) / max(base, 1.0e-15))
+            rels.append(rel)
+            dg = ds_geoms[ds_index]
+            ds_index += 1
+            ds_zero_rows.append({
+                "r0": r0, "Lambda": lam,
+                "cv_geom_opt": float(dg["cv_geom"]),
+                "weyl_amplitude": float(dg["weyl_amplitude"]),
+            })
+            sds_rows.append({
+                "r0": r0, "Lambda": lam, "M": 1.0,
+                "f0": float(wg["f0"]),
+                "r_min": float(wg["r_min"]),
+                "r_max": float(wg["r_max"]),
+                "cv_geom_opt": float(wg["cv_geom"]),
+                "cv_geom_weyl_weak": float(wg["cv_geom_weyl_weak"]),
+                "weyl_amplitude": float(wg["weyl_amplitude"]),
+                "relative_to_Lambda0": rel,
+                "dS_zero_weyl_cv_geom_opt": float(dg["cv_geom"]),
+            })
+        slope = float(np.polyfit(np.asarray(lambdas), np.asarray(rels), 1)[0])
+        sds_drift[f"r0={r0:.1f}"] = {
+            "relative_drift_by_lambda": [float(x) for x in rels],
+            "max_abs_relative_drift": float(max(abs(x) for x in rels)),
+            "relative_spread": float(max(rels) - min(rels)),
+            "linear_drift_slope_per_Lambda": slope,
+        }
+
+    rn_rows: List[Dict[str, Any]] = []
+    for (r0, q), wg in zip(
+        [(r0, q) for r0 in r0_values for q in rn_q], rn_geoms
+    ):
+        r_plus = 1.0 + math.sqrt(max(1.0 - q * q, 0.0))
+        margin = float(wg["r_min"] - r_plus)
+        if margin <= 0.0:
+            raise AssertionError(f"r_min does not clear outer horizon: r0={r0}, Q={q}")
+        rn_rows.append({
+            "r0": r0, "Q": q, "Q_over_M": q, "M": 1.0,
+            "f0": float(wg["f0"]),
+            "r_min": float(wg["r_min"]),
+            "r_max": float(wg["r_max"]),
+            "r_plus": float(r_plus),
+            "horizon_margin": margin,
+            "cv_geom_opt": float(wg["cv_geom"]),
+            "cv_geom_weyl_weak": float(wg["cv_geom_weyl_weak"]),
+            "weyl_amplitude": float(wg["weyl_amplitude"]),
+            "traceless_ricci_scale": float(wg["traceless_ricci_scale"]),
+        })
+    payload = {
+        "schema_version": "v2_optical_only_check_v1",
+        "config": {
+            "tau_half": TAU_HALF, "sds_r0_values": list(r0_values),
+            "sds_Lambda_values": list(lambdas),
+            "rn_r0_values": list(r0_values), "rn_Q_over_M_values": list(rn_q),
+        },
+        "sds_rows": sds_rows,
+        "dS_zero_weyl_rows": ds_zero_rows,
+        "sds_drift": sds_drift,
+        "rn_rows": rn_rows,
+        "rn_effective_cQ": _fit_rn_effective_cq(rn_rows),
+        "elapsed_sec": float(time.perf_counter() - t0),
+    }
+    _finite(payload)
+    PROD_DIR.mkdir(parents=True, exist_ok=True)
+    path = PROD_DIR / "optical_check.json"
+    path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    print(f"optical_check: {path.relative_to(ROOT)}", flush=True)
+    print(f"sds_drift: {payload['sds_drift']}", flush=True)
+    print(f"rn_effective_cQ: {payload['rn_effective_cQ']}", flush=True)
+    return payload
 
 
 def _mean_std(values: Sequence[float]) -> List[float]:
@@ -235,13 +430,14 @@ def _control_id(config: Dict[str, Any]) -> str:
 def _summarize(
     records_by_config: Dict[str, List[Dict[str, Any]]],
     audits: Dict[str, Any],
+    configs: Sequence[Dict[str, Any]],
 ) -> Dict[str, Any]:
     aggregates = {
         cfg["id"]: _aggregate(records_by_config[cfg["id"]])
-        for cfg in CONFIGS
+        for cfg in configs
     }
     derived: Dict[str, Dict[str, Any]] = {}
-    for ci, cfg in enumerate(CONFIGS):
+    for ci, cfg in enumerate(configs):
         cid = cfg["id"]
         ctrl_id = _control_id(cfg)
         obs_recs = records_by_config[cid]
@@ -283,7 +479,13 @@ def _summarize(
         }
 
     sds_rows = []
-    for cid in ("Schw_ref", "SdS_L0.005", "SdS_L0.010", "SdS_L0.020"):
+    sds_ids = ["Schw_ref"] + [
+        cfg["id"] for cfg in sorted(
+            [c for c in configs if c["group"] == "SdS"],
+            key=lambda c: float(c["Lambda"]),
+        )
+    ]
+    for cid in sds_ids:
         row = derived[cid]
         lam = float(row["config"]["Lambda"])
         sds_rows.append({
@@ -317,7 +519,13 @@ def _summarize(
     }
 
     rn_rows = []
-    for cid in ("Schw_ref", "RN_Q0.4", "RN_Q0.7", "RN_Q0.9"):
+    rn_ids = ["Schw_ref"] + [
+        cfg["id"] for cfg in sorted(
+            [c for c in configs if c["group"] == "RN"],
+            key=lambda c: float(c["Q"]),
+        )
+    ]
+    for cid in rn_ids:
         row = derived[cid]
         q = float(row["config"]["Q"])
         geom = row["aggregate"]["waist_geometry"]
@@ -346,7 +554,7 @@ def _summarize(
     }
 
     return {
-        "configs": {cfg["id"]: cfg for cfg in CONFIGS},
+        "configs": {cfg["id"]: cfg for cfg in configs},
         "aggregates": aggregates,
         "derived": derived,
         "sds_analysis": sds_analysis,
@@ -368,55 +576,133 @@ def _summarize(
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--n-seeds", type=int, default=3)
-    parser.add_argument("--n-bg", type=int, default=1500)
-    parser.add_argument("--m-w", type=int, default=500)
+    parser.add_argument("--preset", choices=("pilot", "production"), default="pilot")
+    parser.add_argument("--smoke", action="store_true")
+    parser.add_argument("--n-seeds", type=int, default=None)
+    parser.add_argument("--n-bg", type=int, default=None)
+    parser.add_argument("--m-w", type=int, default=None)
     parser.add_argument("--limit-records", type=int, default=None)
+    parser.add_argument("--optical-only", action="store_true")
     args = parser.parse_args()
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
-    CHECKPOINT_DIR.mkdir(parents=True, exist_ok=True)
+    if args.optical_only:
+        _run_optical_only()
+        return
+
+    if args.preset == "production":
+        out_dir = PROD_DIR
+        base_configs = list(PRODUCTION_CONFIGS)
+        default_seeds, default_nbg, default_mw = 8, 10000, 2000
+    else:
+        out_dir = OUT_DIR
+        base_configs = list(CONFIGS)
+        default_seeds, default_nbg, default_mw = 3, 1500, 500
+    if args.smoke:
+        sds_target = max(
+            [cfg for cfg in base_configs if cfg["group"] == "SdS"],
+            key=lambda cfg: float(cfg["Lambda"]),
+        )
+        rn_target = max(
+            [cfg for cfg in base_configs if cfg["group"] == "RN"],
+            key=lambda cfg: float(cfg["Q"]),
+        )
+        configs = [sds_target, rn_target]
+        n_seeds = 1
+        n_bg = int(args.n_bg if args.n_bg is not None else 1500)
+        m_w = int(args.m_w if args.m_w is not None else 500)
+        checkpoint_dir = out_dir / "smoke_checkpoints"
+        summary_path = out_dir / "smoke_summary.json"
+    else:
+        configs = base_configs
+        n_seeds = int(args.n_seeds if args.n_seeds is not None else default_seeds)
+        n_bg = int(args.n_bg if args.n_bg is not None else default_nbg)
+        m_w = int(args.m_w if args.m_w is not None else default_mw)
+        checkpoint_dir = out_dir / "checkpoints"
+        summary_path = out_dir / "summary.json"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    checkpoint_dir.mkdir(parents=True, exist_ok=True)
     torch.backends.cuda.matmul.allow_tf32 = False
 
+    horizon_audits = {}
+    for cfg in base_configs:
+        margin = _horizon_margin(cfg, TAU_HALF)
+        if cfg["M"] > 0.0 and cfg["Q"] >= 0.0:
+            required = HORIZON_SAFETY_FRACTION * float(cfg["M"])
+            if margin["margin"] is None or float(margin["margin"]) <= required:
+                raise AssertionError(
+                    f"horizon safety gate failed for {cfg['id']}: {margin}, required>{required}"
+                )
+            margin["required_margin"] = required
+            margin["pass"] = True
+        horizon_audits[cfg["id"]] = margin
+
+    sds_audit_cfg = max(
+        [cfg for cfg in configs if cfg["group"] == "SdS"],
+        key=lambda cfg: float(cfg["Lambda"]),
+    )
+    rn_audit_cfg = max(
+        [cfg for cfg in configs if cfg["group"] == "RN"],
+        key=lambda cfg: float(cfg["Q"]),
+    )
     audits = {
-        "binet_sds": _audit_binet("SdS_L0.020", 1.0, 0.0, 0.020),
-        "binet_rn": _audit_binet("RN_Q0.9", 1.0, 0.9, 0.0),
-        "transitivity_sds": _audit_transitivity("SdS_L0.020", 1.0, 0.0, 0.020, 245001),
-        "transitivity_rn": _audit_transitivity("RN_Q0.9", 1.0, 0.9, 0.0, 245002),
+        "binet_sds": _audit_binet(
+            sds_audit_cfg["id"], sds_audit_cfg["M"], sds_audit_cfg["Q"],
+            sds_audit_cfg["Lambda"], sds_audit_cfg["r0"],
+        ),
+        "binet_rn": _audit_binet(
+            rn_audit_cfg["id"], rn_audit_cfg["M"], rn_audit_cfg["Q"],
+            rn_audit_cfg["Lambda"], rn_audit_cfg["r0"],
+        ),
+        "transitivity_sds": _audit_transitivity(
+            sds_audit_cfg["id"], sds_audit_cfg["M"], sds_audit_cfg["Q"],
+            sds_audit_cfg["Lambda"], sds_audit_cfg["r0"], 245001,
+        ),
+        "transitivity_rn": _audit_transitivity(
+            rn_audit_cfg["id"], rn_audit_cfg["M"], rn_audit_cfg["Q"],
+            rn_audit_cfg["Lambda"], rn_audit_cfg["r0"], 245002,
+        ),
+        "horizon_margins": horizon_audits,
     }
     if not audits["binet_sds"]["pass"] or not audits["binet_rn"]["pass"]:
         raise AssertionError(f"Binet audit failed: {audits}")
     if not audits["transitivity_sds"]["pass"] or not audits["transitivity_rn"]["pass"]:
         raise AssertionError(f"transitivity audit failed: {audits}")
 
-    records_by_config: Dict[str, List[Dict[str, Any]]] = {cfg["id"]: [] for cfg in CONFIGS}
+    margin_by_id = {cfg["id"]: float(horizon_audits[cfg["id"]]["margin"] or 0.0) for cfg in configs}
+    records_by_config: Dict[str, List[Dict[str, Any]]] = {cfg["id"]: [] for cfg in configs}
     new_done = 0
-    for seed_index in range(args.n_seeds):
-        for cfg_index, cfg in enumerate(CONFIGS):
+    for seed_index in range(n_seeds):
+        for cfg_index, cfg in enumerate(configs):
             cid = cfg["id"]
-            path = CHECKPOINT_DIR / f"{cid}_seed{seed_index:02d}.json"
+            path = checkpoint_dir / f"{cid}_seed{seed_index:02d}.json"
             seed = _record_seed(cfg_index, seed_index)
             if path.is_file():
                 saved = json.loads(path.read_text(encoding="utf-8"))
-                if not _validate_checkpoint(saved, cfg, seed_index):
+                if not _validate_checkpoint(saved, cfg, seed_index, n_bg, m_w):
                     raise AssertionError(f"invalid checkpoint: {path}")
                 rec = saved["record"]
             else:
                 if args.limit_records is not None and new_done >= args.limit_records:
                     continue
                 print(
-                    f"[mixed {seed_index + 1}/{args.n_seeds}] {cid} "
-                    f"M={cfg['M']:.1f} Q={cfg['Q']:.2f} Lambda={cfg['Lambda']:.3f} seed={seed}",
+                    f"[mixed {args.preset} {seed_index + 1}/{n_seeds}] {cid} "
+                    f"r0={cfg['r0']:.1f} M={cfg['M']:.1f} Q={cfg['Q']:.2f} "
+                    f"Lambda={cfg['Lambda']:.3f} seed={seed}",
                     flush=True,
                 )
                 rec = static_spherical_continuum_record(
-                    cfg["M"], cfg["Q"], cfg["Lambda"], R0, TAU_HALF, seed,
-                    n_bg=args.n_bg, m_w=args.m_w,
+                    cfg["M"], cfg["Q"], cfg["Lambda"], cfg["r0"], TAU_HALF, seed,
+                    n_bg=n_bg, m_w=m_w,
                 )
+                rec["horizon_margin"] = margin_by_id[cid]
+                rec["horizon_gate_pass"] = bool(margin_by_id[cid] > 0.0)
                 payload = {
-                    "schema_version": "v2_mixed_curvature_record_v1",
+                    "schema_version": "v2_mixed_curvature_record_v2",
                     "config_id": cid,
                     "group": cfg["group"],
                     "seed_index": int(seed_index),
+                    "preset": args.preset,
+                    "n_bg": int(n_bg),
+                    "m_w": int(m_w),
                     "record": rec,
                 }
                 _write_atomic(path, payload)
@@ -430,7 +716,7 @@ def main() -> None:
             if torch.cuda.is_available():
                 torch.cuda.empty_cache()
 
-    complete = all(len(records_by_config[cfg["id"]]) == args.n_seeds for cfg in CONFIGS)
+    complete = all(len(records_by_config[cfg["id"]]) == n_seeds for cfg in configs)
     if not complete:
         print(
             "Partial mixed-curvature run: completed "
@@ -438,17 +724,39 @@ def main() -> None:
             flush=True,
         )
         return
-    summary = _summarize(records_by_config, audits)
+    if args.smoke:
+        smoke_summary = {
+            "schema_version": "v2_mixed_curvature_smoke_v1",
+            "preset": args.preset,
+            "n_seeds": n_seeds,
+            "n_bg": n_bg,
+            "m_w": m_w,
+            "configs": configs,
+            "audits": audits,
+            "records": records_by_config,
+        }
+        _finite(smoke_summary)
+        summary_path.write_text(json.dumps(smoke_summary, indent=2), encoding="utf-8")
+        print(f"mixed-curvature smoke: {summary_path.relative_to(ROOT)}", flush=True)
+        print(
+            f"smoke audits: Binet SdS={audits['binet_sds']['max_relative_error']:.3e}, "
+            f"RN={audits['binet_rn']['max_relative_error']:.3e}, "
+            f"transitivity={audits['transitivity_sds']['transitivity_violations'] + audits['transitivity_rn']['transitivity_violations']}",
+            flush=True,
+        )
+        return
+    summary = _summarize(records_by_config, audits, configs)
     summary["config_run"] = {
-        "n_seeds": int(args.n_seeds),
-        "n_bg": int(args.n_bg),
-        "m_w": int(args.m_w),
-        "r0": R0,
+        "preset": args.preset,
+        "n_seeds": int(n_seeds),
+        "n_bg": int(n_bg),
+        "m_w": int(m_w),
+        "r0_values": sorted({float(cfg["r0"]) for cfg in configs}),
         "tau_half": TAU_HALF,
-        "record_count": int(args.n_seeds * len(CONFIGS)),
+        "record_count": int(n_seeds * len(configs)),
     }
     _finite(summary)
-    out_path = OUT_DIR / "summary.json"
+    out_path = summary_path
     out_path.write_text(json.dumps(summary, indent=2), encoding="utf-8")
     print(f"mixed-curvature summary: {out_path.relative_to(ROOT)}", flush=True)
     print(

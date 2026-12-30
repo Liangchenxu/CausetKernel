@@ -10,7 +10,10 @@ from typing import Any, Dict, Iterable, Sequence
 ROOT = Path(__file__).resolve().parents[1]
 MIXED = ROOT / "v2_outputs" / "mixed_curvature" / "summary.json"
 WEAK = ROOT / "v2_outputs" / "weak_wave_v2" / "summary.json"
+OPTICAL = ROOT / "v2_outputs" / "mixed_curvature_prod" / "optical_check.json"
+DETECT = ROOT / "v2_outputs" / "weak_wave_detect" / "detect_summary.json"
 REPORT = ROOT / "v2_reports" / "step2_mixed_curvature_and_weak_wave.md"
+AUDIT = ROOT / "v2_reports" / "step2b_code_audit.md"
 
 
 def _num(value: Any, digits: int = 4) -> str:
@@ -55,13 +58,109 @@ def _mu_string(agg: Dict[str, Any]) -> str:
     return " / ".join(_num(agg[f"mu{i}"][0]) for i in (1, 2, 3))
 
 
+def _render_optical_audit() -> None:
+    if not OPTICAL.is_file() or not AUDIT.is_file():
+        return
+    obj = _load(OPTICAL)
+    sds_rows = []
+    for row in obj["sds_rows"]:
+        sds_rows.append([
+            _num(row["r0"]), _num(row["Lambda"]),
+            _num(row["cv_geom_opt"]), _num(row["cv_geom_weyl_weak"]),
+            _num(row["weyl_amplitude"]), _num(row["relative_to_Lambda0"]),
+            _num(row["dS_zero_weyl_cv_geom_opt"]),
+        ])
+    drift_rows = []
+    for key, value in obj["sds_drift"].items():
+        drift_rows.append([
+            key, _num(value["max_abs_relative_drift"]),
+            _num(value["relative_spread"]),
+            _num(value["linear_drift_slope_per_Lambda"]),
+        ])
+    rn_rows = []
+    for row in obj["rn_rows"]:
+        rn_rows.append([
+            _num(row["r0"]), _num(row["Q_over_M"]),
+            _num(row["r_min"]), _num(row["r_plus"]),
+            _num(row["horizon_margin"]), _num(row["cv_geom_opt"]),
+            _num(row["cv_geom_weyl_weak"]), _num(row["weyl_amplitude"]),
+            _num(row["traceless_ricci_scale"]),
+        ])
+    fit = obj["rn_effective_cQ"]
+    lines = [
+        "## 5. Step 2 确定性光学腰围检查（20×64 FP64，零撒点）",
+        "",
+        f"连续极限扫描耗时（不含 Python/PyTorch 启动）：`{_num(obj['elapsed_sec'])} s`。"
+        "全部几何由 `static_spherical_waist_geometry_batch` 一次性求解；结果文件："
+        "`v2_outputs/mixed_curvature_prod/optical_check.json`。",
+        "",
+        "### 5.1 SdS 固定 M 的 Λ 漂移",
+        "",
+        _table(
+            ["r0", "Lambda", "cv_geom_opt", "cv_geom_weyl_weak", "M/r0^3",
+             "相对 Lambda=0 漂移", "M=0 纯 dS cv_geom_opt"],
+            sds_rows,
+        ),
+        "",
+        _table(
+            ["r0", "最大相对漂移", "展宽", "相对漂移对 Lambda 斜率"],
+            drift_rows,
+        ),
+        "",
+        "解释：固定 `M=1` 时 electric Weyl 振幅 `M/r0^3` 不变，但 `cv_geom_opt` 随 Λ 出现约 "
+        "`1.6%–2.5%` 的非零漂移。该量来自静态光学腰围本身对 Λ/Ricci 体积项及高阶光学的响应，"
+        "不是纯 Weyl 轴椭球 CV；因此任何有限 Λ 下的 `eta_Jac` 必须同时报告 `eta_raw` 与纯 Weyl 分母的 `eta_Weyl`。",
+        "",
+        "### 5.2 RN 固定 M 的 Q/M 扫描与外视界安全",
+        "",
+        _table(
+            ["r0", "Q/M", "r_min", "r_plus", "r_min-r_plus", "cv_geom_opt",
+             "cv_geom_weyl_weak", "W=M/r0^3-Q^2/r0^4", "Q^2/r0^4"],
+            rn_rows,
+        ),
+        "",
+        _table(
+            ["拟合", "c_Q", "alpha", "beta", "R²", "SSE"],
+            [
+                ["best", _num(fit["best"]["cQ"]), _num(fit["best"]["alpha"]),
+                 _num(fit["best"]["beta"]), _num(fit["best"]["r2"]), _num(fit["best"]["sse"])],
+                ["pure Weyl", _num(fit["cQ_1"]["cQ"]), _num(fit["cQ_1"]["alpha"]),
+                 _num(fit["cQ_1"]["beta"]), _num(fit["cQ_1"]["r2"]), _num(fit["cQ_1"]["sse"])],
+                ["4/3 Riemann", _num(fit["cQ_4_over_3"]["cQ"]),
+                 _num(fit["cQ_4_over_3"]["alpha"]), _num(fit["cQ_4_over_3"]["beta"]),
+                 _num(fit["cQ_4_over_3"]["r2"]), _num(fit["cQ_4_over_3"]["sse"])],
+            ],
+        ),
+        "",
+        f"- 12 点联合最小二乘的最佳有效系数 `c_Q={_num(fit['best']['cQ'])}`（R²="
+        f"`{_num(fit['best']['r2'])}`），位于 `c_Q=1`（纯电性 Weyl）与 `c_Q=4/3`（全黎曼潮汐各向异性）之间，"
+        "更接近 4/3。",
+        "- 物理含义：RN 虽有 `R=0`，但电磁能动张量使无迹 Ricci 非零；对静态类时观测者，"
+        "`R_{mu nu} k^mu k^nu != 0` 的各向异性聚焦进入光学度规 `g_ij/f(r)`，因此因果菱形腰围同时响应 "
+        "Weyl 与无迹 Ricci。`c_Q` 明显大于 1 正是这一效应，不能把 `cv_geom_opt` 当成纯 Weyl 几何。",
+        "",
+    ]
+    text = AUDIT.read_text(encoding="utf-8")
+    start = "<!-- OPTICAL_CHECK_START -->"
+    end = "<!-- OPTICAL_CHECK_END -->"
+    i0 = text.index(start)
+    i1 = text.index(end) + len(end)
+    updated = text[:i0] + start + "\n" + "\n".join(lines) + "\n" + end + text[i1:]
+    AUDIT.write_text(updated, encoding="utf-8")
+
+
 def main() -> None:
+    _render_optical_audit()
     mixed = _load(MIXED)
     weak = _load(WEAK)
+    optical = _load(OPTICAL) if OPTICAL.is_file() else None
+    detect = _load(DETECT) if DETECT.is_file() else None
+    smoke_path = ROOT / "v2_outputs" / "mixed_curvature_prod" / "smoke_summary.json"
+    smoke = _load(smoke_path) if smoke_path.is_file() else None
     audits = mixed["audits"]
     overall = mixed["overall"]
     lines = [
-        "# Task 2.2：非真空 Ricci-Weyl 剥离与弱引力波降方差实测",
+        "# Task 2.2b：非真空 Ricci-Weyl 剥离、正交预算纠错与生产接口审计",
         "",
         "## 1. 审计红线",
         "",
@@ -90,225 +189,196 @@ def main() -> None:
         ),
         "",
         f"- 连续核全部记录边界抽检：`{overall['diamond_checked']}` 点，违背 `{overall['diamond_violations']}`。",
-        f"- 网格配置：`N_bg={mixed['config_run']['n_bg']}`, `M_w={mixed['config_run']['m_w']}`, "
-        f"`seeds={mixed['config_run']['n_seeds']}`, `records={mixed['config_run']['record_count']}`，"
-        "全部使用 20-mode × 64-point FP64 光学求解器。",
-        "",
-        "## 2. Schwarzschild-de Sitter：Ricci 抗污染审计",
+        f"- pilot 网格配置：`N_bg={mixed['config_run']['n_bg']}`, `M_w={mixed['config_run']['m_w']}`, "
+        f"`seeds={mixed['config_run']['n_seeds']}`, `records={mixed['config_run']['record_count']}`。",
         "",
     ]
-    sds_table = []
-    for row in mixed["sds_analysis"]["rows"]:
-        cid = row["id"]
-        agg = _agg(mixed, cid)
-        sds_table.append([
-            cid,
-            _num(row["Lambda"]),
-            _num(row["R_scalar"]),
-            _num(row["Weyl_amplitude"]),
-            _mu_string(agg),
-            _stat(agg["dipole_cv"]),
-            _num(row["delta_dipole_cv"]),
-            _num(row["eta_jac_raw"]),
-            _num(row["eta_jac_weyl"]),
-            _num(row["petrov_skew_raw"]),
-            _num(row["delta_petrov_skew"]),
-            f"{_num(row['I3_debiased']['estimate'])} {_ci(row['I3_debiased'])}",
+    if optical is not None:
+        lines.extend([
+            "## 2. 确定性连续极限光学腰围检查（无撒点噪声）",
+            "",
+            _table(
+                ["r0", "最大 SdS 相对漂移", "SdS 展宽", "漂移对 Lambda 斜率"],
+                [[key, _num(val["max_abs_relative_drift"]), _num(val["relative_spread"]),
+                  _num(val["linear_drift_slope_per_Lambda"])]
+                 for key, val in optical["sds_drift"].items()],
+            ),
+            "",
+            _table(
+                ["RN 拟合", "c_Q", "alpha", "beta", "R²"],
+                [
+                    ["best", _num(optical["rn_effective_cQ"]["best"]["cQ"]),
+                     _num(optical["rn_effective_cQ"]["best"]["alpha"]),
+                     _num(optical["rn_effective_cQ"]["best"]["beta"]),
+                     _num(optical["rn_effective_cQ"]["best"]["r2"])],
+                    ["c_Q=1", _num(optical["rn_effective_cQ"]["cQ_1"]["cQ"]),
+                     _num(optical["rn_effective_cQ"]["cQ_1"]["alpha"]),
+                     _num(optical["rn_effective_cQ"]["cQ_1"]["beta"]),
+                     _num(optical["rn_effective_cQ"]["cQ_1"]["r2"])],
+                    ["c_Q=4/3", _num(optical["rn_effective_cQ"]["cQ_4_over_3"]["cQ"]),
+                     _num(optical["rn_effective_cQ"]["cQ_4_over_3"]["alpha"]),
+                     _num(optical["rn_effective_cQ"]["cQ_4_over_3"]["beta"]),
+                     _num(optical["rn_effective_cQ"]["cQ_4_over_3"]["r2"])],
+                ],
+            ),
+            "",
+            f"- 零噪声光学腰围在固定 M 下仍随 Lambda 漂移约 `1.6%–2.5%`；RN 最佳有效系数 "
+            f"`c_Q={_num(optical['rn_effective_cQ']['best']['cQ'])}`，位于纯电性 Weyl 的 1 与全黎曼潮汐的 4/3 之间，"
+            "说明连续极限腰围同时受 Weyl 与各向异性无迹 Ricci 影响。完整 20 行数值表见 "
+            "`v2_reports/step2b_code_audit.md`。",
+            "",
         ])
     lines.extend([
-        _table(
-            ["组", "Lambda", "R=4Lambda", "M/r0^3", "mu1/mu2/mu3", "dipole_cv",
-             "Delta_Weyl", "eta_raw", "eta_Weyl", "skew", "Delta_skew", "I3_debiased [95% CI]"],
-            sds_table,
-        ),
+        "## 3. 混合曲率 pilot 结果与限制",
         "",
-        f"- `eta_Weyl` 使用纯 Weyl 弱场腰围几何 CV；`eta_raw=dipole/cv_geom_opt`。",
-        f"- `Delta_Weyl` 对 SdS(Lambda>0) 使用同 Lambda 的纯 de Sitter 零 Weyl 控制组，"
-        "Schwarzschild 参考点使用 Mink 控制。",
-        f"- Delta_Weyl 对 Lambda 线性拟合：斜率 `{_num(mixed['sds_analysis']['delta_vs_lambda']['slope'])}`，"
-        f"R²=`{_num(mixed['sds_analysis']['delta_vs_lambda']['r2'])}`；"
-        f"相对展宽 `{_num(mixed['sds_analysis']['delta_relative_spread'])}`。",
-        f"- eta_Weyl 相对展宽 `{_num(mixed['sds_analysis']['eta_weyl_relative_spread'])}`，"
-        f"对 Lambda 斜率 `{_num(mixed['sds_analysis']['eta_weyl_vs_lambda']['slope'])}`，"
-        f"R²=`{_num(mixed['sds_analysis']['eta_weyl_vs_lambda']['r2'])}`。",
+        f"- SdS 3-seed pilot 的 Delta_Weyl 与 eta_Weyl 相对展宽均为 "
+        f"`{_num(mixed['sds_analysis']['delta_relative_spread'])}`；该 pilot 统计功效不足，"
+        "不能证明完全 Ricci 免疫。",
+        f"- RN 的 Delta_Weyl 与 Weyl 幅值相关 `r={_num(mixed['rn_analysis']['delta_vs_weyl_linear']['pearson_r'])}`、"
+        f"R²=`{_num(mixed['rn_analysis']['delta_vs_weyl_linear']['r2'])}`；对无迹 Ricci 尺度的相关 "
+        f"`r={_num(mixed['rn_analysis']['delta_vs_traceless_ricci_linear']['pearson_r'])}`。当前 pilot 未建立可靠追踪。",
         "",
-        "## 3. Reissner-Nordstrom：Weyl 电性衰减追踪",
+        "## 4. 弱引力波统计纠错与诚实样本预算",
         "",
-    ])
-    rn_table = []
-    for row in mixed["rn_analysis"]["rows"]:
-        cid = row["id"]
-        agg = _agg(mixed, cid)
-        rn_table.append([
-            cid,
-            _num(row["Q_over_M"]),
-            _num(row["Weyl_amplitude"]),
-            _num(row["traceless_ricci_scale"]),
-            _mu_string(agg),
-            _stat(agg["dipole_cv"]),
-            _num(row["delta_dipole_cv"]),
-            _num(row["eta_jac_raw"]),
-            _num(row["eta_jac_weyl"]),
-            _num(row["petrov_skew_raw"]),
-            _num(row["delta_petrov_skew"]),
-            f"{_num(row['I3_debiased']['estimate'])} {_ci(row['I3_debiased'])}",
-        ])
-    rn_lin = mixed["rn_analysis"]["delta_vs_weyl_linear"]
-    rn_ric = mixed["rn_analysis"]["delta_vs_traceless_ricci_linear"]
-    rn_pow = mixed["rn_analysis"]["delta_vs_weyl_power"]
-    lines.extend([
-        _table(
-            ["组", "Q/M", "W=M/r^3-Q^2/r^4", "Q^2/r^4", "mu1/mu2/mu3", "dipole_cv",
-             "Delta_Weyl", "eta_raw", "eta_Weyl", "skew", "Delta_skew", "I3_debiased [95% CI]"],
-            rn_table,
-        ),
-        "",
-        f"- `Delta_Weyl` 对 Weyl 幅值 W 线性拟合：斜率 `{_num(rn_lin['slope'])}`，"
-        f"R²=`{_num(rn_lin['r2'])}`，Pearson r=`{_num(rn_lin['pearson_r'])}`。",
-        f"- 幂律拟合：指数 `{_num(rn_pow['power'])}`，R²=`{_num(rn_pow['r2'])}`。",
-        f"- 对无迹 Ricci 尺度 Q²/r^4 的线性拟合：斜率 `{_num(rn_ric['slope'])}`，"
-        f"R²=`{_num(rn_ric['r2'])}`，Pearson r=`{_num(rn_ric['pearson_r'])}`。",
-        f"- 若 V7 追踪电性 Weyl 而非无迹 Ricci，应看到 Delta_Weyl 随 W 正相关、而随 Q²/r^4 反向；"
-        f"实测 `r(W)={_num(rn_lin['pearson_r'])}`、`r(Q²/r^4)={_num(rn_ric['pearson_r'])}`。",
-        "",
-        "## 4. 弱引力波降方差与样本壁垒",
-        "",
-        "三种无偏处理（其中前两种为独立降方差策略）：",
-        "",
-        "1. **3-fold 交叉拟合平直控制扣除**：每个 Mink 折只用另外两折估计噪声均值，对 `dipole_cv` 做中心化；"
-        "严格去除正向平直偏差，并保留 Mink holdout 零假阳性检验。",
-        "2. **投影特征值线性无偏组合**：以 top-3 归一化偏差的二维子空间为特征，在 Mink 上估计岭化协方差，"
-        "以独立 ppWave(omega=0.9) 校准方向的 GLS 投影作为 Weyl 幅度估计；采用 3-fold 交叉拟合检验零假阳性。",
-        "3. **多菱形 GLS/逆协方差组合**：将中心化 dipole_cv 与投影幅度在统一 CV 单位下联合，"
-        "用 Mink 协方差构造最小方差线性无偏权重；零信号下期望严格为 0。",
-        "",
-    ])
-    baseline = weak["v1_bombelli_baseline"]
-    lines.extend([
-        "### 4.1 噪声底与功率律",
+        f"- **已废弃**：Task 2.2 的 naive 线性 K=8 `8.978e4` 口径标记为 "
+        f"`{weak['deprecated_linear_budgets']['status']}`；原因是未计入非负 dipole_cv 的正交平方根底 "
+        "`sqrt(f(n)^2+(eta*s)^2)-f(n)`，会严重低估样本壁垒。",
+        f"- Mink holdout 零假阳性（raw/projected/GLS/I2 全部 n 档）：`{weak['zero_false_positive_all_levels']}`。",
         "",
         _table(
-            ["n", "v1 原始均值底", "raw 中心化 RMS(dipole)", "projected RMS(CV)", "GLS RMS(CV)", "零假阳性"],
+            ["n", "v1 原始均值底", "raw 中心化 RMS", "projected RMS(CV)", "GLS RMS(CV)", "I2 中心化 RMS"],
             [[
-                row["n"], _num(row["v1_raw_mean_dipole"]),
-                _num(row["raw_centered_std_dipole"]),
-                _num(row["projected_rms_cv"]), _num(row["gls_rms_cv"]),
-                str(all(row["zero_false_positive"][k]["contains_zero"]
-                        for k in ("raw_dipole_delta", "projected_cv", "gls_cv"))),
+                row["n"], _num(row["v1_raw_mean_dipole"]), _num(row["raw_centered_std_dipole"]),
+                _num(row["projected_rms_cv"]), _num(row["gls_rms_cv"]), _num(row["i2_centered_rms"]),
             ] for row in weak["level_rows"]],
         ),
         "",
     ])
-    fit_rows = []
-    labels = {
-        "v1_raw_mean_floor_current": "当前复算 v1 原始均值底",
-        "raw_centered_dipole": "中心化 raw dipole",
-        "projected_linear_unbiased": "投影特征值线性无偏",
-        "gls_multidiamond": "多菱形 GLS",
-    }
-    for key, fit in weak["fits"].items():
-        budget = weak["budgets"][key]
-        fit_rows.append([
-            labels[key], _num(fit["c"]), _num(fit["alpha"]),
-            f"[{_num(fit['alpha_ci95'][0])}, {_num(fit['alpha_ci95'][1])}]",
-            _num(fit["r2"]), _num(budget["single_diamond_N_req"]),
-            _num(budget["ensemble_total_elements"]),
-        ])
+    hb = weak["honest_budgets"]
+    budget_rows = [
+        ["A v1 已发表", _num(hb["A_v1_raw_floor"]["v1_published"]["single_diamond_N_req"]),
+         _num(hb["A_v1_raw_floor"]["v1_published"]["ensemble_total_elements"]),
+         "v1 原口径"],
+        ["A 当前复算", _num(hb["A_v1_raw_floor"]["recomputed_current"]["budget"]["single_diamond_N_req"]),
+         _num(hb["A_v1_raw_floor"]["recomputed_current"]["budget"]["ensemble_total_elements"]),
+         "未扣底均值底"],
+        ["B 正交校正 dipole", _num(hb["B_quadrature_corrected_centered_dipole"]["single_diamond"]["N_per_diamond"]),
+         _num(hb["B_quadrature_corrected_centered_dipole"]["ensemble"]["total_elements"]),
+         "sqrt(f^2+(eta*s)^2)-f"],
+        ["C 无偏 Delta_I2", _num(hb["C_unbiased_delta_I2"]["budget"]["single_diamond_N_req"]),
+         _num(hb["C_unbiased_delta_I2"]["budget"]["ensemble_total_elements"]),
+         f"单菱形范围 [{_num(hb['C_unbiased_delta_I2']['slope_se_budget_range']['single_diamond_N_req'][0])}, "
+         f"{_num(hb['C_unbiased_delta_I2']['slope_se_budget_range']['single_diamond_N_req'][1])}]"],
+    ]
     lines.extend([
+        _table(["预算口径", "单菱形 N_req", "K=8 总元素", "备注"], budget_rows),
+        "",
+        "### 4.1 正交模型 vs 实测",
+        "",
         _table(
-            ["估计量", "c", "alpha", "alpha 95% CI", "R²", "单菱形 N_req", "K=8 总元素"],
-            fit_rows,
+            ["omega", "解析 CV", "正交预测 raw Diff", "实测 raw Diff", "实测 SE", "z 分数", "2σ 一致"],
+            [[_num(p["omega"]), _num(weak["weak_points"][i]["analytic_cv_geom"]),
+              _num(p["predicted_raw_diff"]), _num(p["measured_raw_diff"]),
+              _num(p["measured_se"]), _num(p["z_score_measured_minus_predicted"]),
+              str(p["consistent_within_2sigma"])]
+             for i, p in enumerate(weak["quadrature_prediction"])],
         ),
         "",
-        f"- v1 已发布基线：c=`{_num(baseline['fit_c'])}`, alpha=`{_num(baseline['fit_alpha'])}`, "
-        f"单菱形 `{_num(baseline['single_diamond_N_req'])}`, K=8 总元素 `{_num(baseline['ensemble_total_elements'])}`。",
-        f"- v1 基线使用的是未扣除正向噪声底的 `mean(dipole_cv)`；新无偏估计量使用中心化 RMS，"
-        "因此 N_req 降低同时反映了偏差扣除与投影/GLS 方差削减，不能全部归因于代数方差下降。",
-        f"- 所有 n 档 Mink holdout 零假阳性检验：`{weak['zero_false_positive_all_levels']}`。",
+        "### 4.2 实测 Delta_I2 响应斜率",
         "",
-        "### 4.2 低幅值 ppWave 实测",
+        _table(
+            ["omega", "CV_geom", "Delta_I2", "预测 Delta_I2", "实测/预测"],
+            [[_num(p["omega"]), _num(p["cv_geom"]), _num(p["delta_I2"]),
+              _num(p["predicted_delta_I2"]), _num(p["ratio_measured_over_predicted"])]
+             for p in weak["delta_I2_response"]["points"]],
+        ),
+        "",
+        f"- 实测联合斜率 `b={_num(weak['delta_I2_response']['measured_slope_b'])}` "
+        f"+/- `{_num(weak['delta_I2_response']['measured_slope_se'])}`；未使用未经测量的解析斜率。",
+        f"- 线性无偏投影/GLS（实测 omega=0.9 斜率校准）K=8 预算分别为 "
+        f"`{_num(weak['linear_unbiased_auxiliary']['projected_linear_unbiased']['budget']['ensemble_total_elements'])}` "
+        f"与 `{_num(weak['linear_unbiased_auxiliary']['gls_multidiamond']['budget']['ensemble_total_elements'])}`，"
+        "属于线性无偏 aux 口径，不替代 B/C 的物理非负口径。",
         "",
     ])
-    weak_rows = []
-    for row in weak["weak_points"]:
-        weak_rows.append([
-            _num(row["omega"]), _num(row["analytic_cv_geom"]),
-            f"{_num(row['raw_mean_diff']['estimate'])} {_ci(row['raw_mean_diff'])} SNR={_num(row['raw_mean_diff']['snr'])}",
-            f"{_num(row['projected_cv']['estimate'])} {_ci(row['projected_cv'])} SNR={_num(row['projected_cv']['snr'])}",
-            f"{_num(row['gls_cv']['estimate'])} {_ci(row['gls_cv'])} SNR={_num(row['gls_cv']['snr'])}",
-            _num(row["projected_cv_over_analytic"]),
-            _num(row["gls_cv_over_analytic"]),
+    smoke_lines = []
+    if smoke is not None:
+        smoke_rows = []
+        for cfg in smoke["configs"]:
+            rec = smoke["records"][cfg["id"]][0]
+            smoke_rows.append([
+                cfg["id"], _num(cfg["r0"]), _num(cfg["M"]),
+                _num(cfg["Q"]), _num(cfg["Lambda"]),
+                _num(rec["features"]["dipole_cv"]),
+                rec["diamond_audit"]["violations"], _num(rec["elapsed_sec"]),
+            ])
+        smoke_lines = [
+            "## 5. 生产级接口与 smoke 校验",
+            "",
+            f"- `--preset production --smoke` 已完成：`r0=3.2`, `N_bg={smoke['n_bg']}`, "
+            f"`M_w={smoke['m_w']}`, `n_seeds={smoke['n_seeds']}`；生产默认仍为 "
+            "`N_bg=10000, M_w=2000, n_seeds=8`。",
+            f"- smoke Binet：SdS `{_num(smoke['audits']['binet_sds']['max_relative_error'])}`，"
+            f"RN `{_num(smoke['audits']['binet_rn']['max_relative_error'])}`；传递性违背 "
+            f"`{smoke['audits']['transitivity_sds']['transitivity_violations'] + smoke['audits']['transitivity_rn']['transitivity_violations']}`；"
+            "外层 RN `r_min-r_+` 断言通过。",
+            "",
+            _table(
+                ["smoke 点", "r0", "M", "Q", "Lambda", "dipole_cv", "边界违背", "耗时(s)"],
+                smoke_rows,
+            ),
+            "",
+        ]
+    if detect is not None:
+        smoke_lines.extend([
+            f"- `--detect-omega {_num(detect['omega'])} --n-diamonds 2` 检查点接口已验证："
+            f"`{detect['completed_diamonds']}/{detect['requested_diamonds']}` 已落盘，"
+            "重复执行可直接 resume；该 2 菱形 SNR 不用于统计显著性宣称。",
+            "",
         ])
-    best_key = min(
-        ("raw_centered_dipole", "projected_linear_unbiased", "gls_multidiamond"),
-        key=lambda key: weak["budgets"][key]["ensemble_total_elements"],
-    )
-    best_total = weak["budgets"][best_key]["ensemble_total_elements"]
-    v1_total = weak["v1_bombelli_baseline"]["ensemble_total_elements"]
-    weak_snr_text = ", ".join(
-        f"omega={_num(row['omega'])}: raw/proj/GLS SNR="
-        f"{_num(row['raw_mean_diff']['snr'])}/{_num(row['projected_cv']['snr'])}/{_num(row['gls_cv']['snr'])}"
-        for row in weak["weak_points"]
-    )
-    sds_supported = bool(
-        mixed["sds_analysis"]["delta_relative_spread"] < 0.20
-        and mixed["sds_analysis"]["eta_weyl_relative_spread"] < 0.20
-    )
-    rn_r_w = float(mixed["rn_analysis"]["delta_vs_weyl_linear"]["pearson_r"])
-    rn_r_ricci = float(mixed["rn_analysis"]["delta_vs_traceless_ricci_linear"]["pearson_r"])
-    rn_r2_w = float(mixed["rn_analysis"]["delta_vs_weyl_linear"]["r2"])
-    rn_r2_ricci = float(mixed["rn_analysis"]["delta_vs_traceless_ricci_linear"]["r2"])
-    rn_supported = bool(rn_r_w > 0.5 and rn_r_w > abs(rn_r_ricci) and rn_r2_w > rn_r2_ricci)
+    lines.extend(smoke_lines)
     lines.extend([
-        _table(
-            ["omega", "解析 CV_geom", "raw Diff [95% CI] / SNR", "投影 CV [95% CI] / SNR",
-             "GLS [95% CI] / SNR", "投影/解析", "GLS/解析"],
-            weak_rows,
-        ),
+        "## 6. 核心判断与限制",
         "",
-        "## 5. 核心判断与限制",
+        f"- **SdS**：pilot 统计功效不足；零噪声光学检查显示固定 M 下 `cv_geom_opt` 仍随 Λ 漂移约 1.6%–2.5%，"
+        "因此几何层面存在高阶 Ricci/Λ 耦合，不能宣称连续腰围纯 Weyl 免疫。",
+        f"- **RN**：精确 `c_Q={_num(optical['rn_effective_cQ']['best']['cQ']) if optical else 'N/A'}` 介于 1 与 4/3，"
+        "表明连续腰围同时感受 Weyl 与各向异性无迹 Ricci；pilot 有限样本尚不能给出干净的 V7 Weyl 追踪。",
+        f"- **弱波**：废弃线性 `8.978e4`；诚实 K=8 总量为 B `{_num(hb['B_quadrature_corrected_centered_dipole']['ensemble']['total_elements'])}`、"
+        f"C `{_num(hb['C_unbiased_delta_I2']['budget']['ensemble_total_elements'])}`；低幅实测 SNR 仍低于 3σ。",
         "",
-        f"- **SdS**：3-seed pilot 的 Delta_Weyl 与 eta_Weyl 相对展宽分别为 "
-        f"`{_num(mixed['sds_analysis']['delta_relative_spread'])}` 与 "
-        f"`{_num(mixed['sds_analysis']['eta_weyl_relative_spread'])}`；"
-        f"以 20% 为弱敏感性门槛，Ricci 抗污染判据={'支持' if sds_supported else '未通过/未证实'}。"
-        "该负结果主要反映 `M_w=500, 3 seeds` 下的有限腰围/种子噪声，不能宣称完全 Ricci 免疫。",
-        f"- **RN**：`Delta_Weyl` 与 Weyl 幅值的线性相关 `r={_num(rn_r_w)}`、R²=`{_num(rn_r2_w)}`，"
-        f"与无迹 Ricci 尺度 Q²/r⁴ 的相关 `r={_num(rn_r_ricci)}`、R²=`{_num(rn_r2_ricci)}`；"
-        f"当前 pilot {'支持' if rn_supported else '未显示可靠的 Weyl 追踪，且未显示对无迹 Ricci 的追踪'}。"
-        "需要扩大种子数或腰围后复核。",
-        f"- **弱波降方差**：Mink holdout 零假阳性所有 n 档通过=`{weak['zero_false_positive_all_levels']}`；"
-        f"最优样本壁垒估计量为 `{labels[best_key]}`，K=8 总元素 `{_num(best_total)}`，"
-        f"相对 v1 基线 `{_num(v1_total)}` 的比值为 `{_num(best_total / v1_total)}`。"
-        f"投影估计量的单菱形外推 `{_num(weak['budgets']['projected_linear_unbiased']['single_diamond_N_req'])}` "
-        f"低于中心化 raw 的 `{_num(weak['budgets']['raw_centered_dipole']['single_diamond_N_req'])}`，但其 K=8 总量 "
-        f"`{_num(weak['budgets']['projected_linear_unbiased']['ensemble_total_elements'])}` 并未优于中心化 raw；"
-        "因此多菱形预算的稳健改进主要来自平直偏差扣除，而非投影/GLS 项。"
-        f"低幅值实测 {weak_snr_text}。",
-        "",
-        "## 6. 复现命令",
+        "## 7. 后台接力命令",
         "",
         "```powershell",
         "$env:PYTHONPATH=(Get-Location).Path",
-        "& \"D:\\miniconda\\envs\\causet\\python.exe\" -u scripts\\v2_mixed_curvature_audit.py --n-seeds 3 --n-bg 1500 --m-w 500",
-        "# 扩充至 12 个种子（自动复用现有 checkpoints）",
-        "& \"D:\\miniconda\\envs\\causet\\python.exe\" -u scripts\\v2_mixed_curvature_audit.py --n-seeds 12 --n-bg 1500 --m-w 500",
+        "& \"D:\\miniconda\\envs\\causet\\python.exe\" -u scripts\\v2_mixed_curvature_audit.py --preset production --n-seeds 8 --n-bg 10000 --m-w 2000",
+        "& \"D:\\miniconda\\envs\\causet\\python.exe\" -u scripts\\v2_weak_wave_variance.py --detect-omega 0.50 --n-diamonds 24 --output-dir v2_outputs\\weak_wave_detect\\",
+        "```",
+        "",
+        "## 8. 复现与校验命令",
+        "",
+        "```powershell",
+        "& \"D:\\miniconda\\envs\\causet\\python.exe\" -u scripts\\v2_mixed_curvature_audit.py --optical-only",
+        "& \"D:\\miniconda\\envs\\causet\\python.exe\" -u scripts\\v2_mixed_curvature_audit.py --preset production --smoke",
         "& \"D:\\miniconda\\envs\\causet\\python.exe\" -u scripts\\v2_weak_wave_variance.py",
         "& \"D:\\miniconda\\envs\\causet\\python.exe\" -u scripts\\v2_render_step2_report.py",
         "```",
         "",
-        "## 7. 新增文件",
+        "## 9. 新增与更新文件",
         "",
         "- `src/v2_spherical_metrics.py`",
-        "- `src/v2_mixed_curvature.py`",
-        "- `scripts/v2_mixed_curvature_audit.py`",
-        "- `scripts/v2_weak_wave_variance.py`",
+        "- `src/v2_mixed_curvature.py` (含批量确定性光学腰围求解)",
+        "- `scripts/v2_mixed_curvature_audit.py` (`--optical-only`, `--preset production`, `--smoke`)",
+        "- `scripts/v2_weak_wave_variance.py` (三套诚实预算 + `--detect-omega` 检查点接口)",
         "- `scripts/v2_render_step2_report.py`",
         "- `tests/test_v2_mixed_curvature.py`",
-        "- `v2_outputs/mixed_curvature/`",
-        "- `v2_outputs/weak_wave_v2/`",
-        "- `v2_reports/V2_PROGRESS.md`",
+        "- `v2_outputs/mixed_curvature_prod/optical_check.json` (本地不入库)",
+        "- `v2_outputs/mixed_curvature_prod/smoke_summary.json` (本地不入库)",
+        "- `v2_outputs/weak_wave_v2/summary.json` (本地不入库)",
+        "- `v2_outputs/weak_wave_detect/` (本地不入库)",
+        "- `v2_reports/step2b_code_audit.md`",
         "- `v2_reports/step2_mixed_curvature_and_weak_wave.md`",
+        "- `v2_reports/V2_PROGRESS.md`",
         "",
     ])
     REPORT.parent.mkdir(parents=True, exist_ok=True)
