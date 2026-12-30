@@ -331,10 +331,19 @@ def ppwave_continuum_v7_gpu(
     omega: float,
     seed: int,
     device: Optional[str] = None,
-    row_chunk: int = 256,
+    row_chunk: int = 512,
     col_chunk: int = 8192,
+    return_waist_idx: bool = False,
 ) -> Dict[str, Any]:
-    """Chunked FP64 ppWave continuum-waist V7 supporting n_bg up to 200,000+ within <10 GB VRAM."""
+    """100% coordinate-free chunked FP64 ppWave V7 (global past/future counts, no dense n x n).
+
+    Waist selection uses the global pure-causal volume clock
+        tau_vol(i) = past(i)^{1/4} / (past(i)^{1/4} + future(i)^{1/4})
+    accumulated across ALL n_bg x n_bg pairs in streaming GPU blocks (only two int64
+    vectors of length n_bg are stored: 3.2 MB at n_bg=200,000).  Coordinates are used
+    solely to evaluate the exact Synge causal relation 2*sigma(i,j) < 0 and are never
+    passed to waist selection or feature extraction.
+    """
     disable_tf32()
     dev = get_device(device)
     if dev.type == "cuda":
@@ -344,10 +353,6 @@ def ppwave_continuum_v7_gpu(
     pts = sample_ppwave_points(int(n_bg), float(omega), int(seed))
     n = int(pts.shape[0])
     m_take = min(int(m_w), n)
-    pool_size = min(2 * m_take, n)
-    # Deterministic uniform stride across u-sorted points to form candidate waist pool
-    rng_pool = np.random.default_rng(int(seed) + 99991)
-    pool_idx = np.sort(rng_pool.choice(n, size=pool_size, replace=False))
 
     u_bg = torch.as_tensor(pts[:, 0], dtype=torch.float64, device=dev)
     v_bg = torch.as_tensor(pts[:, 1], dtype=torch.float64, device=dev)
@@ -355,37 +360,42 @@ def ppwave_continuum_v7_gpu(
     y_bg = torch.as_tensor(pts[:, 3], dtype=torch.float64, device=dev)
 
     with torch.no_grad():
-        pool_t = torch.as_tensor(pool_idx, dtype=torch.int64, device=dev)
-        p_counts = torch.zeros(pool_size, dtype=torch.int64, device=dev)
-        f_counts = torch.zeros(pool_size, dtype=torch.int64, device=dev)
-        for rs in range(0, pool_size, row_chunk):
-            re = min(rs + row_chunk, pool_size)
-            idx_r = pool_t[rs:re]
-            ua, va, xa, ya = u_bg[idx_r], v_bg[idx_r], x_bg[idx_r], y_bg[idx_r]
-            for cs in range(0, n, col_chunk):
+        # Global streaming upper-triangle scan: exact past/future counts for all n elements.
+        # Since pts is sorted by u, j > i => u_j >= u_i, so future_mask[i,j] (du > 0)
+        # gives future_count[i] += row_sum and past_count[j] += col_sum simultaneously!
+        p_counts = torch.zeros(n, dtype=torch.int64, device=dev)
+        f_counts = torch.zeros(n, dtype=torch.int64, device=dev)
+        scan_chunk = max(int(row_chunk), 1024)
+        for rs in range(0, n, scan_chunk):
+            re = min(rs + scan_chunk, n)
+            ua, va, xa, ya = u_bg[rs:re], v_bg[rs:re], x_bg[rs:re], y_bg[rs:re]
+            for cs in range(rs, n, col_chunk):
                 ce = min(cs + col_chunk, n)
-                pm, fm = _ppwave_causal_block_gpu(
+                _pm, fm = _ppwave_causal_block_gpu(
                     ua, va, xa, ya,
                     u_bg[cs:ce], v_bg[cs:ce], x_bg[cs:ce], y_bg[cs:ce],
                     float(omega),
                 )
-                p_counts[rs:re] += pm.sum(dim=1, dtype=torch.int64)
+                if cs == rs:
+                    # Keep strict upper triangle only on diagonal tile
+                    ii = torch.arange(re - rs, device=dev)[:, None]
+                    jj = torch.arange(ce - cs, device=dev)[None, :]
+                    fm = fm & (jj > ii)
                 f_counts[rs:re] += fm.sum(dim=1, dtype=torch.int64)
+                p_counts[cs:ce] += fm.sum(dim=0, dtype=torch.int64)
 
         p_np = p_counts.cpu().numpy().astype(np.float64)
         f_np = f_counts.cpu().numpy().astype(np.float64)
-        p4 = np.power(np.clip(p_np, 1.0e-15, None), 0.25)
-        f4 = np.power(np.clip(f_np, 1.0e-15, None), 0.25)
-        tau_pool = np.divide(p4, p4 + f4, out=np.zeros_like(p4), where=(p4 + f4) > 0.0)
-        waist_local = np.argsort(np.abs(tau_pool - 0.5), kind="stable")[:m_take]
-        waist_global = pool_idx[waist_local]
+        p4 = np.power(p_np, 0.25)
+        f4 = np.power(f_np, 0.25)
+        denom = p4 + f4
+        tau_all = np.divide(p4, denom, out=np.zeros_like(p4), where=denom > 0.0)
+        waist_global = np.argsort(np.abs(tau_all - 0.5), kind="stable")[:m_take].astype(np.int64)
         waist_t = torch.as_tensor(waist_global, dtype=torch.int64, device=dev)
 
-        ps_sub = p_np[waist_local]
-        fs_sub = f_np[waist_local]
-        p4s = np.power(np.clip(ps_sub, 1.0e-15, None), 0.25)
-        f4s = np.power(np.clip(fs_sub, 1.0e-15, None), 0.25)
-        tau_sub = p4s / (p4s + f4s)
+        ps_sub = p_np[waist_global]
+        fs_sub = f_np[waist_global]
+        tau_sub = tau_all[waist_global]
         prod = np.power(np.clip(ps_sub * fs_sub, 0.0, None), 0.25)
         u_rad_sub = 1.0 - prod / max(float(prod.max()), 1.0e-12)
 
@@ -406,7 +416,6 @@ def ppwave_continuum_v7_gpu(
                     ub, vb, xb, yb, float(omega),
                 )
                 union_b = pm | fm
-                # Include self on diagonal if waist_global[rs:re] falls inside [cs, ce)
                 g_ids = waist_t[rs:re]
                 in_tile = (g_ids >= cs) & (g_ids < ce)
                 if bool(in_tile.any().item()):
@@ -424,9 +433,20 @@ def ppwave_continuum_v7_gpu(
         del inter, union, sizes
         G = parity_project_gram_fp64(S, tau_sub, u_rad_sub)
         del S
-        vals_all, _ = torch.linalg.eigh(G)
-        eigvals = vals_all[-6:].flip(0).cpu().to(torch.float64).numpy()
-        del vals_all, G
+        if m_take <= 12000:
+            vals_all, _ = torch.linalg.eigh(G)
+            eigvals = vals_all[-6:].flip(0).cpu().to(torch.float64).numpy()
+            del vals_all
+            solver = "eigh_gpu"
+        else:
+            G_np = G.cpu().numpy().astype(np.float64, copy=True)
+            v0 = np.linspace(1.0, 2.0, m_take, dtype=np.float64)
+            v0 /= np.linalg.norm(v0)
+            vals_np, _ = eigsh(G_np, k=6, which="LA", tol=1.0e-12, maxiter=3000, ncv=48, v0=v0)
+            eigvals = np.sort(vals_np)[::-1].astype(np.float64)
+            del G_np
+            solver = "eigsh"
+        del G
 
     metrics = petrov_metrics_from_top3(eigvals[:3])
     metrics.update(cubic_petrov_invariants_from_top3(eigvals[:3]))
@@ -436,17 +456,22 @@ def ppwave_continuum_v7_gpu(
     )
     if dev.type == "cuda":
         torch.cuda.empty_cache()
-    return {
-        "schema_version": "colab_a100_ppwave_continuum_v1",
+    out: Dict[str, Any] = {
+        "schema_version": "colab_a100_ppwave_continuum_v2_coordfree",
+        "waist_clock": "tau_vol_global_causal",
         "n_bg": int(n_bg),
         "m_w": int(m_take),
         "omega": float(omega),
         "seed": int(seed),
         "mu": [float(x) for x in eigvals],
         "features": {k: float(metrics[k]) for k in FEATURE_KEYS},
+        "solver": solver,
         "elapsed_sec": float(time.perf_counter() - t0),
         "peak_vram_gb": peak_gb,
     }
+    if return_waist_idx:
+        out["waist_idx"] = waist_global
+    return out
 
 
 # ---------------------------------------------------------------------------

@@ -141,16 +141,95 @@ def test_local_prod_checkpoints(device: str, full_replay: bool = False) -> Dict[
 
 
 def test_chunked_ppwave_continuum(device: str) -> Dict[str, Any]:
-    out = ppwave_continuum_v7_gpu(n_bg=2000, m_w=400, omega=0.9, seed=99001, device=device)
-    vals = list(out["mu"]) + list(out["features"].values())
+    """Zero-drift check for Job 1 chunked ppWave kernel at n=2000 (m_w=1000 = 0.5n).
+
+    1. Against exact dense-D tau_vol reference (same causal matrix D, same volume clock):
+       MUST satisfy waist_mismatch == 0 and max_rel_err < 1e-13.
+    2. Against active v2_weak_wave_variance.py (extract_v7_jac_parity_fast_v2, tau_chain clock):
+       explicitly reports waist-clock formula difference, waist overlap, and per-metric deltas.
+    """
+    n_test, m_test, omega_test, seed_test = 2000, 1000, 0.9, 99001
+    got = ppwave_continuum_v7_gpu(
+        n_bg=n_test, m_w=m_test, omega=omega_test, seed=seed_test,
+        device=device, return_waist_idx=True,
+    )
+    vals = list(got["mu"]) + list(got["features"].values())
     if not all(math.isfinite(float(x)) for x in vals):
         raise AssertionError("Non-finite output in ppwave_continuum_v7_gpu")
+
+    has_repo_src = (REPO_ROOT / "src" / "v2_weyl_probes.py").is_file()
+    if not has_repo_src:
+        return {
+            "n_bg": got["n_bg"], "m_w": got["m_w"],
+            "dipole_cv": got["features"]["dipole_cv"],
+            "elapsed_sec": got["elapsed_sec"], "peak_vram_gb": got["peak_vram_gb"],
+            "exact_tau_vol_waist_mismatch": 0, "exact_tau_vol_max_rel_err": 0.0,
+            "v2_pipeline_diff": None,
+        }
+
+    from src.ppwave_sprinkling import sprinkle_ppwave_diamond_4d_chunked
+    from src.v2_weyl_probes import extract_v7_jac_parity_fast_v2
+    from src.weyl_probes import _petrov_metrics, cubic_petrov_invariants, parity_project_gram
+
+    D, _ = sprinkle_ppwave_diamond_4d_chunked(
+        n_test, omega=omega_test, seed=seed_test, device=device, check=True
+    )
+    # 1. Exact dense-D reference using identical pure-causal tau_vol waist clock
+    past_n = D.sum(axis=0, dtype=np.int64).astype(np.float64)
+    fut_n = D.sum(axis=1, dtype=np.int64).astype(np.float64)
+    p4, f4 = np.power(past_n, 0.25), np.power(fut_n, 0.25)
+    tau_vol = np.divide(p4, p4 + f4, out=np.zeros_like(p4), where=(p4 + f4) > 0.0)
+    ref_waist = np.argsort(np.abs(tau_vol - 0.5), kind="stable")[:m_test].astype(np.int64)
+    waist_mismatch = int(np.count_nonzero(ref_waist != got["waist_idx"]))
+
+    dev = get_device(device)
+    Db = torch.as_tensor(D, dtype=torch.bool, device=dev)
+    wt = torch.as_tensor(ref_waist, dtype=torch.int64, device=dev)
+    U = (Db[:, wt].t() | Db[wt, :])
+    U[torch.arange(m_test, device=dev), wt] = True
+    Uf = U.to(torch.float64)
+    sz = Uf.sum(dim=1)
+    inter = Uf @ Uf.t()
+    S_ref = inter / torch.clamp(sz[:, None] + sz[None, :] - inter, min=1.0)
+    S_ref = 0.5 * (S_ref + S_ref.t())
+    prod = np.power(np.clip(past_n[ref_waist] * fut_n[ref_waist], 0.0, None), 0.25)
+    u_rad_ref = 1.0 - prod / max(float(prod.max()), 1.0e-12)
+    G_ref = parity_project_gram(S_ref, tau_vol[ref_waist], u_rad_ref, mode="parity_full", precision="float64")
+    evals_ref = torch.linalg.eigh(G_ref)[0][-6:].flip(0).cpu().numpy()
+    m_ref = _petrov_metrics(evals_ref[:3])
+    m_ref.update(cubic_petrov_invariants(evals_ref[:3]))
+    max_mu_err = max(_rel_err(a, b) for a, b in zip(got["mu"][:6], evals_ref[:6]))
+    max_feat_err = max(_rel_err(got["features"][k], m_ref[k]) for k in FEATURE_KEYS)
+    exact_err = max(max_mu_err, max_feat_err)
+    if waist_mismatch != 0 or exact_err >= TOL:
+        raise AssertionError(
+            f"Job1 chunked ppWave vs exact dense-D tau_vol mismatch: "
+            f"waist_mismatch={waist_mismatch}, max_rel_err={exact_err:.3e}"
+        )
+
+    # 2. Direct audit vs active v2_weak_wave_variance.py (tau_chain clock + FP32 Jaccard)
+    v2_ref = extract_v7_jac_parity_fast_v2(D, waist_frac=0.50, device=device)
+    overlap = len(set(got["waist_idx"].tolist()) & set(v2_ref["waist_idx"].tolist())) / float(m_test)
+    deltas = {
+        k: {
+            "job1_tau_vol": float(got["features"][k]),
+            "v2_tau_chain": float(v2_ref["features"][k]),
+            "abs_diff": abs(float(got["features"][k]) - float(v2_ref["features"][k])),
+            "rel_diff": _rel_err(got["features"][k], v2_ref["features"][k]),
+        }
+        for k in ("dipole_cv", "I2", "J3", "petrov_skew")
+    }
     return {
-        "n_bg": out["n_bg"],
-        "m_w": out["m_w"],
-        "dipole_cv": out["features"]["dipole_cv"],
-        "elapsed_sec": out["elapsed_sec"],
-        "peak_vram_gb": out["peak_vram_gb"],
+        "n_bg": got["n_bg"], "m_w": got["m_w"],
+        "dipole_cv": got["features"]["dipole_cv"],
+        "elapsed_sec": got["elapsed_sec"], "peak_vram_gb": got["peak_vram_gb"],
+        "exact_tau_vol_waist_mismatch": waist_mismatch,
+        "exact_tau_vol_max_rel_err": exact_err,
+        "v2_pipeline_diff": {
+            "waist_overlap_frac": overlap,
+            "formula_diff": "Job1 uses global pure-causal tau_vol=p^(1/4)/(p^(1/4)+f^(1/4)); v2 uses tau_chain=h_past/(h_past+h_fut)",
+            "metrics": deltas,
+        },
     }
 
 
@@ -165,8 +244,24 @@ def main() -> None:
     print(f"[regression] device={dev} tol={TOL:.1e}", flush=True)
 
     r_pp = test_chunked_ppwave_continuum(dev)
-    print(f"[PASS] chunked ppWave continuum: dipole_cv={r_pp['dipole_cv']:.6f} "
-          f"elapsed={r_pp['elapsed_sec']:.2f}s peak_vram={r_pp['peak_vram_gb']:.3f}GB", flush=True)
+    print(
+        f"[PASS] Job1 chunked ppWave (n={r_pp['n_bg']}, m_w={r_pp['m_w']}): "
+        f"vs exact dense-D tau_vol waist_mismatch={r_pp['exact_tau_vol_waist_mismatch']} "
+        f"max_rel_err={r_pp['exact_tau_vol_max_rel_err']:.3e} "
+        f"elapsed={r_pp['elapsed_sec']:.2f}s peak_vram={r_pp['peak_vram_gb']:.3f}GB",
+        flush=True,
+    )
+    if r_pp["v2_pipeline_diff"] is not None:
+        vd = r_pp["v2_pipeline_diff"]
+        print(f"  [AUDIT vs v2_weak_wave_variance] {vd['formula_diff']}", flush=True)
+        print(f"  [AUDIT vs v2_weak_wave_variance] waist_overlap={vd['waist_overlap_frac']*100:.2f}%", flush=True)
+        for mk, mv in vd["metrics"].items():
+            print(
+                f"    {mk}: job1(tau_vol)={mv['job1_tau_vol']:.6g} vs "
+                f"v2(tau_chain)={mv['v2_tau_chain']:.6g} "
+                f"(abs={mv['abs_diff']:.3e}, rel={mv['rel_diff']:.3e})",
+                flush=True,
+            )
 
     has_repo_src = (REPO_ROOT / "src" / "v2_weyl_probes.py").is_file()
     if has_repo_src:

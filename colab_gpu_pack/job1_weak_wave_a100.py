@@ -25,7 +25,7 @@ if str(PACK_DIR) not in sys.path:
 from gpu_v7_kernel import disable_tf32, get_device, ppwave_continuum_v7_gpu
 
 A100_UNITS_PER_HOUR = 13.0
-DEFAULT_MW = 6000
+DEFAULT_MW = 12000
 SCALING_N_LEVELS = (40000, 80000, 120000, 200000)
 # omega where analytic pp-wave CV_geom == 0.010000 (h0 = 1e-2 target)
 OMEGA_H0_001 = 0.383405
@@ -140,7 +140,7 @@ def main() -> None:
         return recs
 
     if args.stage in ("all", "scaling"):
-        print("=== Stage 1: Large-n Mink noise floor scaling ===", flush=True)
+        print("=== Stage 1: Large-n Mink noise floor scaling (global coord-free tau_vol) ===", flush=True)
         for n_bg in SCALING_N_LEVELS:
             mink_recs = ensure_mink(n_bg, args.n_scaling)
             dips = np.asarray([r["features"]["dipole_cv"] for r in mink_recs], dtype=np.float64)
@@ -154,6 +154,24 @@ def main() -> None:
                 "I2_mean": float(i2s.mean()),
                 "I2_std": float(i2s.std(ddof=1)),
             })
+        # Explicit M_w plateau/overlap check at n_bg=40,000 against full waist_frac=0.50 (M_w=20,000)
+        if args.m_w < 20000:
+            print("=== Stage 1b: n=40,000 M_w=20,000 (exact 0.5n) overlap calibration ===", flush=True)
+            ov_recs = []
+            for i in range(min(6, args.n_scaling)):
+                p = ckpt_dir / f"mink_n40000_mw20000_{i:02d}.json"
+                ov_recs.append(_run_or_load(p, 40000, 20000, 0.0, 500000 + 40000 + i, f"Mink_40k_mw20k_{i:02d}", dev, wall0))
+            ov_dips = np.asarray([r["features"]["dipole_cv"] for r in ov_recs], dtype=np.float64)
+            ov_i2s = np.asarray([r["features"]["I2"] for r in ov_recs], dtype=np.float64)
+            summary["mw_overlap_n40k"] = {
+                "n_bg": 40000,
+                "m_w_full": 20000,
+                "samples": len(ov_recs),
+                "dipole_mean": float(ov_dips.mean()),
+                "dipole_std": float(ov_dips.std(ddof=1)),
+                "I2_mean": float(ov_i2s.mean()),
+                "I2_std": float(ov_i2s.std(ddof=1)),
+            }
 
     detect_specs = []
     if args.stage in ("all", "detect"):
