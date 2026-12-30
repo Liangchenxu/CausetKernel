@@ -244,6 +244,48 @@ def _fit_rn_effective_cq(rows: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
     }
 
 
+def _fit_rn_v7_theory_scalings(
+    rows: Sequence[Dict[str, Any]], cq_optical: float,
+) -> Dict[str, Any]:
+    """Fit discrete V7 Delta_Weyl against c_Q=1, optical c_Q, and 4/3."""
+    cq_keys = (
+        ("cQ_1.0", 1.0),
+        ("cQ_optical", float(cq_optical)),
+        ("cQ_4_over_3", 4.0 / 3.0),
+    )
+    y = np.asarray([row["delta_dipole_cv"] for row in rows], dtype=np.float64)
+    sst = float(np.sum((y - y.mean()) ** 2))
+    fits: Dict[str, Any] = {}
+    for key, cq in cq_keys:
+        x = np.asarray([
+            float(row.get("M", 1.0)) / (float(row.get("r0", R0)) ** 3)
+            - cq * (float(row["Q"]) ** 2) / (float(row.get("r0", R0)) ** 4)
+            for row in rows
+        ], dtype=np.float64)
+        slope = float(np.dot(x, y) / max(float(np.dot(x, x)), 1.0e-30))
+        pred = slope * x
+        sse = float(np.sum((y - pred) ** 2))
+        origin_r2 = 1.0 - sse / max(sst, 1.0e-30)
+        corr = (
+            float(np.corrcoef(x, y)[0, 1])
+            if x.std() > 0.0 and y.std() > 0.0 else 0.0
+        )
+        fits[key] = {
+            "cQ": float(cq),
+            "origin_slope": slope,
+            "origin_r2": float(origin_r2),
+            "pearson_r": corr,
+            "normalized_rmse": float(math.sqrt(sse / max(float(np.sum(y * y)), 1.0e-30))),
+        }
+    best = max(fits, key=lambda key: float(fits[key]["origin_r2"]))
+    return {
+        "definition": "Delta_Weyl = beta * (M/r0^3 - c_Q*Q^2/r0^4), origin-forced fit",
+        "cq_optical": float(cq_optical),
+        "fits": fits,
+        "best_by_origin_r2": best,
+    }
+
+
 def _run_optical_only() -> Dict[str, Any]:
     t0 = time.perf_counter()
     lambdas = (0.0, 0.005, 0.010, 0.020)
@@ -531,6 +573,8 @@ def _summarize(
         geom = row["aggregate"]["waist_geometry"]
         rn_rows.append({
             "id": cid,
+            "M": float(row["config"]["M"]),
+            "r0": float(row["config"]["r0"]),
             "Q": q,
             "Q_over_M": q / float(row["config"]["M"]),
             "Weyl_amplitude": float(geom["weyl_amplitude"]),
@@ -552,6 +596,17 @@ def _summarize(
         "delta_vs_weyl_power": _power_fit(rn_w, rn_delta),
         "delta_vs_traceless_ricci_linear": _linear_fit(rn_ricci, rn_delta),
     }
+    optical_check = PROD_DIR / "optical_check.json"
+    if optical_check.is_file():
+        optical_payload = json.loads(
+            optical_check.read_text(encoding="utf-8")
+        )
+    else:
+        optical_payload = _run_optical_only()
+    cq_optical = float(optical_payload["rn_effective_cQ"]["best"]["cQ"])
+    rn_analysis["v7_theory_scalings"] = _fit_rn_v7_theory_scalings(
+        rn_rows, cq_optical
+    )
 
     return {
         "configs": {cfg["id"]: cfg for cfg in configs},

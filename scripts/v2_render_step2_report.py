@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any, Dict, Iterable, Sequence
+from typing import Any, Dict, Iterable, List, Sequence
 
 
 ROOT = Path(__file__).resolve().parents[1]
 MIXED = ROOT / "v2_outputs" / "mixed_curvature" / "summary.json"
+MIXED_PROD = ROOT / "v2_outputs" / "mixed_curvature_prod" / "summary.json"
 WEAK = ROOT / "v2_outputs" / "weak_wave_v2" / "summary.json"
 OPTICAL = ROOT / "v2_outputs" / "mixed_curvature_prod" / "optical_check.json"
 DETECT = ROOT / "v2_outputs" / "weak_wave_detect" / "detect_summary.json"
@@ -152,6 +153,7 @@ def _render_optical_audit() -> None:
 def main() -> None:
     _render_optical_audit()
     mixed = _load(MIXED)
+    mixed_prod = _load(MIXED_PROD) if MIXED_PROD.is_file() else None
     weak = _load(WEAK)
     optical = _load(OPTICAL) if OPTICAL.is_file() else None
     detect = _load(DETECT) if DETECT.is_file() else None
@@ -238,6 +240,52 @@ def main() -> None:
         f"R²=`{_num(mixed['rn_analysis']['delta_vs_weyl_linear']['r2'])}`；对无迹 Ricci 尺度的相关 "
         f"`r={_num(mixed['rn_analysis']['delta_vs_traceless_ricci_linear']['pearson_r'])}`。当前 pilot 未建立可靠追踪。",
         "",
+    ])
+    def _rn_scaling_rows(analysis: Dict[str, Any]) -> List[List[Any]]:
+        obj = analysis.get("v7_theory_scalings")
+        if obj is None:
+            return []
+        labels = {
+            "cQ_1.0": "纯电性 Weyl c_Q=1",
+            "cQ_optical": f"连续光学 c_Q={_num(obj['cq_optical'])}",
+            "cQ_4_over_3": "全黎曼潮汐 c_Q=4/3",
+        }
+        return [[
+            labels.get(key, key), _num(value["cQ"]), _num(value["origin_slope"]),
+            _num(value["origin_r2"]), _num(value["pearson_r"]),
+            _num(value["normalized_rmse"]),
+        ] for key, value in obj["fits"].items()]
+    pilot_scaling_rows = _rn_scaling_rows(mixed["rn_analysis"])
+    if pilot_scaling_rows:
+        lines.extend([
+            "### 3.1 离散 V7 与三条理论曲线（pilot）",
+            "",
+            _table(
+                ["理论标度", "c_Q", "过原点斜率", "过原点 R²", "Pearson r", "归一化 RMSE"],
+                pilot_scaling_rows,
+            ),
+            f"- pilot 的过原点 R² 最优曲线：`{mixed['rn_analysis']['v7_theory_scalings']['best_by_origin_r2']}`。",
+            "- 固定 M 与 r0 时，仿射 R² 对 c_Q 的平移重参数不可辨识，因此这里采用物理上 Delta_Weyl(0)=0 的过原点拟合。",
+            "",
+        ])
+    if mixed_prod is None:
+        lines.extend([
+            "- 生产级 `v2_outputs/mixed_curvature_prod/summary.json` 尚不存在：**PENDING**，不生成占位数据。",
+            "",
+        ])
+    else:
+        prod_rows = _rn_scaling_rows(mixed_prod["rn_analysis"])
+        lines.extend([
+            "### 3.2 生产级离散 V7 与三条理论曲线",
+            "",
+            _table(
+                ["理论标度", "c_Q", "过原点斜率", "过原点 R²", "Pearson r", "归一化 RMSE"],
+                prod_rows,
+            ),
+            f"- 生产级过原点 R² 最优曲线：`{mixed_prod['rn_analysis']['v7_theory_scalings']['best_by_origin_r2']}`。",
+            "",
+        ])
+    lines.extend([
         "## 4. 弱引力波统计纠错与诚实样本预算",
         "",
         f"- **已废弃**：Task 2.2 的 naive 线性 K=8 `8.978e4` 口径标记为 "
@@ -272,6 +320,13 @@ def main() -> None:
     ]
     lines.extend([
         _table(["预算口径", "单菱形 N_req", "K=8 总元素", "备注"], budget_rows),
+        "",
+        f"- A 当前复算与 v1 已发表差异来自噪声拟合输入而非公式：`eta_Jac`/target/公式不变，"
+        f"v1 为 Exp09–12b 的 10 个异质汇总点（含 n=20000），当前为 4 个 n 档各 24 个新 Mink 样本；"
+        f"使 `(c,alpha)` 从 `({_num(weak['v1_bombelli_baseline']['fit_c'])}, "
+        f"{_num(weak['v1_bombelli_baseline']['fit_alpha'])})` 变为 "
+        f"`({_num(weak['fits']['v1_raw_mean_floor_current']['c'])}, "
+        f"{_num(weak['fits']['v1_raw_mean_floor_current']['alpha'])})`。逐行归因见 `step2b_code_audit.md` 第 6 节。",
         "",
         "### 4.1 正交模型 vs 实测",
         "",
@@ -330,10 +385,24 @@ def main() -> None:
             "",
         ]
     if detect is not None:
+        requested = int(detect["requested_diamonds"])
+        completed = int(detect["completed_diamonds"])
+        raw_snr = float(detect["result"]["raw_mean_diff"]["snr"])
+        projected_snr = float(detect["result"]["projected_cv"]["snr"])
+        gls_snr = float(detect["result"]["gls_cv"]["snr"])
+        if requested >= 24 and bool(detect.get("complete")):
+            detect_status = (
+                f"生产检测已完成：`{completed}/{requested}` 菱形，"
+                f"3-fold 盲测 SNR(raw/projected/GLS)=`{_num(raw_snr)}/{_num(projected_snr)}/{_num(gls_snr)}`。"
+            )
+        else:
+            detect_status = (
+                f"`--detect-omega {_num(detect['omega'])} --n-diamonds {requested}` "
+                f"检查点接口已验证：`{completed}/{requested}` 已落盘，重复执行可直接 resume；"
+                "该小样本 SNR 不用于统计显著性宣称。"
+            )
         smoke_lines.extend([
-            f"- `--detect-omega {_num(detect['omega'])} --n-diamonds 2` 检查点接口已验证："
-            f"`{detect['completed_diamonds']}/{detect['requested_diamonds']}` 已落盘，"
-            "重复执行可直接 resume；该 2 菱形 SNR 不用于统计显著性宣称。",
+            f"- {detect_status}",
             "",
         ])
     lines.extend(smoke_lines)
@@ -350,9 +419,17 @@ def main() -> None:
         "## 7. 后台接力命令",
         "",
         "```powershell",
+        "powershell -ExecutionPolicy Bypass -File .\\scripts\\v2_run_prod_queue.ps1",
+        "```",
+        "",
+        "队列依次执行 24 菱形弱波检测、8-seed 生产级 SdS/RN、报告渲染及出版图表/表格生成；任一步失败会立即停止。等效展开为：",
+        "",
+        "```powershell",
         "$env:PYTHONPATH=(Get-Location).Path",
-        "& \"D:\\miniconda\\envs\\causet\\python.exe\" -u scripts\\v2_mixed_curvature_audit.py --preset production --n-seeds 8 --n-bg 10000 --m-w 2000",
         "& \"D:\\miniconda\\envs\\causet\\python.exe\" -u scripts\\v2_weak_wave_variance.py --detect-omega 0.50 --n-diamonds 24 --output-dir v2_outputs\\weak_wave_detect\\",
+        "& \"D:\\miniconda\\envs\\causet\\python.exe\" -u scripts\\v2_mixed_curvature_audit.py --preset production --n-seeds 8 --n-bg 10000 --m-w 2000",
+        "& \"D:\\miniconda\\envs\\causet\\python.exe\" -u scripts\\v2_render_step2_report.py",
+        "& \"D:\\miniconda\\envs\\causet\\python.exe\" -u scripts\\v2_make_figures_and_tables.py",
         "```",
         "",
         "## 8. 复现与校验命令",
@@ -362,6 +439,7 @@ def main() -> None:
         "& \"D:\\miniconda\\envs\\causet\\python.exe\" -u scripts\\v2_mixed_curvature_audit.py --preset production --smoke",
         "& \"D:\\miniconda\\envs\\causet\\python.exe\" -u scripts\\v2_weak_wave_variance.py",
         "& \"D:\\miniconda\\envs\\causet\\python.exe\" -u scripts\\v2_render_step2_report.py",
+        "& \"D:\\miniconda\\envs\\causet\\python.exe\" -u scripts\\v2_make_figures_and_tables.py",
         "```",
         "",
         "## 9. 新增与更新文件",
@@ -371,6 +449,8 @@ def main() -> None:
         "- `scripts/v2_mixed_curvature_audit.py` (`--optical-only`, `--preset production`, `--smoke`)",
         "- `scripts/v2_weak_wave_variance.py` (三套诚实预算 + `--detect-omega` 检查点接口)",
         "- `scripts/v2_render_step2_report.py`",
+        "- `scripts/v2_make_figures_and_tables.py`",
+        "- `scripts/v2_run_prod_queue.ps1`",
         "- `tests/test_v2_mixed_curvature.py`",
         "- `v2_outputs/mixed_curvature_prod/optical_check.json` (本地不入库)",
         "- `v2_outputs/mixed_curvature_prod/smoke_summary.json` (本地不入库)",
@@ -379,6 +459,13 @@ def main() -> None:
         "- `v2_reports/step2b_code_audit.md`",
         "- `v2_reports/step2_mixed_curvature_and_weak_wave.md`",
         "- `v2_reports/V2_PROGRESS.md`",
+        "- `v2_reports/HANDOFF_TO_ANTIGRAVITY.md`",
+        "- `v2_reports/figures/fig_v2_optical_nonvacuum.{pdf,png}`",
+        "- `v2_reports/figures/fig_v2_weak_wave_closure.{pdf,png}`",
+        "- `v2_reports/figures/fig_v2_schwarzschild_16seed.{pdf,png}`",
+        "- `v2_reports/tables/v2_optical_nonvacuum.tex`",
+        "- `v2_reports/tables/v2_weak_wave_budget.tex`",
+        "- `v2_reports/tables/v2_schwarzschild_seed_comparison.tex`",
         "",
     ])
     REPORT.parent.mkdir(parents=True, exist_ok=True)

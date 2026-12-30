@@ -1,20 +1,29 @@
 # CausetKernel v2.0 / Phase 2 总控台账
 
 最近更新：2026-12-30
+
 工作分支：`v2-upgrade`
-基线 `main`: `ab28873e58f9999bf385e05f6af87c503f8b55a5`
-Task 2.1 commit: `3b286eb44524d27fa5199f7770a56ad8dfc0d108`
-Task 2.2 commit: `903b25e1fb746af1e0fb8874d66edc62ed439f9a`
+
+基线 `main`（未改动）：`ab28873e58f9999bf385e05f6af87c503f8b55a5`
+
+Task 2.1 commit：`3b286eb44524d27fa5199f7770a56ad8dfc0d108`
+
+Task 2.2 commit：`903b25e1fb746af1e0fb8874d66edc62ed439f9a`
+
+Task 2.2b commit：`4c25a5cbcf123d217c5d4eaf910ee1b5e076d376`
+
+Task 2.2c commit：包含本文件的当前 `HEAD`（`4c25a5c` 的直接后继；提交后用 `git rev-parse HEAD` 记录）
 
 ## Phase 2 总进度
 
-`Task 2.1 [##########] 100% | Task 2.2b [######----] 60% (代码/审计/pilot/smoke 就绪；生产数据未跑) | Task 2.4 [----------] 0%`
+`Task 2.1 加速与 16-seed 审计 [##########] 100% | Task 2.2c 收官交付 [##########] 100% | 生产数据队列 [----------] 0%（尚未启动） | Task 2.4 论文更新与终审 [----------] 0%`
 
 | 任务 | 状态 | 当前结论 | 下一步 |
 |---|---|---|---|
-| Task 2.1 V7 加速 + Strong 连续极限 | 验收通过 | V7 1.815x，pipeline 1.493x，零漂移；6/16 seed bundles | 用户后台续跑 16/32 seeds |
-| Task 2.2b 非真空审计 + 弱波纠错 + 生产接口 | 代码/审计/pilot/smoke 就绪；生产未闭环 | 确定性光学审计、外视界断言、诚实弱波预算、生产 smoke 均通过；3-seed mixed pilot 统计功效不足；8-seed 生产未启动 | 用户后台运行两条接力命令 |
-| Task 2.4 论文图表重编与终审 | 待启动 | 等待生产级 mixed-curvature 与弱波 24 菱形数据 | Phase 2 收口 |
+| Task 2.1 V7 加速 + Strong 连续极限 | 加速、回归与 16-seed 采样完成 | V7 1.815x，pipeline 1.493x，回归最大相对误差 0；Schwarzschild 汇总已达 `16/16` seeds 且 `complete_for_target=true`；v2 raw 指数 `2.444 [1.977, 2.772]`，amplitude-denoised `2.884 [2.152, 3.452]`，`Delta_I2` `2.848 [2.132, 3.402]` | 保持 `v2_outputs/schwarzschild_continuum/` 只读；论文更新时如实写明 raw CI 未覆盖 3.0，而两个去噪 CI 覆盖 3.0 |
+| Task 2.2b 非真空审计 + 弱波纠错 + 生产接口 | 代码、确定性审计、pilot、smoke 就绪；生产数据 PENDING | SdS/RN Binet、外视界断言、传递性审计、诚实弱波预算与生产 smoke 均通过；pilot 统计功效不足 | 运行 `scripts/v2_run_prod_queue.ps1` 完成 24 菱形弱波检测与 8-seed SdS/RN |
+| Task 2.2c 收官与交接 | 已完成 | v1 弱波基线差异已逐项归因；RN 生产分析已并行接入 `c_Q=1/1.296/4/3`；3 组矢量图、3 张 LaTeX 表、一键队列与交接手册已生成 | 下一任 Agent 先读 `v2_reports/HANDOFF_TO_ANTIGRAVITY.md` |
+| Task 2.4 论文图表重编与终审 | 待启动 | v1 论文仍保留原始四 seed 与旧弱波口径；Schwarzschild 16-seed 已闭环，但 24 菱形弱波与 8-seed 非真空生产仍待完成 | 在 24 菱形检测和 8-seed 非真空生产完成后统一更新论文 |
 
 Task 2.3（Kerr 磁性 Weyl）**已移出 v2.0 范围**，调整为独立 Paper 2 远期课题；不计入当前 v2.0 完成度。
 
@@ -24,22 +33,27 @@ Task 2.3（Kerr 磁性 Weyl）**已移出 v2.0 范围**，调整为独立 Paper 
 |---|---:|---:|---|
 | V7 单样本中位耗时 | 2.288 s | 1.260 s | 1.815x |
 | 撒点 + V7 pipeline | 3.111 s | 2.083 s | 1.493x |
-| v1/v2 最大相对误差 | -- | 0 | `<1e-13` |
-| SdS Binet 最大相对误差 | -- | 1.821e-15 (pilot) / 9.808e-16 (prod smoke) | 通过 |
-| RN Binet 最大相对误差 | -- | 1.318e-15 (pilot) / 1.330e-15 (prod smoke) | 通过 |
-| SdS/RN 因果矩阵传递性违背 | -- | 0/0 | 通过 |
-| SdS 零噪声光学 `cv_geom_opt` 漂移 (r0=3.2) | -- | 最大 2.46% | 非零高阶 Ricci/Λ 耦合 |
-| SdS 零噪声光学 `cv_geom_opt` 漂移 (r0=4.0) | -- | 最大 1.61% | 非零高阶 Ricci/Λ 耦合 |
+| v1/v2 最大相对误差 | -- | 0 | `<1e-13`，腰围不一致与传递性违背均为 0 |
+| 独立 Binet BVP 审计（Schwarzschild） | -- | 4.103e-16 | 冻结 Exp 12 读数 |
+| SdS Binet 最大相对误差 | -- | 1.821e-15 (pilot) / 9.808e-16 (prod smoke) | 门槛 `<1e-12` |
+| RN Binet 最大相对误差 | -- | 1.318e-15 (pilot) / 1.330e-15 (prod smoke) | 门槛 `<1e-12` |
+| SdS/RN 因果矩阵传递性违背 | -- | 0 / 0 | 通过 |
+| SdS 零噪声光学 `cv_geom_opt` 漂移 (r0=3.2) | -- | 最大 2.46% | 非零高阶 Ricci/Lambda 耦合 |
+| SdS 零噪声光学 `cv_geom_opt` 漂移 (r0=4.0) | -- | 最大 1.61% | 非零高阶 Ricci/Lambda 耦合 |
 | RN 精确有效系数 `c_Q` | -- | 1.296 (R²=0.9999) | 位于纯 Weyl 1 与全黎曼 4/3 之间 |
+| RN 生产分析理论曲线 | -- | `c_Q=1.0 / 1.296 / 4/3` 三条过原点拟合 | 已接入汇总与报告，等待 8-seed 数据判定 |
 | SdS 3-seed pilot `Delta_Weyl` 展宽 | -- | 1.577 | 功效不足，未证实 Ricci 免疫 |
 | RN 3-seed pilot corr(`Delta_Weyl`, W) | -- | -0.0334 (R²=0.00111) | 未建立可靠 Weyl 追踪 |
 | 弱波 Mink 零假阳性 (raw/projected/GLS/I2) | -- | True | 所有 n 档通过 |
 | 弱波 naive 线性 K=8 预算 | 8.978e4 | **DEPRECATED_OVER_OPTIMISTIC** | 忽略平方根正交底 |
-| 弱波诚实预算 A (v1 已发表) | 单 2.235e6 / K=8 1.883e6 | 当前复算 1.199e6 / 1.190e6 | 原口径 |
-| 弱波诚实预算 B (正交校正 dipole) | -- | 单 2.494e5 / K=8 6.279e5 | 20×64 无撒点检查 + 实测吻合 |
-| 弱波诚实预算 C (无偏 Delta_I2) | -- | 单 2.087e5 / K=8 5.669e5 | 斜率 3.099+/-0.05167 |
-| 弱波低幅 SNR (`omega=0.35/0.50`) | -- | raw 0.250/1.82 | 均低于 3σ |
-| 弱波 `--detect-omega 0.50` smoke | -- | 2/2 checkpoints 落盘并成功 resume | 仅接口验证，不宣称 3σ |
+| 弱波诚实预算 A (v1 已发表) | 单 2.235e6 / K=8 1.883e6 | 当前复算 1.199e6 / 1.190e6 | 差异来自拟合样本，不是公式 |
+| 弱波诚实预算 B (正交校正 dipole) | -- | 单 2.494e5 / K=8 6.279e5 | 20x64 无撒点检查 + 实测吻合 |
+| 弱波诚实预算 C (无偏 Delta_I2) | -- | 单 2.087e5 / K=8 5.669e5 | 实测斜率 3.099 +/- 0.05167 |
+| 弱波正交模型 vs 实测 | -- | z=-0.1275 (omega=0.35), z=0.2776 (omega=0.50) | 均在 2sigma 内一致 |
+| 弱波低幅 SNR (`omega=0.35/0.50`) | -- | raw 0.250 / 1.82 | 现有统计样本均低于 3sigma |
+| 弱波 `--detect-omega 0.50` smoke | -- | 2/2 checkpoints 落盘并成功 resume | 仅接口验证，不宣称 3sigma |
+| Schwarzschild 16-seed `p_cont` (raw / denoised / Delta_I2) | v1 4-seed `2.543 / 2.825 / 2.715` | `2.444 / 2.884 / 2.848` | 16/16 seeds；CI 宽度收窄至 v1 的 `45.0% / 59.8% / 60.5%` |
+| Schwarzschild 16-seed 95% CI | v1 三口径均覆盖 3.0 | raw `[1.977, 2.772]` 不覆盖；denoised `[2.152, 3.452]`、Delta_I2 `[2.132, 3.402]` 覆盖 | 不得宣称 raw 已收敛到 cubic |
 
 ## 文件索引
 
@@ -50,51 +64,67 @@ Task 2.3（Kerr 磁性 Weyl）**已移出 v2.0 范围**，调整为独立 Paper 
 - `src/v2_mixed_curvature.py`
 - `scripts/v2_v7_profile.py`
 - `scripts/v2_v7_regression.py`
+- `scripts/v2_render_reports.py`
 - `scripts/v2_schwarzschild_continuum.py`
 - `scripts/v2_schwarzschild_summary.py`
 - `scripts/v2_mixed_curvature_audit.py`
 - `scripts/v2_weak_wave_variance.py`
 - `scripts/v2_render_step2_report.py`
+- `scripts/v2_make_figures_and_tables.py`
+- `scripts/v2_run_prod_queue.ps1`
 - `tests/test_v2_weyl_probes.py`
 - `tests/test_v2_mixed_curvature.py`
 
-### 报告与本地数据
+### 报告、图表与表格
 
 - `v2_reports/step1_bench.md`
 - `v2_reports/step1_accel_and_schwarzschild.md`
 - `v2_reports/step2_mixed_curvature_and_weak_wave.md`
 - `v2_reports/step2b_code_audit.md`
 - `v2_reports/V2_PROGRESS.md`
+- `v2_reports/HANDOFF_TO_ANTIGRAVITY.md`
+- `v2_reports/figures/fig_v2_optical_nonvacuum.{pdf,png}`
+- `v2_reports/figures/fig_v2_weak_wave_closure.{pdf,png}`
+- `v2_reports/figures/fig_v2_schwarzschild_16seed.{pdf,png}`
+- `v2_reports/tables/v2_optical_nonvacuum.tex`
+- `v2_reports/tables/v2_weak_wave_budget.tex`
+- `v2_reports/tables/v2_schwarzschild_seed_comparison.tex`
+
+### 本地数据（不入库）
+
 - `v2_outputs/v7_profile/`
 - `v2_outputs/v7_regression/`
 - `v2_outputs/mixed_curvature/`（pilot）
-- `v2_outputs/mixed_curvature_prod/`（optical check + smoke）
+- `v2_outputs/mixed_curvature_prod/`（optical check + smoke；生产 summary 尚不存在）
 - `v2_outputs/weak_wave_v2/`
 - `v2_outputs/weak_wave_detect/`（2 菱形接口 smoke）
+- `v2_outputs/schwarzschild_continuum/`（16/16 seeds 已完成；后续仍**只读，严禁接管或写入**）
 
-`v2_outputs/` 保持本地不入库。
+## 一键生产队列
 
-## 后台接力命令
+16-seed Schwarzschild 任务已完成，可直接执行；脚本按“24 菱形弱波检测 -> 8-seed SdS/RN -> 报告 -> 图表/表格”顺序运行，并在任一步非零退出时立即停止。
 
 ```powershell
-$env:PYTHONPATH=(Get-Location).Path
-& "D:\miniconda\envs\causet\python.exe" -u scripts\v2_mixed_curvature_audit.py --preset production --n-seeds 8 --n-bg 10000 --m-w 2000
-& "D:\miniconda\envs\causet\python.exe" -u scripts\v2_weak_wave_variance.py --detect-omega 0.50 --n-diamonds 24 --output-dir v2_outputs\weak_wave_detect\
+powershell -ExecutionPolicy Bypass -File .\scripts\v2_run_prod_queue.ps1
 ```
+
+等效展开命令见 `v2_reports/HANDOFF_TO_ANTIGRAVITY.md`。队列尚未在本轮启动，因此生产级 mixed-curvature 与 24 菱形弱波结果均保持 PENDING。
 
 ## 复现与校验命令
 
 ```powershell
-$env:PYTHONPATH=(Get-Location).Path
+$env:PYTHONPATH = (Get-Location).Path
+& "D:\miniconda\envs\causet\python.exe" -m unittest discover -s tests -p "test_*.py" -v
 & "D:\miniconda\envs\causet\python.exe" -u scripts\v2_mixed_curvature_audit.py --optical-only
 & "D:\miniconda\envs\causet\python.exe" -u scripts\v2_mixed_curvature_audit.py --preset production --smoke
 & "D:\miniconda\envs\causet\python.exe" -u scripts\v2_weak_wave_variance.py
 & "D:\miniconda\envs\causet\python.exe" -u scripts\v2_render_step2_report.py
+& "D:\miniconda\envs\causet\python.exe" -u scripts\v2_make_figures_and_tables.py
 ```
 
 ## 跨 Agent 交接状态
 
-- 当前分支：`v2-upgrade`
-- `main` 未改动：`ab28873e58f9999bf385e05f6af87c503f8b55a5`
-- Task 2.1 已完成；Task 2.2b 的代码、确定性光学审计、弱波统计纠错、生产 smoke 与 2 菱形检测接口已完成，但 **8-seed 生产级 mixed-curvature 与 24 菱形弱波检测数据尚未闭环**，不得标为生产完成。
-- Task 2.2b commit 为提交后当前 HEAD。
+- 当前分支：`v2-upgrade`；`main` 仍为 `ab28873e58f9999bf385e05f6af87c503f8b55a5`。
+- Task 2.2c 的代码、审计、报告、出版图表/表格、一键队列与交接文档均已就绪。
+- **未完成的生产项不得标记为完成**：8-seed SdS/RN `summary.json` 尚不存在；24 菱形 `omega=0.50` 检测尚未运行。Schwarzschild 16/16 seeds 已完成且图表已标为 FINAL。
+- 下一任 Agent 的第一入口为 `v2_reports/HANDOFF_TO_ANTIGRAVITY.md`；其中列出 `paper/main.tex` 的精确修改位置与数据门禁。

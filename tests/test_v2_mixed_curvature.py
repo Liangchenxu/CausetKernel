@@ -8,6 +8,7 @@ from scripts.v2_mixed_curvature_audit import (
     HORIZON_SAFETY_FRACTION,
     PRODUCTION_CONFIGS,
     _horizon_margin,
+    _fit_rn_v7_theory_scalings,
 )
 from scripts.v2_weak_wave_variance import (
     _apply_team,
@@ -108,6 +109,21 @@ class V2MixedCurvatureTest(unittest.TestCase):
                     float(margin["margin"]),
                     HORIZON_SAFETY_FRACTION * float(cfg["M"]),
                 )
+
+    def test_v7_rn_theory_scaling_selects_synthetic_optical_cq(self) -> None:
+        cq_true = 1.2961024552244196
+        beta = 0.8
+        r0 = 3.2
+        rows = [
+            {
+                "M": 1.0, "r0": r0, "Q": q,
+                "delta_dipole_cv": beta * (1.0 / r0 ** 3 - cq_true * q * q / r0 ** 4),
+            }
+            for q in (0.0, 0.5, 0.8, 0.95)
+        ]
+        fit = _fit_rn_v7_theory_scalings(rows, cq_true)
+        self.assertEqual(fit["best_by_origin_r2"], "cQ_optical")
+        self.assertAlmostEqual(fit["fits"]["cQ_optical"]["origin_slope"], beta, places=12)
 
 
 class V2WeakVarianceTest(unittest.TestCase):

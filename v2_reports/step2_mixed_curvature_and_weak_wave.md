@@ -35,6 +35,18 @@
 - SdS 3-seed pilot 的 Delta_Weyl 与 eta_Weyl 相对展宽均为 `1.577`；该 pilot 统计功效不足，不能证明完全 Ricci 免疫。
 - RN 的 Delta_Weyl 与 Weyl 幅值相关 `r=-0.03338`、R²=`0.001114`；对无迹 Ricci 尺度的相关 `r=0.03338`。当前 pilot 未建立可靠追踪。
 
+### 3.1 离散 V7 与三条理论曲线（pilot）
+
+| 理论标度 | c_Q | 过原点斜率 | 过原点 R² | Pearson r | 归一化 RMSE |
+| --- | --- | --- | --- | --- | --- |
+| 纯电性 Weyl c_Q=1 | 1 | 3.78 | -0.07534 | -0.03338 | 0.3437 |
+| 连续光学 c_Q=1.296 | 1.296 | 3.872 | -0.1265 | -0.03338 | 0.3518 |
+| 全黎曼潮汐 c_Q=4/3 | 1.333 | 3.884 | -0.134 | -0.03338 | 0.353 |
+- pilot 的过原点 R² 最优曲线：`cQ_1.0`。
+- 固定 M 与 r0 时，仿射 R² 对 c_Q 的平移重参数不可辨识，因此这里采用物理上 Delta_Weyl(0)=0 的过原点拟合。
+
+- 生产级 `v2_outputs/mixed_curvature_prod/summary.json` 尚不存在：**PENDING**，不生成占位数据。
+
 ## 4. 弱引力波统计纠错与诚实样本预算
 
 - **已废弃**：Task 2.2 的 naive 线性 K=8 `8.978e4` 口径标记为 `DEPRECATED_OVER_OPTIMISTIC`；原因是未计入非负 dipole_cv 的正交平方根底 `sqrt(f(n)^2+(eta*s)^2)-f(n)`，会严重低估样本壁垒。
@@ -53,6 +65,8 @@
 | A 当前复算 | 1.199e+6 | 1.190e+6 | 未扣底均值底 |
 | B 正交校正 dipole | 2.494e+5 | 6.279e+5 | sqrt(f^2+(eta*s)^2)-f |
 | C 无偏 Delta_I2 | 2.087e+5 | 5.669e+5 | 单菱形范围 [2.052e+5, 2.124e+5] |
+
+- A 当前复算与 v1 已发表差异来自噪声拟合输入而非公式：`eta_Jac`/target/公式不变，v1 为 Exp09–12b 的 10 个异质汇总点（含 n=20000），当前为 4 个 n 档各 24 个新 Mink 样本；使 `(c,alpha)` 从 `(2.589, 0.4619)` 变为 `(3.226, 0.4981)`。逐行归因见 `step2b_code_audit.md` 第 6 节。
 
 ### 4.1 正交模型 vs 实测
 
@@ -82,7 +96,7 @@
 | SdS_L0.020 | 3.2 | 1 | 0 | 0.02 | 0.1256 | 0 | 27.32 |
 | RN_Q0.95 | 3.2 | 1 | 0.95 | 0 | 0.03917 | 0 | 17.17 |
 
-- `--detect-omega 0.5 --n-diamonds 2` 检查点接口已验证：`2/2` 已落盘，重复执行可直接 resume；该 2 菱形 SNR 不用于统计显著性宣称。
+- `--detect-omega 0.5 --n-diamonds 2` 检查点接口已验证：`2/2` 已落盘，重复执行可直接 resume；该小样本 SNR 不用于统计显著性宣称。
 
 ## 6. 核心判断与限制
 
@@ -93,9 +107,17 @@
 ## 7. 后台接力命令
 
 ```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\v2_run_prod_queue.ps1
+```
+
+队列依次执行 24 菱形弱波检测、8-seed 生产级 SdS/RN、报告渲染及出版图表/表格生成；任一步失败会立即停止。等效展开为：
+
+```powershell
 $env:PYTHONPATH=(Get-Location).Path
-& "D:\miniconda\envs\causet\python.exe" -u scripts\v2_mixed_curvature_audit.py --preset production --n-seeds 8 --n-bg 10000 --m-w 2000
 & "D:\miniconda\envs\causet\python.exe" -u scripts\v2_weak_wave_variance.py --detect-omega 0.50 --n-diamonds 24 --output-dir v2_outputs\weak_wave_detect\
+& "D:\miniconda\envs\causet\python.exe" -u scripts\v2_mixed_curvature_audit.py --preset production --n-seeds 8 --n-bg 10000 --m-w 2000
+& "D:\miniconda\envs\causet\python.exe" -u scripts\v2_render_step2_report.py
+& "D:\miniconda\envs\causet\python.exe" -u scripts\v2_make_figures_and_tables.py
 ```
 
 ## 8. 复现与校验命令
@@ -105,6 +127,7 @@ $env:PYTHONPATH=(Get-Location).Path
 & "D:\miniconda\envs\causet\python.exe" -u scripts\v2_mixed_curvature_audit.py --preset production --smoke
 & "D:\miniconda\envs\causet\python.exe" -u scripts\v2_weak_wave_variance.py
 & "D:\miniconda\envs\causet\python.exe" -u scripts\v2_render_step2_report.py
+& "D:\miniconda\envs\causet\python.exe" -u scripts\v2_make_figures_and_tables.py
 ```
 
 ## 9. 新增与更新文件
@@ -114,6 +137,8 @@ $env:PYTHONPATH=(Get-Location).Path
 - `scripts/v2_mixed_curvature_audit.py` (`--optical-only`, `--preset production`, `--smoke`)
 - `scripts/v2_weak_wave_variance.py` (三套诚实预算 + `--detect-omega` 检查点接口)
 - `scripts/v2_render_step2_report.py`
+- `scripts/v2_make_figures_and_tables.py`
+- `scripts/v2_run_prod_queue.ps1`
 - `tests/test_v2_mixed_curvature.py`
 - `v2_outputs/mixed_curvature_prod/optical_check.json` (本地不入库)
 - `v2_outputs/mixed_curvature_prod/smoke_summary.json` (本地不入库)
@@ -122,3 +147,10 @@ $env:PYTHONPATH=(Get-Location).Path
 - `v2_reports/step2b_code_audit.md`
 - `v2_reports/step2_mixed_curvature_and_weak_wave.md`
 - `v2_reports/V2_PROGRESS.md`
+- `v2_reports/HANDOFF_TO_ANTIGRAVITY.md`
+- `v2_reports/figures/fig_v2_optical_nonvacuum.{pdf,png}`
+- `v2_reports/figures/fig_v2_weak_wave_closure.{pdf,png}`
+- `v2_reports/figures/fig_v2_schwarzschild_16seed.{pdf,png}`
+- `v2_reports/tables/v2_optical_nonvacuum.tex`
+- `v2_reports/tables/v2_weak_wave_budget.tex`
+- `v2_reports/tables/v2_schwarzschild_seed_comparison.tex`
