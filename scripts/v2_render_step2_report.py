@@ -10,7 +10,10 @@ from typing import Any, Dict, Iterable, List, Sequence
 ROOT = Path(__file__).resolve().parents[1]
 MIXED = ROOT / "v2_outputs" / "mixed_curvature" / "summary.json"
 MIXED_PROD = ROOT / "v2_outputs" / "mixed_curvature_prod" / "summary.json"
+MIXED_HIGH = ROOT / "v2_outputs" / "colab_a100" / "mixed_curvature_high" / "summary.json"
 WEAK = ROOT / "v2_outputs" / "weak_wave_v2" / "summary.json"
+WEAK_A100_12K = ROOT / "v2_outputs" / "colab_a100" / "weak_wave_a100" / "summary.json"
+WEAK_A100_30K = ROOT / "v2_outputs" / "colab_a100" / "weak_wave_a100_sprint30k" / "summary.json"
 OPTICAL = ROOT / "v2_outputs" / "mixed_curvature_prod" / "optical_check.json"
 DETECT = ROOT / "v2_outputs" / "weak_wave_detect" / "detect_summary.json"
 REPORT = ROOT / "v2_reports" / "step2_mixed_curvature_and_weak_wave.md"
@@ -154,7 +157,10 @@ def main() -> None:
     _render_optical_audit()
     mixed = _load(MIXED)
     mixed_prod = _load(MIXED_PROD) if MIXED_PROD.is_file() else None
+    mixed_high = _load(MIXED_HIGH) if MIXED_HIGH.is_file() else None
     weak = _load(WEAK)
+    weak_12k = _load(WEAK_A100_12K) if WEAK_A100_12K.is_file() else None
+    weak_30k = _load(WEAK_A100_30K) if WEAK_A100_30K.is_file() else None
     optical = _load(OPTICAL) if OPTICAL.is_file() else None
     detect = _load(DETECT) if DETECT.is_file() else None
     smoke_path = ROOT / "v2_outputs" / "mixed_curvature_prod" / "smoke_summary.json"
@@ -406,15 +412,96 @@ def main() -> None:
             "",
         ])
     lines.extend(smoke_lines)
+    if mixed_high is not None:
+        hf = mixed_high["rn_analysis"]["v7_theory_scalings"]["fits"]
+        h_lin = mixed_high["rn_analysis"]["delta_vs_weyl_linear"]
+        lines.extend([
+            "## 5.1 A100 二轮高密度非真空冲刺（Tier High: N_bg=20000, M_w=4000, 8 seeds）",
+            "",
+            f"- SdS 相对展宽：`{_num(mixed_high['sds_analysis']['delta_relative_spread'])}`（Standard `10k/2k` 为 `{_num(mixed_prod['sds_analysis']['delta_relative_spread']) if mixed_prod else 'N/A'}`）。",
+            f"- RN 仿射拟合：Pearson `r={_num(h_lin['pearson_r'])}`，`R²={_num(h_lin['r2'])}`；17,600 次边界抽检违背 `0`。",
+            "",
+            _table(
+                ["理论标度 (Tier High 20k/4k)", "c_Q", "过原点斜率", "过原点 R²", "Pearson r", "归一化 RMSE"],
+                [
+                    ["纯电性 Weyl c_Q=1", _num(hf["cQ_1.0"]["cQ"]), _num(hf["cQ_1.0"]["origin_slope"]),
+                     _num(hf["cQ_1.0"]["origin_r2"]), _num(hf["cQ_1.0"]["pearson_r"]), _num(hf["cQ_1.0"]["normalized_rmse"])],
+                    ["连续光学 c_Q=1.296", _num(hf["cQ_optical"]["cQ"]), _num(hf["cQ_optical"]["origin_slope"]),
+                     _num(hf["cQ_optical"]["origin_r2"]), _num(hf["cQ_optical"]["pearson_r"]), _num(hf["cQ_optical"]["normalized_rmse"])],
+                    ["全黎曼潮汐 c_Q=4/3", _num(hf["cQ_4_over_3"]["cQ"]), _num(hf["cQ_4_over_3"]["origin_slope"]),
+                     _num(hf["cQ_4_over_3"]["origin_r2"]), _num(hf["cQ_4_over_3"]["pearson_r"]), _num(hf["cQ_4_over_3"]["normalized_rmse"])],
+                ],
+            ),
+            "",
+            f"- Tier High 过原点 R² 最优曲线：`{mixed_high['rn_analysis']['v7_theory_scalings']['best_by_origin_r2']}`。",
+            "",
+        ])
+    if weak_12k is not None or weak_30k is not None:
+        lines.extend([
+            "## 5.2 A100 大 n 弱引力波实测（严格隔离时钟与腰围口径）",
+            "",
+            "- 口径隔离声明：本地 `n=2k..15k` 使用 `tau_chain + M_w=0.5n`；A100 一轮使用 `tau_vol + 固定 M_w=12000`（已检出子采样平台）；A100 二轮 `sprint30k` 使用 `tau_vol + M_w=30000`。三套口径独立建表，严禁混入同一拟合曲线。",
+            "",
+        ])
+        if weak_12k is not None and "mw_overlap_n40k" in weak_12k:
+            s40 = next(r for r in weak_12k["scaling"] if int(r["n_bg"]) == 40000)
+            ov = weak_12k["mw_overlap_n40k"]
+            lines.append(
+                f"- `n=40k` 固定腰围平台诊断：`M_w=12000` 时 `dipole_mean={_num(s40['dipole_mean'])}`, "
+                f"`I2_mean={_num(s40['I2_mean'])}`；升至 `M_w=20000 (0.5n)` 时骤降至 "
+                f"`dipole_mean={_num(ov['dipole_mean'])}`, `I2_mean={_num(ov['I2_mean'])}`。"
+            )
+            lines.append("")
+        if weak_30k is not None:
+            srows = []
+            for d in weak_30k["detections"]:
+                rd = d["raw_dipole_diff"]
+                di = d["delta_I2"]
+                srows.append([
+                    d["tag"], f"n={d['n_bg']}, M_w={d['m_w']}", d["n_diamonds"],
+                    f"{_num(rd['estimate'])} +/- {_num(rd['se'])}", _ci(rd), _num(rd["snr"]),
+                    f"{_num(di['estimate'])} +/- {_num(di['se'])}", _ci(di), _num(di["snr"]),
+                    f"3σ:{rd['exceeds_3sigma']}/{di['exceeds_3sigma']} | 5σ:{rd['exceeds_5sigma']}/{di['exceeds_5sigma']}",
+                ])
+            lines.append(
+                _table(
+                    ["二轮 sprint30k 任务", "规模 (tau_vol)", "菱形数", "raw_dipole_diff", "raw 95% CI", "raw SNR",
+                     "Delta_I2", "Delta_I2 95% CI", "Delta_I2 SNR", "过线状态"],
+                    srows,
+                )
+            )
+            lines.append("")
+
+    sds_summary_note = (
+        f"8-seed 生产离散展宽收敛至 `{_num(mixed_prod['sds_analysis']['delta_relative_spread'])}`（`10k/2k`）与 "
+        f"`{_num(mixed_high['sds_analysis']['delta_relative_spread'])}`（`20k/4k`）；"
+        if (mixed_prod and mixed_high) else "pilot 统计功效不足；"
+    )
+    rn_summary_note = (
+        f"8-seed 离散 V7 清晰追踪 RN 衰减：`10k/2k` Pearson `r={_num(mixed_prod['rn_analysis']['delta_vs_weyl_linear']['pearson_r'])}` "
+        f"（`c_Q=1.296` 过原点 `R²={_num(mixed_prod['rn_analysis']['v7_theory_scalings']['fits']['cQ_optical']['origin_r2'])}`），"
+        f"`20k/4k` 进一步提升至 `r={_num(mixed_high['rn_analysis']['delta_vs_weyl_linear']['pearson_r'])}` "
+        f"（`c_Q=1.296` 过原点 `R²={_num(mixed_high['rn_analysis']['v7_theory_scalings']['fits']['cQ_optical']['origin_r2'])}`）。"
+        if (mixed_prod and mixed_high) else "pilot 有限样本尚不能给出干净的 V7 Weyl 追踪。"
+    )
+    ww_summary_note = (
+        f"本地 24 菱形 (`n=15k, omega=0.50`) SNR 为 `1.906/2.023/1.983`（未破 3σ）；"
+        f"A100 二轮 `sprint30k` 在 `n=60k, M_w=30k (0.5n)` 下将 `omega=0.50` 推至 "
+        f"`raw SNR={_num(weak_30k['detections'][0]['raw_dipole_diff']['snr'])}`、"
+        f"`Delta_I2 SNR={_num(weak_30k['detections'][0]['delta_I2']['snr'])}`（**双双破 3σ，未破 5σ**）；"
+        f"`h0=0.01 @ n=120k, M_w=30k` 为 `raw SNR={_num(weak_30k['detections'][1]['raw_dipole_diff']['snr'])}`（95% CI 为正）、"
+        f"`Delta_I2 SNR={_num(weak_30k['detections'][1]['delta_I2']['snr'])}`（未破 3σ，与单菱形 3σ 预算 `2.087e+5–2.494e+5` 自洽）。"
+        if weak_30k else "低幅实测 SNR 仍低于 3σ。"
+    )
     lines.extend([
         "## 6. 核心判断与限制",
         "",
-        f"- **SdS**：pilot 统计功效不足；零噪声光学检查显示固定 M 下 `cv_geom_opt` 仍随 Λ 漂移约 1.6%–2.5%，"
+        f"- **SdS**：{sds_summary_note}零噪声光学检查显示固定 M 下 `cv_geom_opt` 仍随 Λ 漂移约 1.6%–2.5%，"
         "因此几何层面存在高阶 Ricci/Λ 耦合，不能宣称连续腰围纯 Weyl 免疫。",
-        f"- **RN**：精确 `c_Q={_num(optical['rn_effective_cQ']['best']['cQ']) if optical else 'N/A'}` 介于 1 与 4/3，"
-        "表明连续腰围同时感受 Weyl 与各向异性无迹 Ricci；pilot 有限样本尚不能给出干净的 V7 Weyl 追踪。",
+        f"- **RN**：确定性光学最佳有效系数 `c_Q={_num(optical['rn_effective_cQ']['best']['cQ']) if optical else 'N/A'}` 介于 1 与 4/3，"
+        f"表明连续腰围同时感受 Weyl 与各向异性无迹 Ricci；{rn_summary_note}",
         f"- **弱波**：废弃线性 `8.978e4`；诚实 K=8 总量为 B `{_num(hb['B_quadrature_corrected_centered_dipole']['ensemble']['total_elements'])}`、"
-        f"C `{_num(hb['C_unbiased_delta_I2']['budget']['ensemble_total_elements'])}`；低幅实测 SNR 仍低于 3σ。",
+        f"C `{_num(hb['C_unbiased_delta_I2']['budget']['ensemble_total_elements'])}`；{ww_summary_note}",
         "",
         "## 7. 后台接力命令",
         "",

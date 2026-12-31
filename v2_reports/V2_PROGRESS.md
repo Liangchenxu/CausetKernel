@@ -23,8 +23,8 @@ Task 2.2c commit：包含本文件的当前 `HEAD`（`4c25a5c` 的直接后继�
 | 任务 | 状态 | 当前结论 | 下一步 |
 |---|---|---|---|
 | Task 2.1 V7 加速 + Strong 连续极限 | 完成 | V7 1.815x，pipeline 1.493x，回归最大相对误差 0；Schwarzschild 16/16 seeds `p_cont`: raw `2.444 [1.977, 2.772]`，amplitude-denoised `2.884 [2.152, 3.452]`，`Delta_I2` `2.848 [2.132, 3.402]` | 必进正文，保持 `v2_outputs/schwarzschild_continuum/` 只读 |
-| Task 2.2b/c 非真空 SdS/RN 8-seed 生产 | 完成（88/88） | 本地 54 + Colab A100 34 条无缝合入（0 边界违背、0 传递性违背、Binet `9.808e-16 / 1.330e-15`）；SdS 相对展宽收敛至 `6.89%`；RN 离散 V7 单调追踪 `r=0.9572`，过原点 $R^2$ 在连续光学预测 `c_Q=1.296` 达峰值 `0.9130`（优于 `c_Q=1.0` 的 `0.8721` 与 `4/3` 的 `0.9077`） | 确定性光学与 8-seed 生产结果均**必进正文** |
-| 弱引力波 24 菱形 + Colab A100 `40k..200k` | 完成（24/24 + 114/114） | 本地 24 菱形 `omega=0.50` SNR=`1.906/2.023/1.983`（仅 projected 过 95% CI，未破 $3\sigma$）；Colab Job 1 发现重要物理效应：固定 `M_w=12000` 在 `40k..200k` 出现腰围子采样平台（`dipole_mean 0.0203->0.0166`），而 `n=40k` 重叠校准显示升至 `M_w=20000 (0.5n)` 时噪声底骤降至 `0.01337`（`I2` 减半）；`h0=0.01` (`n=200k, M_w=12k`) 实测 `Delta_I2` SNR=`2.128`（过 95% CI，未破 $3\sigma$） | 诚实预算 B/C + 正交模型闭环 + 24 菱形实测必进正文；A100 固定 `M_w` 平台与 `M_w=0.5n` 补强交由闸门 2 裁决 |
+| Task 2.2b/c 非真空 SdS/RN 8-seed 生产（Standard + Tier High） | 完成（88/88 + 88/88） | `10k/2k`：SdS 展宽 `6.89%`，RN `r=0.9572`，过原点 $R^2$ 在 `c_Q=1.296` 达峰 `0.9130`（自由 `c_Q=1.235 [0.763, 1.650]`）；**A100 二轮 Tier High `20k/4k`**：SdS 展宽收紧至 `6.20%`，RN 跃升至 `r=0.9804`, `R²=0.9613`，过原点 $R^2$ 仍在 `c_Q=1.296` 达峰 `0.9577`（nRMSE `0.03353`），自由 `c_Q=1.233 [0.991, 1.456]`（CI 宽度收窄近半）；全部 0 违背 | 确定性光学与两档 8-seed 生产结果均**必进正文** |
+| 弱引力波 24 菱形 + A100 一轮/二轮 `sprint30k` | 完成（24/24 + 114/114 + 72/72） | 本地 24 菱形 `n=15k, omega=0.50` SNR=`1.906/2.023/1.983`（未破 $3\sigma$）；A100 一轮 `M_w=12k` 诊断出腰围子采样平台；**A100 二轮 `sprint30k`（`tau_vol + M_w=30k`）**：`omega=0.50 @ n=60k`（16+16）实现 `raw SNR=4.454`、`Delta_I2 SNR=4.190`（**双破 $3\sigma$，未破 $5\sigma$**）；`h0=0.01 @ n=120k`（20+20）实现 `raw SNR=2.050`（95% CI 为正）、`Delta_I2 SNR=1.941`（未破 $3\sigma$，与单菱形 $3\sigma$ 预算 `2.087e5–2.494e5` 自洽） | 诚实预算 B/C + 正交闭环 + 24 菱形 + `sprint30k`（严格标明时钟/腰围口径）均进正文 |
 | Task 2.4 论文图表重编与终审 | 待闸门 2 确认 | 全部报告与 3 组矢量图/LaTeX 表已从 88/88 正式 JSON 重建，29/29 `unittest` 通过 | 等待用户确认“直接进入阶段 C 改 `paper/main.tex`”或“先跑 A100 二轮定点补强” |
 
 Task 2.3（Kerr 磁性 Weyl）**已移出 v2.0 范围**，调整为独立 Paper 2 远期课题；不计入当前 v2.0 完成度。
@@ -97,20 +97,15 @@ Task 2.3（Kerr 磁性 Weyl）**已移出 v2.0 范围**，调整为独立 Paper 
 - `v2_outputs/v7_profile/`
 - `v2_outputs/v7_regression/`
 - `v2_outputs/mixed_curvature/`（pilot）
-- `v2_outputs/mixed_curvature_prod/`（optical check + smoke；生产 summary 尚不存在）
+- `v2_outputs/mixed_curvature_prod/`（88/88 Standard `10k/2k` 已完结，`summary.json` 已落盘）
 - `v2_outputs/weak_wave_v2/`
-- `v2_outputs/weak_wave_detect/`（2 菱形接口 smoke）
+- `v2_outputs/weak_wave_detect/`（24/24 `omega=0.50` 生产检测已完结）
+- `v2_outputs/colab_a100/`（A100 一轮 `weak_wave_a100` 114/114 + 二轮 `weak_wave_a100_sprint30k` 72/72 + 二轮 `mixed_curvature_high` 88/88 均已校验合入）
 - `v2_outputs/schwarzschild_continuum/`（16/16 seeds 已完成；后续仍**只读，严禁接管或写入**）
 
-## 一键生产队列
+## 生产队列状态（已全部完结）
 
-16-seed Schwarzschild 任务已完成，可直接执行；脚本按“24 菱形弱波检测 -> 8-seed SdS/RN -> 报告 -> 图表/表格”顺序运行，并在任一步非零退出时立即停止。
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\v2_run_prod_queue.ps1
-```
-
-等效展开命令见 `v2_reports/HANDOFF_TO_ANTIGRAVITY.md`。队列尚未在本轮启动，因此生产级 mixed-curvature 与 24 菱形弱波结果均保持 PENDING。
+本地 + Colab A100 一轮/二轮全部生产任务已完结并通过 6 项反幻觉交叉审计与 29/29 `unittest`；所有 `PENDING` 占位项已清零。
 
 ## 复现与校验命令
 
@@ -128,5 +123,5 @@ $env:PYTHONPATH = (Get-Location).Path
 
 - 当前分支：`v2-upgrade`；`main` 仍为 `ab28873e58f9999bf385e05f6af87c503f8b55a5`。
 - Task 2.2c 的代码、审计、报告、出版图表/表格、一键队列与交接文档均已就绪。
-- **未完成的生产项不得标记为完成**：8-seed SdS/RN `summary.json` 尚不存在；24 菱形 `omega=0.50` 检测尚未运行。Schwarzschild 16/16 seeds 已完成且图表已标为 FINAL。
-- 下一任 Agent 的第一入口为 `v2_reports/HANDOFF_TO_ANTIGRAVITY.md`；其中列出 `paper/main.tex` 的精确修改位置与数据门禁。
+- **Stage B 已全部闭环（170 / 200）**：16-seed Schwarzschild、8-seed SdS/RN（Standard `10k/2k` + Tier High `20k/4k`）、24 菱形弱波与 A100 二轮 `sprint30k`（`omega=0.50` 实测 `4.454σ / 4.190σ` 过 $3\sigma$）均已定稿入档，6 项反幻觉自检全部通过。
+- 等待用户在【人工确认闸门 2】确认后进入【阶段 C】修改 `paper/main.tex`。

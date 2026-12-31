@@ -375,10 +375,15 @@ def write_tables(
             encoding="ascii",
         )
     else:
+        method_tex = {
+            "raw": "raw",
+            "delta_amp": r"$\Delta_{\mathrm{amp}}$",
+            "delta_I2": r"$\Delta I_2$",
+        }
         rows = []
         for row in schw["ci_comparison"]:
             rows.append([
-                row["method"],
+                method_tex.get(row["method"], row["method"].replace("_", r"\_")),
                 f"{_num(row['v1_p'])} [{_num(row['v1_ci95'][0])}, {_num(row['v1_ci95'][1])}]",
                 f"{_num(row['v2_p'])} [{_num(row['v2_ci95'][0])}, {_num(row['v2_ci95'][1])}]",
                 _num(row["width_ratio_v2_over_v1"]),
