@@ -153,6 +153,15 @@ def test_chunked_ppwave_continuum(device: str) -> Dict[str, Any]:
         n_bg=n_test, m_w=m_test, omega=omega_test, seed=seed_test,
         device=device, return_waist_idx=True,
     )
+    got_linop = ppwave_continuum_v7_gpu(
+        n_bg=n_test, m_w=m_test, omega=omega_test, seed=seed_test,
+        device=device, force_gpu_eigsh=True,
+    )
+    linop_mu_err = max(_rel_err(a, b) for a, b in zip(got_linop["mu"][:6], got["mu"][:6]))
+    linop_feat_err = max(_rel_err(got_linop["features"][k], got["features"][k]) for k in FEATURE_KEYS)
+    linop_err = max(linop_mu_err, linop_feat_err)
+    if linop_err >= 1.0e-12:
+        raise AssertionError(f"GPU LinearOperator eigsh vs eigh drift={linop_err:.3e} >= 1e-12")
     vals = list(got["mu"]) + list(got["features"].values())
     if not all(math.isfinite(float(x)) for x in vals):
         raise AssertionError("Non-finite output in ppwave_continuum_v7_gpu")
@@ -163,6 +172,7 @@ def test_chunked_ppwave_continuum(device: str) -> Dict[str, Any]:
             "n_bg": got["n_bg"], "m_w": got["m_w"],
             "dipole_cv": got["features"]["dipole_cv"],
             "elapsed_sec": got["elapsed_sec"], "peak_vram_gb": got["peak_vram_gb"],
+            "gpu_linop_eigsh_err": linop_err,
             "exact_tau_vol_waist_mismatch": 0, "exact_tau_vol_max_rel_err": 0.0,
             "v2_pipeline_diff": None,
         }
@@ -223,6 +233,7 @@ def test_chunked_ppwave_continuum(device: str) -> Dict[str, Any]:
         "n_bg": got["n_bg"], "m_w": got["m_w"],
         "dipole_cv": got["features"]["dipole_cv"],
         "elapsed_sec": got["elapsed_sec"], "peak_vram_gb": got["peak_vram_gb"],
+        "gpu_linop_eigsh_err": linop_err,
         "exact_tau_vol_waist_mismatch": waist_mismatch,
         "exact_tau_vol_max_rel_err": exact_err,
         "v2_pipeline_diff": {
@@ -248,6 +259,7 @@ def main() -> None:
         f"[PASS] Job1 chunked ppWave (n={r_pp['n_bg']}, m_w={r_pp['m_w']}): "
         f"vs exact dense-D tau_vol waist_mismatch={r_pp['exact_tau_vol_waist_mismatch']} "
         f"max_rel_err={r_pp['exact_tau_vol_max_rel_err']:.3e} "
+        f"gpu_linop_eigsh_err={r_pp['gpu_linop_eigsh_err']:.3e} "
         f"elapsed={r_pp['elapsed_sec']:.2f}s peak_vram={r_pp['peak_vram_gb']:.3f}GB",
         flush=True,
     )

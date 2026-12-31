@@ -20,7 +20,7 @@ from scipy.integrate import quad
 from scipy.linalg import eigh as dense_eigh
 from scipy.optimize import brentq
 from scipy.sparse import csr_matrix
-from scipy.sparse.linalg import eigsh
+from scipy.sparse.linalg import LinearOperator, eigsh
 from scipy.stats import qmc
 
 FEATURE_KEYS = ("dipole_cv", "petrov_skew", "J3", "I2", "I3", "split13", "log_gap_ratio")
@@ -90,6 +90,63 @@ def parity_project_gram_fp64(
     PS = S64 - Q @ (Q.t() @ S64)
     G = PS - (PS @ Q) @ Q.t()
     return 0.5 * (G + G.t())
+
+
+def parity_project_gram_fp64_inplace(
+    G: torch.Tensor, tau: np.ndarray, u_rad: np.ndarray, block: int = 4096,
+) -> torch.Tensor:
+    """Memory-frugal in-place FP64 parity projection (<1 GB scratch even at M_w=30,000)."""
+    disable_tf32()
+    dev = G.device
+    m = int(G.shape[0])
+    ones = torch.ones(m, dtype=torch.float64, device=dev)
+    t_v = torch.as_tensor(tau, dtype=torch.float64, device=dev)
+    u_v = torch.as_tensor(u_rad, dtype=torch.float64, device=dev)
+    basis = torch.stack([ones, t_v, u_v, u_v * u_v], dim=1)
+    Q, _ = torch.linalg.qr(basis, mode="reduced")
+    # Step 1: G <- G - Q (Q^T G) in row blocks
+    QtG = Q.t() @ G
+    for rs in range(0, m, block):
+        re = min(rs + block, m)
+        G[rs:re].sub_(Q[rs:re] @ QtG)
+    del QtG
+    # Step 2: G <- G - (G Q) Q^T in row blocks
+    GQ = G @ Q
+    Qt = Q.t().contiguous()
+    for rs in range(0, m, block):
+        re = min(rs + block, m)
+        G[rs:re].sub_(GQ[rs:re] @ Qt)
+    del GQ, Qt, Q
+    # Step 3: Exact in-place symmetrization in upper-triangle blocks
+    for rs in range(0, m, block):
+        re = min(rs + block, m)
+        diag = G[rs:re, rs:re]
+        G[rs:re, rs:re] = 0.5 * (diag + diag.t())
+        for cs in range(re, m, block):
+            ce = min(cs + block, m)
+            avg = 0.5 * (G[rs:re, cs:ce] + G[cs:ce, rs:re].t())
+            G[rs:re, cs:ce] = avg
+            G[cs:ce, rs:re] = avg.t()
+    return G
+
+
+def gpu_eigsh_top6(G: torch.Tensor, tol: float = 1.0e-12) -> np.ndarray:
+    """Compute top-6 largest eigenvalues keeping dense FP64 G resident on CUDA."""
+    disable_tf32()
+    dev = G.device
+    m = int(G.shape[0])
+
+    def _matvec(v_np: np.ndarray) -> np.ndarray:
+        with torch.no_grad():
+            vt = torch.as_tensor(np.asarray(v_np, dtype=np.float64), dtype=torch.float64, device=dev)
+            res = torch.mv(G, vt)
+            return res.cpu().numpy()
+
+    linop = LinearOperator((m, m), matvec=_matvec, rmatvec=_matvec, dtype=np.float64)
+    v0 = np.linspace(1.0, 2.0, m, dtype=np.float64)
+    v0 /= np.linalg.norm(v0)
+    vals_np, _ = eigsh(linop, k=6, which="LA", tol=float(tol), maxiter=3000, ncv=48, v0=v0)
+    return np.sort(vals_np)[::-1].astype(np.float64)
 
 
 # ---------------------------------------------------------------------------
@@ -334,6 +391,7 @@ def ppwave_continuum_v7_gpu(
     row_chunk: int = 512,
     col_chunk: int = 8192,
     return_waist_idx: bool = False,
+    force_gpu_eigsh: bool = False,
 ) -> Dict[str, Any]:
     """100% coordinate-free chunked FP64 ppWave V7 (global past/future counts, no dense n x n).
 
@@ -427,25 +485,22 @@ def ppwave_continuum_v7_gpu(
             inter += U_tile @ U_tile.t()
             del U_tile
 
-        union = sizes[:, None] + sizes[None, :] - inter
-        S = inter / torch.clamp(union, min=1.0)
-        S = 0.5 * (S + S.t())
-        del inter, union, sizes
-        G = parity_project_gram_fp64(S, tau_sub, u_rad_sub)
-        del S
-        if m_take <= 12000:
+        # Convert inter -> union-Jaccard S in-place in row blocks (saves 7.2 GB at M_w=30,000!)
+        for rs in range(0, m_take, 4096):
+            re = min(rs + 4096, m_take)
+            row_inter = inter[rs:re]
+            union_blk = sizes[rs:re, None] + sizes[None, :] - row_inter
+            row_inter.div_(torch.clamp(union_blk, min=1.0))
+        del sizes
+        G = parity_project_gram_fp64_inplace(inter, tau_sub, u_rad_sub)
+        if m_take <= 8000 and not force_gpu_eigsh:
             vals_all, _ = torch.linalg.eigh(G)
             eigvals = vals_all[-6:].flip(0).cpu().to(torch.float64).numpy()
             del vals_all
             solver = "eigh_gpu"
         else:
-            G_np = G.cpu().numpy().astype(np.float64, copy=True)
-            v0 = np.linspace(1.0, 2.0, m_take, dtype=np.float64)
-            v0 /= np.linalg.norm(v0)
-            vals_np, _ = eigsh(G_np, k=6, which="LA", tol=1.0e-12, maxiter=3000, ncv=48, v0=v0)
-            eigvals = np.sort(vals_np)[::-1].astype(np.float64)
-            del G_np
-            solver = "eigsh"
+            eigvals = gpu_eigsh_top6(G, tol=1.0e-12)
+            solver = "gpu_linop_eigsh"
         del G
 
     metrics = petrov_metrics_from_top3(eigvals[:3])

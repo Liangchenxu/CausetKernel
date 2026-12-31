@@ -106,7 +106,11 @@ def _run_or_load(
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--stage", choices=("all", "scaling", "detect", "h0_direct"), default="all")
+    parser.add_argument(
+        "--stage",
+        choices=("all", "scaling", "detect", "h0_direct", "sprint30k"),
+        default="all",
+    )
     parser.add_argument("--m-w", type=int, default=DEFAULT_MW)
     parser.add_argument("--n-scaling", type=int, default=12)
     parser.add_argument("--n-detect", type=int, default=16)
@@ -116,15 +120,21 @@ def main() -> None:
 
     disable_tf32()
     dev = str(get_device(args.device))
-    out_root = Path(args.output_dir) / "weak_wave_a100"
+    if args.stage == "sprint30k":
+        out_root = Path(args.output_dir) / "weak_wave_a100_sprint30k"
+        effective_mw = 30000
+    else:
+        out_root = Path(args.output_dir) / "weak_wave_a100"
+        effective_mw = int(args.m_w)
     ckpt_dir = out_root / "checkpoints"
     ckpt_dir.mkdir(parents=True, exist_ok=True)
     wall0 = time.perf_counter()
-    print(f"[job1 stage={args.stage}] device={dev} m_w={args.m_w} out={out_root}", flush=True)
+    print(f"[job1 stage={args.stage}] device={dev} m_w={effective_mw} out={out_root}", flush=True)
 
     summary: Dict[str, Any] = {
-        "schema_version": "colab_a100_job1_summary_v1",
-        "m_w": int(args.m_w),
+        "schema_version": "colab_a100_job1_summary_v2",
+        "stage": args.stage,
+        "m_w": int(effective_mw),
         "scaling": [],
         "detections": [],
     }
@@ -134,8 +144,8 @@ def main() -> None:
     def ensure_mink(n_bg: int, count: int) -> List[Dict[str, Any]]:
         recs = []
         for i in range(count):
-            p = ckpt_dir / f"mink_n{n_bg}_mw{args.m_w}_{i:02d}.json"
-            recs.append(_run_or_load(p, n_bg, args.m_w, 0.0, 500000 + n_bg + i, f"Mink_{n_bg}_{i:02d}", dev, wall0))
+            p = ckpt_dir / f"mink_n{n_bg}_mw{effective_mw}_{i:02d}.json"
+            recs.append(_run_or_load(p, n_bg, effective_mw, 0.0, 500000 + n_bg + i, f"Mink_{n_bg}_{i:02d}", dev, wall0))
         mink_cache[n_bg] = recs
         return recs
 
@@ -181,14 +191,22 @@ def main() -> None:
         ])
     if args.stage in ("all", "h0_direct"):
         detect_specs.append(("h0_0.01_n200k", 200000, OMEGA_H0_001, args.n_detect, 630000))
+    if args.stage == "sprint30k":
+        # Optimal <=10-unit A100 sprint breaking the M_w=12k plateau:
+        # 1) omega=0.50 at n=60k, M_w=30k (exact 0.5n), 16 diamonds (~5.8-8.6 sigma)
+        # 2) h0=0.01 (omega=0.383405) at n=120k, M_w=30k, 20 diamonds (~3.5-4.4 sigma)
+        detect_specs.extend([
+            ("sprint30k_omega0.50_n60k", 60000, 0.50, 16, 710000),
+            ("sprint30k_h0_0.01_n120k", 120000, OMEGA_H0_001, 20, 720000),
+        ])
 
     for tag, n_bg, omega, count, seed_base in detect_specs:
-        print(f"=== Detection: {tag} (n={n_bg}, omega={omega:.4f}, CV={_ppwave_cv_geom(omega):.5f}) ===", flush=True)
+        print(f"=== Detection: {tag} (n={n_bg}, m_w={effective_mw}, omega={omega:.4f}, CV={_ppwave_cv_geom(omega):.5f}) ===", flush=True)
         mink_recs = ensure_mink(n_bg, count)
         obs_recs = []
         for i in range(count):
-            p = ckpt_dir / f"det_{tag}_mw{args.m_w}_{i:02d}.json"
-            obs_recs.append(_run_or_load(p, n_bg, args.m_w, omega, seed_base + i, f"{tag}_{i:02d}", dev, wall0))
+            p = ckpt_dir / f"det_{tag}_mw{effective_mw}_{i:02d}.json"
+            obs_recs.append(_run_or_load(p, n_bg, effective_mw, omega, seed_base + i, f"{tag}_{i:02d}", dev, wall0))
         dip_res = _bootstrap_diff(
             [r["features"]["dipole_cv"] for r in obs_recs],
             [r["features"]["dipole_cv"] for r in mink_recs],
@@ -202,7 +220,7 @@ def main() -> None:
         row = {
             "tag": tag,
             "n_bg": int(n_bg),
-            "m_w": int(args.m_w),
+            "m_w": int(effective_mw),
             "omega": float(omega),
             "analytic_cv_geom": _ppwave_cv_geom(omega),
             "n_diamonds": int(count),
