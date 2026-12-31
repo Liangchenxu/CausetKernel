@@ -319,18 +319,33 @@ def _ppwave_box_half_widths(omega: float) -> Tuple[float, float]:
     )
 
 
-def sample_ppwave_points(n: int, omega: float, seed: int) -> np.ndarray:
-    """Exact uniform rejection sampling inside the pp-wave diamond, sorted by u."""
+def sample_ppwave_points(n: int, omega: float, seed: int, psi: float = 0.0) -> np.ndarray:
+    """Exact uniform rejection sampling inside the pp-wave diamond, sorted by u.
+
+    Supports arbitrary transverse polarization angle ``psi`` (radians), corresponding to
+    H_psi(x,y) = Omega^2 [(x^2 - y^2) cos(2*psi) + 2 x y sin(2*psi)].
+    For ``psi == 0.0``, proposals match the unrotated tight box bit-for-bit.
+    """
     rng = np.random.default_rng(int(seed))
     x_max, y_max = _ppwave_box_half_widths(float(omega))
+    use_rot = abs(float(psi)) > 1.0e-15
+    if use_rot:
+        cos_p, sin_p = math.cos(float(psi)), math.sin(float(psi))
+        r_box = math.hypot(x_max, y_max)
     chunks = []
     have = 0
     while have < int(n):
         m = max(4 * (int(n) - have), 4096)
         u = rng.random(m)
         v = rng.random(m)
-        x = rng.uniform(-x_max, x_max, m)
-        y = rng.uniform(-y_max, y_max, m)
+        if not use_rot:
+            x = rng.uniform(-x_max, x_max, m)
+            y = rng.uniform(-y_max, y_max, m)
+        else:
+            x_lab = rng.uniform(-r_box, r_box, m)
+            y_lab = rng.uniform(-r_box, r_box, m)
+            x = x_lab * cos_p + y_lab * sin_p
+            y = -x_lab * sin_p + y_lab * cos_p
         w1 = float(omega) * u
         w2 = float(omega) * (1.0 - u)
         ok = (2.0 * u * v > _f_coth_np(w1) * x * x + _f_cot_np(w1) * y * y) & (
@@ -392,6 +407,7 @@ def ppwave_continuum_v7_gpu(
     col_chunk: int = 8192,
     return_waist_idx: bool = False,
     force_gpu_eigsh: bool = False,
+    psi: float = 0.0,
 ) -> Dict[str, Any]:
     """100% coordinate-free chunked FP64 ppWave V7 (global past/future counts, no dense n x n).
 
@@ -408,7 +424,7 @@ def ppwave_continuum_v7_gpu(
         torch.cuda.reset_peak_memory_stats(dev)
     t0 = time.perf_counter()
 
-    pts = sample_ppwave_points(int(n_bg), float(omega), int(seed))
+    pts = sample_ppwave_points(int(n_bg), float(omega), int(seed), psi=float(psi))
     n = int(pts.shape[0])
     m_take = min(int(m_w), n)
 
@@ -517,6 +533,7 @@ def ppwave_continuum_v7_gpu(
         "n_bg": int(n_bg),
         "m_w": int(m_take),
         "omega": float(omega),
+        "psi": float(psi),
         "seed": int(seed),
         "mu": [float(x) for x in eigvals],
         "features": {k: float(metrics[k]) for k in FEATURE_KEYS},

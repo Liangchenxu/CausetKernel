@@ -229,11 +229,31 @@ def test_chunked_ppwave_continuum(device: str) -> Dict[str, Any]:
         }
         for k in ("dipole_cv", "I2", "J3", "petrov_skew")
     }
+    # 3. Polarization angle psi=0.0 exact match & psi=pi/8, pi/4 finite/consistent check
+    got_psi0 = ppwave_continuum_v7_gpu(
+        n_bg=n_test, m_w=m_test, omega=omega_test, seed=seed_test,
+        device=device, psi=0.0,
+    )
+    psi0_err = max(_rel_err(got_psi0["features"][k], got["features"][k]) for k in FEATURE_KEYS)
+    if psi0_err > 0.0:
+        raise AssertionError(f"psi=0.0 drifted from unrotated kernel: {psi0_err:.3e}")
+    psi_dips = {}
+    for psi_val in (math.pi / 8.0, math.pi / 4.0):
+        r_p = ppwave_continuum_v7_gpu(
+            n_bg=n_test, m_w=m_test, omega=omega_test, seed=seed_test,
+            device=device, psi=psi_val,
+        )
+        if not all(math.isfinite(float(x)) for x in list(r_p["mu"]) + list(r_p["features"].values())):
+            raise AssertionError(f"Non-finite output for psi={psi_val}")
+        psi_dips[f"{psi_val:.4f}"] = float(r_p["features"]["dipole_cv"])
+
     return {
         "n_bg": got["n_bg"], "m_w": got["m_w"],
         "dipole_cv": got["features"]["dipole_cv"],
         "elapsed_sec": got["elapsed_sec"], "peak_vram_gb": got["peak_vram_gb"],
         "gpu_linop_eigsh_err": linop_err,
+        "psi0_err": psi0_err,
+        "psi_dips": psi_dips,
         "exact_tau_vol_waist_mismatch": waist_mismatch,
         "exact_tau_vol_max_rel_err": exact_err,
         "v2_pipeline_diff": {
@@ -260,6 +280,7 @@ def main() -> None:
         f"vs exact dense-D tau_vol waist_mismatch={r_pp['exact_tau_vol_waist_mismatch']} "
         f"max_rel_err={r_pp['exact_tau_vol_max_rel_err']:.3e} "
         f"gpu_linop_eigsh_err={r_pp['gpu_linop_eigsh_err']:.3e} "
+        f"psi0_err={r_pp.get('psi0_err', 0.0):.3e} "
         f"elapsed={r_pp['elapsed_sec']:.2f}s peak_vram={r_pp['peak_vram_gb']:.3f}GB",
         flush=True,
     )

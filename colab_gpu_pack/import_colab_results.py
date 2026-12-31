@@ -85,8 +85,8 @@ def _import_tree(src_root: Path) -> None:
         cnt = len(list((dst_high / "checkpoints").glob("*.json")))
         print(f"[import mixed_curvature_high] merged checkpoints={cnt} -> {dst_high}", flush=True)
 
-    # 3. Import Job 1 weak_wave_a100 (Round 1) & weak_wave_a100_sprint30k (Round 2)
-    for sub in ("weak_wave_a100", "weak_wave_a100_sprint30k"):
+    # 3. Import Job 1 weak_wave_a100 (Round 1), sprint30k (Round 2), and apex_a100 (Apex)
+    for sub in ("weak_wave_a100", "weak_wave_a100_sprint30k", "apex_a100"):
         src_ww = src_root / sub
         if src_ww.is_dir():
             for f in sorted(src_ww.rglob("*.json")):
