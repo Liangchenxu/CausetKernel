@@ -2,7 +2,7 @@
 
 最近更新：2026-12-31
 
-**当前总进度：`170 / 200`**（阶段 A 微审计 + Colab A100 生产数据合入 + 阶段 B Go/No-Go 裁决全部完成，停在【人工确认闸门 2】等待论文改写或 A100 二轮补强指令）
+**当前总进度：`185 / 200`**（阶段 C：`paper/main.tex` 全量 v2.0 升级、75 个 JSON 驱动纯 ASCII 宏、3 组 v2 矢量图/表格嵌入、`RELEASE_COPY.txt` 同步、静态 LaTeX 全量零错门禁与 `STAGE_C_HANDOFF.md` 均已完成，停在【人工确认闸门 3】）
 
 工作分支：`v2-upgrade`
 
@@ -18,14 +18,14 @@ Task 2.2c commit：包含本文件的当前 `HEAD`（`4c25a5c` 的直接后继�
 
 ## Phase 2 总进度
 
-`Task 2.1 加速与 16-seed 审计 [##########] 100% | Task 2.2c 收官交付 [##########] 100% | 生产数据队列 + Colab A100 [##########] 100% | Stage B Go/No-Go 裁决 [##########] 100% | Task 2.4 论文更新与终审 [----------] 0%`
+`Task 2.1 加速与 16-seed 审计 [##########] 100% | Task 2.2c 收官交付 [##########] 100% | 生产数据队列 + Colab A100 [##########] 100% | Stage B Go/No-Go 裁决 [##########] 100% | Stage C 论文与图表升级 [##########] 100% | Stage D 终审与投稿包 [----------] 0%`
 
 | 任务 | 状态 | 当前结论 | 下一步 |
 |---|---|---|---|
 | Task 2.1 V7 加速 + Strong 连续极限 | 完成 | V7 1.815x，pipeline 1.493x，回归最大相对误差 0；Schwarzschild 16/16 seeds `p_cont`: raw `2.444 [1.977, 2.772]`，amplitude-denoised `2.884 [2.152, 3.452]`，`Delta_I2` `2.848 [2.132, 3.402]` | 必进正文，保持 `v2_outputs/schwarzschild_continuum/` 只读 |
 | Task 2.2b/c 非真空 SdS/RN 8-seed 生产（Standard + Tier High） | 完成（88/88 + 88/88） | `10k/2k`：SdS 展宽 `6.89%`，RN `r=0.9572`，过原点 $R^2$ 在 `c_Q=1.296` 达峰 `0.9130`（自由 `c_Q=1.235 [0.763, 1.650]`）；**A100 二轮 Tier High `20k/4k`**：SdS 展宽收紧至 `6.20%`，RN 跃升至 `r=0.9804`, `R²=0.9613`，过原点 $R^2$ 仍在 `c_Q=1.296` 达峰 `0.9577`（nRMSE `0.03353`），自由 `c_Q=1.233 [0.991, 1.456]`（CI 宽度收窄近半）；全部 0 违背 | 确定性光学与两档 8-seed 生产结果均**必进正文** |
 | 弱引力波 24 菱形 + A100 一轮/二轮 `sprint30k` | 完成（24/24 + 114/114 + 72/72） | 本地 24 菱形 `n=15k, omega=0.50` SNR=`1.906/2.023/1.983`（未破 $3\sigma$）；A100 一轮 `M_w=12k` 诊断出腰围子采样平台；**A100 二轮 `sprint30k`（`tau_vol + M_w=30k`）**：`omega=0.50 @ n=60k`（16+16）实现 `raw SNR=4.454`、`Delta_I2 SNR=4.190`（**双破 $3\sigma$，未破 $5\sigma$**）；`h0=0.01 @ n=120k`（20+20）实现 `raw SNR=2.050`（95% CI 为正）、`Delta_I2 SNR=1.941`（未破 $3\sigma$，与单菱形 $3\sigma$ 预算 `2.087e5–2.494e5` 自洽） | 诚实预算 B/C + 正交闭环 + 24 菱形 + `sprint30k`（严格标明时钟/腰围口径）均进正文 |
-| Task 2.4 论文图表重编与终审 | 待闸门 2 确认 | 全部报告与 3 组矢量图/LaTeX 表已从 88/88 正式 JSON 重建，29/29 `unittest` 通过 | 等待用户确认“直接进入阶段 C 改 `paper/main.tex`”或“先跑 A100 二轮定点补强” |
+| Task 2.4 Stage C 论文图表重编 | 完成（185/200） | `paper/main.tex` 全文升级，嵌入 3 组 v2 矢量图/LaTeX 表与 75 个 JSON 驱动宏（`paper/v2_verified_values.tex`），更新 `paper/RELEASE_COPY.txt`，通过 0 错误静态 LaTeX/纯 ASCII/引用门禁与 29/29 `unittest`；交接单见 `v2_reports/STAGE_C_HANDOFF.md` | 停在【人工确认闸门 3】，待外部顾问审定后进入 Stage D 终审与 arXiv/Overleaf 打包 |
 
 Task 2.3（Kerr 磁性 Weyl）**已移出 v2.0 范围**，调整为独立 Paper 2 远期课题；不计入当前 v2.0 完成度。
 
