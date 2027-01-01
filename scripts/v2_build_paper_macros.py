@@ -25,6 +25,7 @@ WEAK_A100_12K = ROOT / "v2_outputs" / "colab_a100" / "weak_wave_a100" / "summary
 WEAK_A100_30K = ROOT / "v2_outputs" / "colab_a100" / "weak_wave_a100_sprint30k" / "summary.json"
 APEX_JSON = ROOT / "v2_outputs" / "colab_a100" / "apex_a100" / "summary.json"
 THEORY_JSON = ROOT / "v2_outputs" / "continuum_theory" / "summary.json"
+REF_CHECKS_JSON = ROOT / "v2_outputs" / "continuum_theory" / "referee_proofing_checks.json"
 OUT_TEX = ROOT / "paper" / "v2_verified_values.tex"
 
 
@@ -109,7 +110,11 @@ def main() -> None:
     th_r64 = next(r for r in th_wf["rows"] if abs(r["r0"] - 64.0) < 1e-6)
     th_pet = theory["rn_petrov_offline_20k_4k"]
     th_pet95 = next(r for r in th_pet["rows"] if r["id"] == "RN_Q0.95")
-    th_eta = theory["eta_jac_parameter_free"]
+    ref_chk = _load(REF_CHECKS_JSON)
+    kw_j3 = ref_chk["point2_a1_a4"]["A1_kruskal_wallis"]["J3"]
+    kw_dip = ref_chk["point2_a1_a4"]["A1_kruskal_wallis"]["dipole_cv"]
+    a4_sd = ref_chk["point2_a1_a4"]["A4_single_diamond"]
+    qmc_rows = {r["f_w"]: r for r in ref_chk["point3_qmc_fw"]["rows"]}
 
     ci_by_m = {r["method"]: r for r in schw["ci_comparison"]}
     std_cq, std_lo, std_hi = _bootstrap_free_cq(MIXED_STD.parent / "checkpoints")
@@ -247,9 +252,15 @@ def main() -> None:
         ("VtwoTheoryCqRSixtyFour", _tex_num(th_r64["cQ_small_tau"])),
         ("VtwoTheoryRnPetrovAcc", _pct(th_pet["overall_rn_typeD_accuracy_J3_lt_m0p5"])),
         ("VtwoTheoryRnPetrovJthreeNinetyFive", _tex_num(th_pet95["J3_debiased"])),
-        ("VtwoTheoryEtaQmcN", _tex_num(th_eta["TypeN_traceless_1_m1_0"]["eta_Jac_denoised"])),
-        ("VtwoTheoryEtaQmcD", _tex_num(th_eta["TypeD_traceless_1_1_m2"]["eta_Jac_denoised"])),
-        ("VtwoTheoryEtaQmcMean", _tex_num(th_eta["mean_eta_Jac_continuum"])),
+        ("VtwoAOneKwDipP", _tex_num(kw_dip["p_value"])),
+        ("VtwoAOneKwJthreeP", _tex_num(kw_j3["p_value"])),
+        ("VtwoAOneKwJthreeBonf", _tex_num(kw_j3["p_bonferroni_3"])),
+        ("VtwoAFourMinkStd", _tex_num(a4_sd["mink_std"])),
+        ("VtwoAFourCohenD", _tex_num(a4_sd["single_diamond_cohen_d"])),
+        ("VtwoQmcFwSmallMean", _tex_num(qmc_rows[0.0625]["eta_mean"])),
+        ("VtwoQmcFwHalfMean", _tex_num(qmc_rows[0.5]["eta_mean"])),
+        ("VtwoQmcFwHalfN", _tex_num(qmc_rows[0.5]["eta_TypeN"])),
+        ("VtwoQmcFwHalfD", _tex_num(qmc_rows[0.5]["eta_TypeD"])),
     ]
 
     lines = [
