@@ -13,7 +13,7 @@ date-released: 2027-01-01
 license: MIT
 repository-code: "https://github.com/Liangchenxu/CausetKernel"
 url: "https://github.com/Liangchenxu/CausetKernel"
-# doi: "10.5281/zenodo.PENDING_V2_CODE_DOI"
+doi: "10.5281/zenodo.25864220"
 keywords:
   - causal sets
   - discrete gravity
