@@ -1,133 +1,114 @@
 # CausetKernel
 
-[![Preprint DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25783104.svg)](https://doi.org/10.5281/zenodo.25783104)
-[![Code DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25782991.svg)](https://doi.org/10.5281/zenodo.25782991)
+[![Preprint DOI (v1)](https://zenodo.org/badge/DOI/10.5281/zenodo.25783104.svg)](https://doi.org/10.5281/zenodo.25783104)
+[![Code DOI (v1)](https://zenodo.org/badge/DOI/10.5281/zenodo.25782991.svg)](https://doi.org/10.5281/zenodo.25782991)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-CausetKernel is a reproducible research repository for coordinate-free curvature, electric-Weyl tidal spectroscopy, and discrete Petrov classification in four-dimensional causal sets. The central operator reads only the Boolean causal matrix \(D\), constructs a permutation-invariant light-cone union-Jaccard kernel, removes the low-order time/radius parity subspace, and extracts a three-dimensional spectral signature in double precision.
+**Coordinate-Free Electric Weyl Tidal Spectroscopy and Discrete Petrov Classification in Four-Dimensional Causal Sets**
 
-Version: v1.0.0  
-Author: Chenxu Liang (Independent Researcher), ORCID: 0009-0001-6645-8829
+CausetKernel is an independent, reproducible research repository for coordinate-free electric-Weyl spectral geometry and discrete Petrov classification in four-dimensional causal sets. Its central union-Jaccard parity operator **V7** reads only the Boolean causal matrix $D$, selects a permutation-invariant causal-diamond waist, projects out the combinatorial time-and-radius parity subspace, and extracts a three-dimensional tidal spectrum in FP64 (with TF32 explicitly disabled).
 
-## Core findings
+- **Version:** `v2.0.0` (2027-01-01)
+- **Author:** Chenxu Liang (Independent Researcher)
+- **ORCID:** [0009-0001-6645-8829](https://orcid.org/0009-0001-6645-8829)
+- **License:** MIT
 
-| Result | Finalized value | Source |
-|---|---:|---|
-| Independent Binet BVP maximum relative error | 4.103e-16 | Exp 12 |
-| Maximum transitivity violations in audited curved families | 0 | Exp 12 |
-| Minkowski Myrheim-Meyer dimension gate | 3.994 +/- 0.02028 | Exp 12 |
-| Old scalar-axis collapse, origin R² | 0.8323 | Exp 11 |
-| RNC geometric-axis collapse, origin R² | 0.9846 | Exp 11 |
-| Geometric-axis slope eta_Jac | 0.9069 | Exp 11 |
-| Kasner Type N versus Type D blind accuracy | 96.88% | Exp 12 |
-| Kasner Type I(u=4) versus Type D blind accuracy | 81.25% | Exp 12 |
-| Unified Nariai continuum dipole CV | 0.1819 +/- 0.001811 | Exp 12b |
-| Task 1 Minkowski continuum dipole floor | 0.009136 +/- 0.002998 | Exp 12b |
-| Task 2A M=0 continuum dipole floor (4 seeds, M_w=4000) | 0.009322 +/- 0.001285 | Exp 12b |
-| Task 2A Safe retained 5-point raw fit | p=1.03 [0.4247, 1.568], R^2=0.7230 | Exp 12b |
-| Task 2A Safe retained denoised Delta_I2 fit | p=1.819 [0.8403, 2.965], R^2=0.7970 | Exp 12b |
-| Task 2A Strong 5-point raw fit | p=2.543 [1.531, 3.297], R^2=0.9217 | Exp 12b |
-| Task 2A Strong amplitude-denoised fit | p=2.825 [1.584, 3.756], R^2=0.9241 | Exp 12b |
-| Task 2A Strong Delta_I2 fit | p=2.715 [1.468, 3.566], R^2=0.9118 | Exp 12b |
-| Waist-clock ablation, pp-wave/Mink SNR (chain/volume) | 4.033 / 4.006 | Exp 12b |
-| Basis ablation, Kasner-D v4>v3 (without/with u_rad) | 100% / 0% | Exp 12b |
-| Bombelli weak-wave V7 budget (h0=0.01, SNR=3) | 2.235e6 single; 1.883e6 for K=8 | Exp 12b |
-| Wide finite-n Delta_I2 exponent, 95% CI | 1.605 [0.4033, 4.209] | Exp 12b |
-| pp-wave boost Doppler log slope | 2.025 (theory 2), R² 0.9829 | Exp 12 |
-| Conformal orthogonal decoding | R²(alpha)=0.9020, R²(Omega_W)=0.7441 | Exp 12 |
-| pp-wave versus Kasner D, V7 blind accuracy | 91.67% | Exp 12 |
-| Minkowski versus Schwarzschild, V7 blind accuracy | 75.00% | Exp 12 |
+## Core Physical and Statistical Results (v2.0.0)
 
-The results include negative and limiting findings. The first-order RNC relation is written as Delta_Weyl ~ eta_Jac(M) CV_geom, with global fit eta_Jac=0.9069 and R^2=0.9846; the continuum audit resolves a mild spacetime dependence, so eta_Jac(M) is not a strict universal scalar. The four-seed Strong Schwarzschild protocol uses five radii and four M=0 controls. Raw, amplitude-denoised, and unbiased-I2 exponents all have 95% intervals covering three, but the intervals remain wide enough that the continuum audit is compatibility evidence rather than a precision measurement. All points, including those below SNR=2, remain in the report tables. The detailed statistics, runtimes, and physical diagnostics are maintained under reports/.
+| Domain | Key Result | Verified Value |
+|---|---|---|
+| **Optical & Causal Audits** | Independent Binet BVP max relative error (Schw / SdS / RN) | `4.103e-16` / `9.808e-16` / `1.330e-15` |
+| **Causal Consistency** | Transitivity & diamond-boundary violations across all audited ensembles | `0` |
+| **Waist-Ellipsoid Law** | Five-spacetime origin-collapse $R^2$ (old scalar vs RNC principal-axis) | `0.8323` $\to$ `0.9846` ($\eta_{\mathrm{Jac}} = 0.9069$) |
+| **Vacuum Petrov Ladder** | Blind Type N vs Type D classification accuracy ($J_3$) | `96.88%` |
+| **Schwarzschild (16-seed)** | Raw $p_{\mathrm{cont}}$ (excludes $3.0$) vs denoised $\Delta_{\mathrm{amp}}$ / $\Delta I_2$ (exclude $2.0$, cover $3.0$) | `2.444 [1.977, 2.772]` vs `2.884 [2.152, 3.452]` / `2.848 [2.132, 3.402]` |
+| **Analytic Optical Theorem** | Exact weak-field small-diamond anisotropy $(L_\perp - L_r)/\tau^3 \to \frac{1}{2}(M/r_0^3 - \frac{4}{3}Q^2/r_0^4) + 0\cdot\Lambda$ | $c_Q(\tau\to 0, r_0\to\infty) = 4/3$ (`1.335` at $r_0=64$; `1.39%` residual) |
+| **Non-Vacuum SdS / RN** | Finite-diamond optical $c_Q$ (`R^2=0.9999`) & 8-seed `20k/4k` discrete tracking | Optical `c_Q=1.296`; SdS spread `6.204%`; RN `r=0.9804`, origin `R^2=0.9577` at `1.296`, free `1.233 [0.9910, 1.456]` |
+| **High-Charge RN Petrov** | Zero-tuning blind Petrov Type-D accuracy up to $Q/M=0.95$ (`20k/4k`, 8 seeds) | `100.0%` (`32/32`; $J_{3,\mathrm{deb}} = -0.9222$ at $Q/M=0.95$) |
+| **Weak-Wave Honest Budgets** | $h_0=10^{-2}$, SNR $=3$ single-diamond / $K=8$ total elements (quadrature dipole / $\Delta I_2$) | `2.494e5 / 6.279e5` (Budget B) & `2.087e5 / 5.669e5` (Budget C) |
+| **Proportional Waist Scaling** | $M_w = 0.5n$ noise power law ($n \in \{20\mathrm{k}, 40\mathrm{k}, 60\mathrm{k}\}$) vs fixed-$12\mathrm{k}$ plateau | $\alpha = 0.7149$ ($R^2 = 0.9896$) |
+| **SO(2) Polarization Invariance** | $\psi \in \{0, \pi/8, \pi/4\}$ at $n=40\mathrm{k}, M_w=20\mathrm{k}$ (dipole / $I_2$ ANOVA & Kruskal--Wallis) | Spread `0.6406%`; ANOVA $p = 0.8667 / 0.8910$; KW $p = 0.7592$ ($J_3$ $p_{\mathrm{Bonf}}=0.1055$) |
+| **Pre-Registered Large-$n$ Detection** | Independent-seed $\Omega=0.50$ (`60k/30k`, $32+32$) & $h_0=10^{-2}$ (`120k/30k`, $64+64$, $1.54\times 10^7$ elements) | SNR `4.876 / 4.885` (below $5\sigma$) & `3.628 / 3.550` ($>3.5\sigma$) |
 
-## Publication figures
+Multi-diamond Kerr magnetic-Weyl ($B_{ab}$) reconstruction is explicitly deferred to future work.
 
-All five figures are generated directly from finalized JSON by scripts/make_paper_figures.py.
+## Publication Figures (9 Vector/PNG Figures)
 
-### Figure 1: Waist-ellipsoid collapse
+All nine figures in `paper/figures/` are generated programmatically from finalized JSON outputs (`scripts/make_paper_figures.py` and `scripts/v2_make_figures_and_tables.py`):
 
-[![Figure 1 preview](paper/figures/fig1_waist_ellipsoid_collapse.png)](paper/figures/fig1_waist_ellipsoid_collapse.pdf)
+- `fig1_waist_ellipsoid_collapse.pdf` — RNC waist-ellipsoid collapse and unified continuum audit
+- `fig2_petrov_kasner_j3.pdf` — Vacuum Petrov spectroscopy on the Kasner circle
+- `fig3_schwarzschild_tidal_law.pdf` — Schwarzschild tidal spectroscopy and radial axis locking
+- `fig_v2_schwarzschild_16seed.pdf` — 16-seed Schwarzschild raw vs denoised exponent closure
+- `fig_v2_optical_nonvacuum.pdf` — Non-vacuum SdS/RN optical theorem, 8-seed `20k/4k` tracking, and $c_Q \to 4/3$ limit
+- `fig_v2_weak_wave_closure.pdf` — Weak-wave quadrature budgets and clock/waist-isolated detection SNR
+- `fig_v2_apex_validation.pdf` — SO(2) polarization invariance, $M_w=0.5n$ scaling vs plateau, and high-charge RN Type-D blind test
+- `fig4_boost_and_conformal_decoding.pdf` — Lorentz-boost Doppler scaling and conformal Ricci--Weyl decoding
+- `fig5_baselines_and_ablation.pdf` — Six-spacetime baselines and waist-neighborhood ablation
 
-### Figure 2: Petrov ladder and cubic invariant
+## Environment and Reproduction
 
-[![Figure 2 preview](paper/figures/fig2_petrov_kasner_j3.png)](paper/figures/fig2_petrov_kasner_j3.pdf)
+### 1. Dependencies
 
-### Figure 3: Schwarzschild tidal law and axis locking
+Install Python dependencies (PyTorch with CUDA recommended; CPU fallback supported for small-$n$ audits):
 
-[![Figure 3 preview](paper/figures/fig3_schwarzschild_tidal_law.png)](paper/figures/fig3_schwarzschild_tidal_law.pdf)
+```bash
+pip install -r requirements.txt
+```
 
-### Figure 4: Boost scaling and conformal decoding
+### 2. Local Production, Theory Audits, and Verification
 
-[![Figure 4 preview](paper/figures/fig4_boost_and_conformal_decoding.png)](paper/figures/fig4_boost_and_conformal_decoding.pdf)
+Run from the repository root with `PYTHONPATH` set to the repository root:
 
-### Figure 5: Baselines and waist ablation
+```bash
+export PYTHONPATH="$(pwd)"
 
-[![Figure 5 preview](paper/figures/fig5_baselines_and_ablation.png)](paper/figures/fig5_baselines_and_ablation.pdf)
+# Local v2 production & continuum theory audits (outputs saved under v2_outputs/)
+python -u scripts/v2_schwarzschild_continuum.py --n-seeds 16
+python -u scripts/v2_schwarzschild_summary.py --n-seeds 16
+python -u scripts/v2_mixed_curvature_audit.py --optical-only
+python -u scripts/v2_weak_wave_variance.py --detect-omega 0.50 --n-diamonds 24 --output-dir v2_outputs/weak_wave_detect/
+python -u scripts/v2_continuum_theory_audit.py
+python -u scripts/v2_referee_proofing_checks.py
 
-## Manuscript
+# Regenerate figures, tables, LaTeX macros, and self-contained Overleaf/arXiv bundle
+python -u scripts/v2_make_figures_and_tables.py
+python -u scripts/v2_build_paper_macros.py
+python -u scripts/v2_verify_manuscript.py
+python -u scripts/v2_pack_overleaf_arxiv.py
 
-The manuscript source is paper/main.tex with bibliography paper/references.bib and generated numeric macros paper/verified_values.tex. The arXiv/Overleaf source bundle is paper/arxiv_submission.tar.gz.
+# Run full unit test suite (29 tests)
+python -m unittest discover -s tests -p "test_*.py" -v
+```
 
-All quantitative macros and table rows are generated from the finalized results/**/summary.json files by scripts/verify_paper_numbers.py. The current verification report is reports/paper_verification_report.md and covers generated numeric macros and table rows plus pure-ASCII, wide-table, BibTeX, path-compliance, brace, environment, citation, label, cross-reference, and figure checks.
+### 3. Large-$n$ Streaming FP64 CUDA Suite (Colab A100)
 
-The current execution environment has no pdflatex, xelatex, latexmk, bibtex, or tectonic. Therefore paper/main.pdf is not present and no PDF compilation status is claimed. The source bundle can be compiled in Overleaf or in a local TeX installation with:
+For large-$n$ runs up to $n = 120{,}000, M_w = 30{,}000$ (streaming FP64 CUDA `LinearOperator`, TF32 disabled, peak VRAM `< 13 GB`), see [`colab_gpu_pack/README_COLAB.md`](colab_gpu_pack/README_COLAB.md):
 
-    pdflatex -interaction=nonstopmode main
-    bibtex main
-    pdflatex -interaction=nonstopmode main
-    pdflatex -interaction=nonstopmode main
+- `colab_gpu_pack/gpu_v7_kernel.py` — Chunked FP64 CUDA V7 & spherical optical lookup kernels
+- `colab_gpu_pack/test_gpu_regression.py` — Zero-drift regression gate (`< 1e-13` dense / `< 1e-12` `eigsh`, `0` waist mismatch)
+- `colab_gpu_pack/job_apex_a100.py` & `colab_gpu_pack/CausetKernel_A100_Apex_Runner.ipynb` — Pre-registered large-$n$ confirmation suite
+- `colab_gpu_pack/import_colab_results.py` — Checksum, finite-value, and transitivity validator for importing Colab results
 
-## Reproduce
+## Manuscript and arXiv Source
 
-Run from the repository root in PowerShell. Replace <causet-python> with the path to the prepared Python interpreter. The full Exp 12b run with restored 20x64 Schwarzschild calculations takes about an hour on the recorded GPU and keeps per-sample checkpoints until final finite-value validation:
-
-    $env:PYTHONPATH = (Get-Location).Path
-    & "<causet-python>" -u experiments\exp12b_closure_audit.py
-    & "<causet-python>" -u scripts\exp12b_referee_extensions.py
-    & "<causet-python>" -u scripts\generate_reports.py --experiment exp12b
-    & "<causet-python>" -u scripts\make_paper_figures.py
-    & "<causet-python>" -u scripts\verify_paper_numbers.py --refresh
-    & "<causet-python>" -u scripts\build_arxiv_bundle.py
-    & "<causet-python>" -m unittest discover -s tests -p "test_*.py" -v
-
-Install the recorded environment with:
-
-    & "<causet-python>" -m pip install -r requirements.txt
-
-For a CUDA build of PyTorch matching the recorded environment, install PyTorch 2.14.1 from the CUDA 12.6 wheel index before installing the remaining requirements.
-
-The repository separates results/, reports/, paper/, and scripts/. Each experiment writes a finalized summary.json; reports and paper figures are downstream consumers of those files. Coordinates are used only for post-hoc eigenvector audits and never enter a feature extractor.
+The manuscript source resides in `paper/main.tex` with `paper/references.bib`, `paper/verified_values.tex`, `paper/v2_verified_values.tex` (116 programmatically generated pure-ASCII macros), `paper/tables/*.tex`, and `paper/figures/*.pdf`. Run `scripts/v2_verify_manuscript.py` for static LaTeX, macro, citation, and pure-ASCII verification, and `scripts/v2_pack_overleaf_arxiv.py` to build `v2_outputs/CausetKernel_v2_Overleaf_arXiv.zip`.
 
 ## Citation
 
-### BibTeX
+Machine-readable citation metadata is provided in [`CITATION.cff`](CITATION.cff) and [`.zenodo.json`](.zenodo.json).
 
-    @software{liang2026causetkernel,
-      author    = {Liang, Chenxu},
-      title     = {CausetKernel: Coordinate-Free Electric Weyl Tidal Spectroscopy and Discrete Petrov Classification in Four-Dimensional Causal Sets},
-      version   = {1.0.0},
-      year      = {2026},
-      publisher = {Zenodo},
-      doi       = {10.5281/zenodo.25782991},
-      url       = {https://doi.org/10.5281/zenodo.25782991}
-    }
-
-    @misc{liang2026preprint,
-      author    = {Liang, Chenxu},
-      title     = {Coordinate-Free Electric Weyl Tidal Spectroscopy and Discrete Petrov Classification in Four-Dimensional Causal Sets},
-      year      = {2026},
-      publisher = {Zenodo},
-      doi       = {10.5281/zenodo.25783104},
-      url       = {https://doi.org/10.5281/zenodo.25783104}
-    }
-
-### APA (7th edition)
-
-    Liang, C. (2026). CausetKernel: Coordinate-Free Electric Weyl Tidal Spectroscopy and Discrete Petrov Classification in Four-Dimensional Causal Sets (Version 1.0.0) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.25782991
-
-    Liang, C. (2026). Coordinate-Free Electric Weyl Tidal Spectroscopy and Discrete Petrov Classification in Four-Dimensional Causal Sets [Preprint]. Zenodo. https://doi.org/10.5281/zenodo.25783104
-
-Machine-readable citation metadata is provided by CITATION.cff and .zenodo.json.
+```bibtex
+@software{liang2027causetkernel,
+  author    = {Liang, Chenxu},
+  title     = {CausetKernel: Coordinate-Free Electric Weyl Tidal Spectroscopy and Discrete Petrov Classification in Four-Dimensional Causal Sets},
+  version   = {2.0.0},
+  year      = {2027},
+  publisher = {Zenodo},
+  url       = {https://github.com/Liangchenxu/CausetKernel}
+}
+```
 
 ## License
 
-The repository is released under the MIT License; see LICENSE.
+Released under the MIT License; see [LICENSE](LICENSE).

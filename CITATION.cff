@@ -2,25 +2,26 @@ cff-version: 1.2.0
 message: "Please cite this software using the metadata below."
 type: software
 title: "CausetKernel: Coordinate-Free Electric Weyl Tidal Spectroscopy and Discrete Petrov Classification in Four-Dimensional Causal Sets"
-abstract: "A reproducible causal-set closure package for coordinate-free electric-Weyl spectral observables, discrete Petrov invariants, curved-spacetime audits, publication figures, numerical verification, and arXiv source packaging."
+abstract: "A reproducible causal-set spectroscopy package for coordinate-free electric-Weyl spectral observables, discrete Petrov invariants, non-vacuum spherical optical audits, weak gravitational-wave quadrature closure, streaming FP64 CUDA large-n acceleration, publication figures, and programmatic LaTeX verification."
 authors:
   - family-names: Liang
     given-names: Chenxu
     affiliation: Independent Researcher
     orcid: "https://orcid.org/0009-0001-6645-8829"
-version: 1.0.0
-date-released: 2026-12-30
+version: 2.0.0
+date-released: 2027-01-01
 license: MIT
 repository-code: "https://github.com/Liangchenxu/CausetKernel"
 url: "https://github.com/Liangchenxu/CausetKernel"
-doi: "10.5281/zenodo.25782991"
+# doi: "10.5281/zenodo.PENDING_V2_CODE_DOI"
 keywords:
   - causal sets
   - discrete gravity
-  - Weyl tensor
+  - electric Weyl tensor
   - Petrov classification
+  - Reissner-Nordstrom
+  - gravitational waves
   - spectral geometry
-  - causal-set curvature
   - reproducible research
 preferred-citation:
   type: article
@@ -30,8 +31,8 @@ preferred-citation:
       given-names: Chenxu
       affiliation: Independent Researcher
       orcid: "https://orcid.org/0009-0001-6645-8829"
-  year: 2026
+  year: 2027
   publisher:
     name: Zenodo
-  doi: "10.5281/zenodo.25783104"
-  url: "https://doi.org/10.5281/zenodo.25783104"
+  # doi: "10.5281/zenodo.PENDING_V2_PREPRINT_DOI"
+  url: "https://github.com/Liangchenxu/CausetKernel"
