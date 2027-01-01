@@ -145,20 +145,20 @@ powershell -ExecutionPolicy Bypass -File .\scripts\v2_run_prod_queue.ps1
 
 ```powershell
 $env:PYTHONPATH=(Get-Location).Path
-& "D:\miniconda\envs\causet\python.exe" -u scripts\v2_weak_wave_variance.py --detect-omega 0.50 --n-diamonds 24 --output-dir v2_outputs\weak_wave_detect\
-& "D:\miniconda\envs\causet\python.exe" -u scripts\v2_mixed_curvature_audit.py --preset production --n-seeds 8 --n-bg 10000 --m-w 2000
-& "D:\miniconda\envs\causet\python.exe" -u scripts\v2_render_step2_report.py
-& "D:\miniconda\envs\causet\python.exe" -u scripts\v2_make_figures_and_tables.py
+python -u scripts\v2_weak_wave_variance.py --detect-omega 0.50 --n-diamonds 24 --output-dir v2_outputs\weak_wave_detect\
+python -u scripts\v2_mixed_curvature_audit.py --preset production --n-seeds 8 --n-bg 10000 --m-w 2000
+python -u scripts\v2_render_step2_report.py
+python -u scripts\v2_make_figures_and_tables.py
 ```
 
 ## 8. 复现与校验命令
 
 ```powershell
-& "D:\miniconda\envs\causet\python.exe" -u scripts\v2_mixed_curvature_audit.py --optical-only
-& "D:\miniconda\envs\causet\python.exe" -u scripts\v2_mixed_curvature_audit.py --preset production --smoke
-& "D:\miniconda\envs\causet\python.exe" -u scripts\v2_weak_wave_variance.py
-& "D:\miniconda\envs\causet\python.exe" -u scripts\v2_render_step2_report.py
-& "D:\miniconda\envs\causet\python.exe" -u scripts\v2_make_figures_and_tables.py
+python -u scripts\v2_mixed_curvature_audit.py --optical-only
+python -u scripts\v2_mixed_curvature_audit.py --preset production --smoke
+python -u scripts\v2_weak_wave_variance.py
+python -u scripts\v2_render_step2_report.py
+python -u scripts\v2_make_figures_and_tables.py
 ```
 
 ## 9. 新增与更新文件

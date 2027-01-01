@@ -2,7 +2,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
-$Python = "D:\miniconda\envs\causet\python.exe"
+$Python = if ($env:CAUSET_PYTHON) { $env:CAUSET_PYTHON } else { "python" }
 
 if (-not (Test-Path -LiteralPath $Python -PathType Leaf)) {
     throw "Python executable not found: $Python"

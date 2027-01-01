@@ -24,7 +24,7 @@
 - 完整续跑命令（PowerShell 单行）：
 
 ```powershell
-$env:PYTHONPATH=(Get-Location).Path; & "D:\miniconda\envs\causet\python.exe" -u scripts\v2_schwarzschild_continuum.py --n-seeds 16; & "D:\miniconda\envs\causet\python.exe" -u scripts\v2_schwarzschild_summary.py --n-seeds 16; & "D:\miniconda\envs\causet\python.exe" -u scripts\v2_render_reports.py
+$env:PYTHONPATH=(Get-Location).Path; python -u scripts\v2_schwarzschild_continuum.py --n-seeds 16; python -u scripts\v2_schwarzschild_summary.py --n-seeds 16; python -u scripts\v2_render_reports.py
 ```
 
 ## 4. 新增文件

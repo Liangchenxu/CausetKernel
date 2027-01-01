@@ -127,5 +127,5 @@ Every entry in `paper/references.bib` (11 entries total) was inspected line by l
 
 - `scripts/v2_build_paper_macros.py`: 116 pure-ASCII macros generated in `paper/v2_verified_values.tex`.
 - `scripts/v2_verify_manuscript.py`: 0 errors, 0 undefined `\ref`/`\cite`, 0 non-ASCII characters, 9/9 figures present, 100% JSON-aligned.
-- `D:\miniconda\envs\causet\python.exe -m unittest`: 29/29 tests passed.
+- `python -m unittest`: 29/29 tests passed.
 - `scripts/v2_pack_overleaf_arxiv.py`: Regenerated self-contained bundle `v2_outputs/CausetKernel_v2_Overleaf_arXiv.zip`.

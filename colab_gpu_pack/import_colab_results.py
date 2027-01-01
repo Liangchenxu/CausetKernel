@@ -27,7 +27,7 @@ PACK_DIR = Path(__file__).resolve().parent
 REPO_ROOT = PACK_DIR.parent
 LOCAL_MIXED_PROD = REPO_ROOT / "v2_outputs" / "mixed_curvature_prod"
 LOCAL_COLAB_OUT = REPO_ROOT / "v2_outputs" / "colab_a100"
-PYTHON_EXE = Path(r"D:\miniconda\envs\causet\python.exe")
+PYTHON_EXE = Path(sys.executable)
 
 
 def _finite(obj: Any, path: str = "") -> None:

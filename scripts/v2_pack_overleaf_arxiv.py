@@ -10,6 +10,7 @@ from typing import List
 ROOT = Path(__file__).resolve().parents[1]
 PAPER = ROOT / "paper"
 OUT_ZIP = ROOT / "v2_outputs" / "CausetKernel_v2_Overleaf_arXiv.zip"
+RELEASE_BBL = ROOT / "v2_outputs" / "release_v2" / "main.bbl"
 
 
 def main() -> None:
@@ -38,18 +39,22 @@ def main() -> None:
             ordered.append(norm)
 
     OUT_ZIP.parent.mkdir(parents=True, exist_ok=True)
+    include_bbl = RELEASE_BBL.is_file()
     with zipfile.ZipFile(OUT_ZIP, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         for rel in ordered:
             zf.write(PAPER / rel, arcname=rel)
+        if include_bbl:
+            zf.write(RELEASE_BBL, arcname="main.bbl")
 
     # Programmatic verification of zip contents
+    expected = list(ordered) + (["main.bbl"] if include_bbl else [])
     with zipfile.ZipFile(OUT_ZIP, "r") as zf:
         names = set(zf.namelist())
-        missing = [rel for rel in ordered if rel not in names]
+        missing = [rel for rel in expected if rel not in names]
         if missing:
             raise AssertionError(f"Missing files in zip: {missing}")
-    print(f"Packed & verified: {OUT_ZIP.relative_to(ROOT)} ({len(ordered)} files, {OUT_ZIP.stat().st_size} bytes)")
-    for rel in ordered:
+    print(f"Packed & verified: {OUT_ZIP.relative_to(ROOT)} ({len(expected)} files, {OUT_ZIP.stat().st_size} bytes)")
+    for rel in expected:
         print(f"  - {rel}")
 
 

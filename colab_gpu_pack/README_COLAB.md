@@ -47,12 +47,12 @@ MyDrive/CausetKernel_v2/
 
 ## 第四步：拖回本地并一键合入触发【阶段 B】
 
-1. 从 Google Drive 下载 `MyDrive/CausetKernel_v2/colab_a100_results.zip` 到本机（例如 `D:\CausetKernel\v2_outputs\colab_a100_results.zip`）。
-2. 在本地 PowerShell（`D:\CausetKernel`）运行一键校验与合入脚本：
+1. 从 Google Drive 下载 `MyDrive/CausetKernel_v2/colab_a100_results.zip` 到本机（例如 `v2_outputs/colab_a100_results.zip`）。
+2. 在本地仓库根目录 PowerShell 运行一键校验与合入脚本：
 
 ```powershell
 $env:PYTHONPATH = (Get-Location).Path
-& "D:\miniconda\envs\causet\python.exe" -u colab_gpu_pack\import_colab_results.py v2_outputs\colab_a100_results.zip --run-stage-b
+python -u colab_gpu_pack\import_colab_results.py v2_outputs\colab_a100_results.zip --run-stage-b
 ```
 
 脚本会自动校验全部 JSON 无 NaN/Inf 且 0 边界违背，合入 `v2_outputs/mixed_curvature_prod/` 和 `v2_outputs/colab_a100/`，并自动重算 8-seed `summary.json`、渲染报告与出版级图表/表格。完成后告诉我“Colab 数据已合入”，我立刻完成【阶段 B】Go/No-Go 裁决！
