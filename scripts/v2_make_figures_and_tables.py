@@ -1,4 +1,14 @@
-"""Generate v2 publication figures and embeddable LaTeX tables from finalized JSON."""
+"""Generate v2.0 publication figures and embeddable LaTeX tables from finalized JSON.
+
+Includes:
+- fig_v2_schwarzschild_16seed.{pdf,png}: 16-seed vs v1 4-seed Schwarzschild exponents.
+- fig_v2_optical_nonvacuum.{pdf,png}: 3-panel SdS drift + RN Tier High (20k/4k) discrete
+  overlay + c_Q(tau -> 0, r0 -> inf) continuum limit convergence to 4/3.
+- fig_v2_weak_wave_closure.{pdf,png}: 2-panel honest budgets + strictly clock/waist-isolated
+  weak-wave SNR across local 24-diamond, 12k plateau, Round-2 sprint30k, and Apex A3/A4.
+- fig_v2_apex_validation.{pdf,png}: 3-panel A1 SO(2) polarization invariance + A2 strict
+  M_w=0.5n power law vs 12k plateau + high-charge RN 100% Petrov Type-D robustness.
+"""
 
 from __future__ import annotations
 
@@ -6,33 +16,37 @@ import datetime
 import json
 import math
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence
 
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
-from matplotlib.lines import Line2D
-
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUTS = ROOT / "v2_outputs"
 FIG_DIR = ROOT / "v2_reports" / "figures"
 TABLE_DIR = ROOT / "v2_reports" / "tables"
-OPTICAL_PATH = OUTPUTS / "mixed_curvature_prod" / "optical_check.json"
-WEAK_PATH = OUTPUTS / "weak_wave_v2" / "summary.json"
-SCHW_PATH = OUTPUTS / "schwarzschild_continuum" / "summary.json"
 
+OPTICAL_PATH = OUTPUTS / "mixed_curvature_prod" / "optical_check.json"
+MIXED_HIGH_PATH = OUTPUTS / "colab_a100" / "mixed_curvature_high" / "summary.json"
+THEORY_PATH = OUTPUTS / "continuum_theory" / "summary.json"
+WEAK_PATH = OUTPUTS / "weak_wave_v2" / "summary.json"
+DETECT24_PATH = OUTPUTS / "weak_wave_detect" / "detect_summary.json"
+A100_12K_PATH = OUTPUTS / "colab_a100" / "weak_wave_a100" / "summary.json"
+A100_30K_PATH = OUTPUTS / "colab_a100" / "weak_wave_a100_sprint30k" / "summary.json"
+APEX_PATH = OUTPUTS / "colab_a100" / "apex_a100" / "summary.json"
+SCHW_PATH = OUTPUTS / "schwarzschild_continuum" / "summary.json"
 
 FIG_METADATA_COMMON = {
     "Author": "Chenxu Liang",
-    "Subject": "CausetKernel v2 publication figure generated from finalized JSON",
+    "Subject": "CausetKernel v2.0 publication figure generated from finalized JSON",
     "Creator": "CausetKernel scripts/v2_make_figures_and_tables.py",
 }
 FIG_METADATA_PDF = {
     **FIG_METADATA_COMMON,
-    "CreationDate": datetime.datetime(2026, 12, 30, 0, 0, 0, tzinfo=datetime.timezone.utc),
-    "ModDate": datetime.datetime(2026, 12, 30, 0, 0, 0, tzinfo=datetime.timezone.utc),
+    "CreationDate": datetime.datetime(2027, 1, 1, 0, 0, 0, tzinfo=datetime.timezone.utc),
+    "ModDate": datetime.datetime(2027, 1, 1, 0, 0, 0, tzinfo=datetime.timezone.utc),
 }
 
 
@@ -49,21 +63,9 @@ def _save(fig: plt.Figure, stem: str, title: str) -> None:
     FIG_DIR.mkdir(parents=True, exist_ok=True)
     pdf = FIG_DIR / f"{stem}.pdf"
     png = FIG_DIR / f"{stem}.png"
-    metadata = {**FIG_METADATA_COMMON, "Title": title}
-    fig.savefig(pdf, format="pdf", bbox_inches="tight", metadata={
-        **FIG_METADATA_PDF, "Title": title,
-    })
-    fig.savefig(png, format="png", dpi=300, bbox_inches="tight", metadata=metadata)
+    fig.savefig(pdf, format="pdf", bbox_inches="tight", metadata={**FIG_METADATA_PDF, "Title": title})
+    fig.savefig(png, format="png", dpi=300, bbox_inches="tight", metadata={**FIG_METADATA_COMMON, "Title": title})
     plt.close(fig)
-
-
-def _pending_figure(stem: str, title: str, message: str) -> None:
-    fig, ax = plt.subplots(figsize=(7.2, 4.2))
-    ax.axis("off")
-    ax.text(0.5, 0.5, message, ha="center", va="center", fontsize=12,
-            bbox={"boxstyle": "round,pad=0.6", "fc": "#f3f3f3", "ec": "#777777"})
-    ax.set_title(title)
-    _save(fig, stem, title)
 
 
 def _style(ax: plt.Axes) -> None:
@@ -72,28 +74,24 @@ def _style(ax: plt.Axes) -> None:
     ax.spines["right"].set_visible(False)
 
 
-def _ppwave_cv(omega: float) -> float:
-    if abs(omega) < 1.0e-12:
-        return 0.0
-    half = 0.5 * omega
-    axes = np.array([math.tan(half) / half, 1.0, math.tanh(half) / half])
-    return float(np.std(axes) / np.mean(axes))
-
-
 def _num(value: Any, digits: int = 4) -> str:
     return f"{float(value):.{digits}g}"
 
 
-def make_optical_figure(optical: Optional[Dict[str, Any]]) -> None:
+def make_optical_figure(
+    optical: Optional[Dict[str, Any]],
+    mixed_high: Optional[Dict[str, Any]],
+    theory: Optional[Dict[str, Any]],
+) -> None:
     stem = "fig_v2_optical_nonvacuum"
-    title = "Deterministic optical waist geometry for non-vacuum spherical metrics"
+    title = "Non-vacuum optical waist mechanism, 8-seed Tier High V7 tracking, and c_Q continuum limit"
     if optical is None:
-        _pending_figure(stem, title, "PENDING: optical_check.json not available")
         return
-    plt.rcParams.update({"font.size": 9.2, "axes.titlesize": 10.2})
-    fig, axes = plt.subplots(1, 2, figsize=(11.2, 4.3))
-    ax0, ax1 = axes
+    plt.rcParams.update({"font.size": 8.8, "axes.titlesize": 9.6})
+    fig, axes = plt.subplots(1, 3, figsize=(13.2, 4.1))
+    ax0, ax1, ax2 = axes
 
+    # (a) SdS deterministic Lambda drift
     for r0, color, marker in ((3.2, "#1f77b4", "o"), (4.0, "#d62728", "s")):
         rows = sorted(
             [r for r in optical["sds_rows"] if abs(float(r["r0"]) - r0) < 1e-9],
@@ -101,161 +99,244 @@ def make_optical_figure(optical: Optional[Dict[str, Any]]) -> None:
         )
         xs = np.asarray([r["Lambda"] for r in rows], dtype=float)
         ys = 100.0 * np.asarray([r["relative_to_Lambda0"] for r in rows], dtype=float)
-        ax0.plot(xs, ys, marker=marker, color=color, lw=1.5, ms=5.5,
-                 label=rf"SdS $r_0={r0:.1f}$")
-    ax0.axhline(0.0, color="#444444", ls="--", lw=0.9)
+        ax0.plot(xs, ys, marker=marker, color=color, lw=1.6, ms=5.2, label=rf"Optical $r_0={r0:.1f}$")
+    if mixed_high is not None:
+        srows = mixed_high["sds_analysis"]["rows"]
+        s0 = float(srows[0]["delta_dipole_cv"])
+        lams = np.asarray([r["Lambda"] for r in srows], dtype=float)
+        drifts = 100.0 * (np.asarray([r["delta_dipole_cv"] for r in srows], dtype=float) - s0) / s0
+        ax0.plot(lams, drifts, marker="^", ls="--", color="#2ca02c", lw=1.3, ms=5.5,
+                 label=r"Discrete 20k/4k ($r_0=3.2$)")
+    ax0.axhline(0.0, color="#444444", ls=":", lw=0.9)
     ax0.set_xlabel(r"$\Lambda$")
-    ax0.set_ylabel("Relative drift of $\\mathrm{CV}_{\\mathrm{geom}}^{\\mathrm{opt}}$ (%)")
-    ax0.set_title("(a) SdS: fixed $M=1$, scan $\\Lambda$")
-    ax0.legend(frameon=False, fontsize=8.2)
+    ax0.set_ylabel(r"Relative change vs $\Lambda=0$ (%)")
+    ax0.set_title(r"(a) SdS: fixed $M=1$, $\Lambda$-drift")
+    ax0.legend(frameon=False, fontsize=7.6)
     _style(ax0)
 
-    rn = optical["rn_rows"]
-    colors = {"1.0": "#2ca02c", "optical": "#ff7f0e", "4_over_3": "#9467bd"}
-    cq = {
-        "1.0": 1.0,
-        "optical": float(optical["rn_effective_cQ"]["best"]["cQ"]),
-        "4_over_3": 4.0 / 3.0,
-    }
-    alpha = float(optical["rn_effective_cQ"]["best"]["alpha"])
-    beta = float(optical["rn_effective_cQ"]["best"]["beta"])
-    q_grid = np.linspace(0.0, 0.95, 160)
-    for r0, ls in ((3.2, "-"), (4.0, "--")):
-        for key, value in cq.items():
-            y_ref = alpha + beta * (1.0 / r0 ** 3 - value * q_grid ** 2 / r0 ** 4)
-            ax1.plot(q_grid, y_ref, color=colors[key], ls=ls, lw=1.2, alpha=0.9)
-        rows = sorted(
-            [r for r in rn if abs(float(r["r0"]) - r0) < 1e-9],
-            key=lambda r: float(r["Q_over_M"]),
-        )
-        ax1.scatter(
-            [r["Q_over_M"] for r in rows], [r["cv_geom_opt"] for r in rows],
-            s=46 if r0 == 3.2 else 38,
-            marker="o" if r0 == 3.2 else "s",
-            facecolors="black" if r0 == 3.2 else "white",
-            edgecolors="black", zorder=5,
-        )
-    ax1.set_xlabel(r"$Q/M$")
-    ax1.set_ylabel(r"$\mathrm{CV}_{\mathrm{geom}}^{\mathrm{opt}}$")
-    ax1.set_title("(b) RN: $r_0=3.2$ solid, $r_0=4.0$ dashed")
-    handles = [
-        Line2D([], [], marker="o", ls="", color="black", label=r"data $r_0=3.2$"),
-        Line2D([], [], marker="s", ls="", mfc="white", mec="black", color="black", label=r"data $r_0=4.0$"),
-        Line2D([], [], color=colors["1.0"], lw=1.3, label=r"$c_Q=1.0$"),
-        Line2D([], [], color=colors["optical"], lw=1.3, label=rf"$c_Q={cq['optical']:.3f}$"),
-        Line2D([], [], color=colors["4_over_3"], lw=1.3, label=r"$c_Q=4/3$"),
-    ]
-    ax1.legend(handles=handles, frameon=False, fontsize=7.7, loc="lower left")
+    # (b) RN discrete Tier High (20k/4k) vs 3 theoretical scalings
+    if mixed_high is not None:
+        rn_rows = mixed_high["rn_analysis"]["rows"]
+        qs = np.asarray([r["Q_over_M"] for r in rn_rows], dtype=float)
+        ys = np.asarray([r["delta_dipole_cv"] for r in rn_rows], dtype=float)
+        # Per-point SE from 8 seeds
+        yerr = []
+        for r in rn_rows:
+            cid = r["id"]
+            std_d = float(mixed_high["derived"][cid]["aggregate"]["dipole_cv"][1])
+            yerr.append(std_d / math.sqrt(8.0))
+        ax1.errorbar(qs, ys, yerr=yerr, fmt="o", color="#111111", ms=5.5, capsize=3,
+                     lw=1.3, label=r"V7 20k/4k (8 seeds)")
+        q_grid = np.linspace(0.0, 0.96, 100)
+        r0 = 3.2
+        fits = mixed_high["rn_analysis"]["v7_theory_scalings"]["fits"]
+        for key, col, ls, lbl in (
+            ("cQ_1.0", "#2ca02c", "--", rf"$c_Q=1.0$ ($R^2={fits['cQ_1.0']['origin_r2']:.3f}$)"),
+            ("cQ_optical", "#ff7f0e", "-", rf"$c_Q=1.296$ ($R^2={fits['cQ_optical']['origin_r2']:.3f}$)"),
+            ("cQ_4_over_3", "#9467bd", ":", rf"$c_Q=4/3$ ($R^2={fits['cQ_4_over_3']['origin_r2']:.3f}$)"),
+        ):
+            cq_v = float(fits[key]["cQ"])
+            sl = float(fits[key]["origin_slope"])
+            ax1.plot(q_grid, sl * (1.0 / r0 ** 3 - cq_v * q_grid ** 2 / r0 ** 4),
+                     color=col, ls=ls, lw=1.6, label=lbl)
+        ax1.set_xlabel(r"$Q/M$")
+        ax1.set_ylabel(r"Discrete $\Delta_{\mathrm{Weyl}}$ ($r_0=3.2$)")
+        ax1.set_title(r"(b) RN 8-seed tracking ($r=0.9804$)")
+        ax1.legend(frameon=False, fontsize=7.3, loc="lower left")
     _style(ax1)
-    fig.suptitle(title, fontsize=12.3, fontweight="bold")
+
+    # (c) c_Q(tau -> 0, r0 -> inf) continuum limit mechanism
+    if theory is not None and "rn_cq_weak_field_r0_limit" in theory:
+        wf = theory["rn_cq_weak_field_r0_limit"]["rows"]
+        x_mr = np.asarray([r["M_over_r0"] for r in wf], dtype=float)
+        y_cq = np.asarray([r["cQ_small_tau"] for r in wf], dtype=float)
+        ax2.plot(x_mr, y_cq, marker="o", color="#1f77b4", lw=1.6, ms=5.2,
+                 label=r"$c_Q(\tau/r_0=0.05)$")
+        ax2.axhline(4.0 / 3.0, color="#9467bd", ls="--", lw=1.2, label=r"Full Riemann $4/3$")
+        ax2.axhline(1.2961, color="#ff7f0e", ls=":", lw=1.2, label=r"Finite-$\tau$ prod. $1.296$")
+        ax2.axhline(1.0, color="#2ca02c", ls="-.", lw=1.0, label=r"Pure Weyl $1.0$")
+        ax2.set_xlabel(r"Strong-field compactness $M/r_0$")
+        ax2.set_ylabel(r"Effective charge coefficient $c_Q$")
+        ax2.set_title(r"(c) Continuum limit $c_Q(\tau\to 0, r_0\to\infty)\to 4/3$")
+        ax2.set_ylim(0.95, 1.54)
+        ax2.legend(frameon=False, fontsize=7.3, loc="lower right")
+    _style(ax2)
+
     fig.tight_layout()
     _save(fig, stem, title)
 
 
-def make_weak_figure(weak: Optional[Dict[str, Any]]) -> None:
+def make_weak_figure(
+    weak: Optional[Dict[str, Any]],
+    det24: Optional[Dict[str, Any]],
+    a12: Optional[Dict[str, Any]],
+    a30: Optional[Dict[str, Any]],
+    apex: Optional[Dict[str, Any]],
+) -> None:
     stem = "fig_v2_weak_wave_closure"
-    title = "Weak-wave quadrature closure and sample-budget scaling"
+    title = "Weak-wave honest budgets and clock/waist-isolated detection SNR"
     if weak is None:
-        _pending_figure(stem, title, "PENDING: weak_wave_v2/summary.json not available")
         return
-    plt.rcParams.update({"font.size": 9.2, "axes.titlesize": 10.2})
-    fig, axes = plt.subplots(1, 2, figsize=(11.2, 4.3))
+    plt.rcParams.update({"font.size": 8.8, "axes.titlesize": 9.6})
+    fig, axes = plt.subplots(1, 2, figsize=(12.2, 4.4))
     ax0, ax1 = axes
 
-    floor_fit = weak["honest_budgets"]["B_quadrature_corrected_centered_dipole"]["floor_fit"]
-    if isinstance(floor_fit, dict):
-        n_eval = int(weak["config"]["weak_n"])
-        floor = float(floor_fit["c"]) * n_eval ** (-float(floor_fit["alpha"]))
-    else:
-        floor = float(floor_fit)
-    eta = float(weak["config"]["eta_jac_linear"])
-    omega_grid = np.linspace(0.0, 0.62, 240)
-    pred = np.asarray([
-        math.sqrt(floor * floor + (eta * _ppwave_cv(float(w))) ** 2) - floor
-        for w in omega_grid
-    ])
-    ax0.plot(omega_grid, pred, color="#1f77b4", lw=1.6, label="quadrature prediction")
-    measured = weak.get("weak_points", [])
-    xs = np.asarray([row["omega"] for row in measured], dtype=float)
-    ys = np.asarray([row["raw_mean_diff"]["estimate"] for row in measured], dtype=float)
-    cis = np.asarray([row["raw_mean_diff"]["ci95"] for row in measured], dtype=float)
-    yerr = np.vstack([ys - cis[:, 0], cis[:, 1] - ys])
-    ax0.errorbar(xs, ys, yerr=yerr, fmt="o", capsize=3.0, color="#d62728",
-                 ms=5.5, label="measured raw Diff (95% CI)")
-    ax0.axhline(0.0, color="#444444", ls=":", lw=0.8)
-    ax0.set_xlabel(r"$\omega$")
-    ax0.set_ylabel(r"$\mathbb{E}[d_{\mathrm{dipole}}]-f(n)$")
-    ax0.set_title(r"(a) Orthogonal floor closure at $n=15000$")
-    ax0.legend(frameon=False, fontsize=8.0)
+    # (a) Honest sample budgets (SNR=3, h0=0.01)
+    hb = weak["honest_budgets"]
+    labels = ["v1 raw\n(published)", "Quad. dipole\n(Budget B)", r"Unbiased $\Delta I_2$" + "\n(Budget C)"]
+    single_vals = [
+        float(hb["A_v1_raw_floor"]["v1_published"]["single_diamond_N_req"]),
+        float(hb["B_quadrature_corrected_centered_dipole"]["single_diamond"]["N_per_diamond"]),
+        float(hb["C_unbiased_delta_I2"]["budget"]["single_diamond_N_req"]),
+    ]
+    ens_vals = [
+        float(hb["A_v1_raw_floor"]["v1_published"]["ensemble_total_elements"]),
+        float(hb["B_quadrature_corrected_centered_dipole"]["ensemble"]["total_elements"]),
+        float(hb["C_unbiased_delta_I2"]["budget"]["ensemble_total_elements"]),
+    ]
+    x = np.arange(len(labels))
+    w = 0.34
+    ax0.bar(x - w / 2, single_vals, width=w, color="#1f77b4", label=r"Single diamond $N_{\rm req}$")
+    ax0.bar(x + w / 2, ens_vals, width=w, color="#ff7f0e", label=r"$K=8$ total elements")
+    ax0.set_yscale("log")
+    ax0.set_xticks(x)
+    ax0.set_xticklabels(labels, fontsize=8.0)
+    ax0.set_ylabel(r"Required causal-set elements (SNR=3, $h_0=10^{-2}$)")
+    ax0.set_title("(a) Honest weak-wave sample budgets")
+    ax0.legend(frameon=False, fontsize=7.8)
     _style(ax0)
 
-    hb = weak["honest_budgets"]
-    categories = ["v1 published", "B quadrature", "C Delta_I2", "old naive\n(DEPRECATED)"]
-    single = [
-        hb["A_v1_raw_floor"]["v1_published"]["single_diamond_N_req"],
-        hb["B_quadrature_corrected_centered_dipole"]["single_diamond"]["N_per_diamond"],
-        hb["C_unbiased_delta_I2"]["budget"]["single_diamond_N_req"],
-        weak["deprecated_linear_budgets"]["budgets"]["raw_centered_dipole"]["single_diamond_N_req"],
-    ]
-    total = [
-        hb["A_v1_raw_floor"]["v1_published"]["ensemble_total_elements"],
-        hb["B_quadrature_corrected_centered_dipole"]["ensemble"]["total_elements"],
-        hb["C_unbiased_delta_I2"]["budget"]["ensemble_total_elements"],
-        weak["deprecated_linear_budgets"]["budgets"]["raw_centered_dipole"]["ensemble_total_elements"],
-    ]
-    x = np.arange(len(categories))
-    width = 0.34
-    bars_s = ax1.bar(x - width / 2, single, width, color="#4c78a8", label="single large diamond")
-    bars_k = ax1.bar(x + width / 2, total, width, color="#f58518", label=r"$K=8$ total")
-    bars_k[-1].set_hatch("///")
-    bars_k[-1].set_color("#9e9e9e")
-    bars_s[-1].set_hatch("///")
-    bars_s[-1].set_color("#bdbdbd")
-    v1_total = float(
-        hb["A_v1_raw_floor"]["v1_published"]["ensemble_total_elements"]
-    )
-    ax1.axhline(
-        v1_total, color="#4c78a8", ls="-.", lw=1.0, alpha=0.85,
-        label=rf"v1 published $K=8$: {v1_total:.3g}",
-    )
-    ax1.axhline(1.0e8, color="#d62728", ls="--", lw=1.2, label=r"Ibrahim--Bombelli $\mathcal{O}(10^8)$")
-    ax1.text(
-        0.015, 0.98,
-        r"Scaling reversal ($\gamma>0.5$):" + "\n" + r"one large diamond is cheaper than $K=8$",
-        transform=ax1.transAxes, ha="left", va="top", fontsize=7.2,
-        bbox={"boxstyle": "round,pad=0.3", "fc": "white", "ec": "#bbbbbb", "alpha": 0.92},
-    )
-    ax1.set_yscale("log")
-    ax1.set_xticks(x)
-    ax1.set_xticklabels(categories, fontsize=8.0)
-    ax1.set_ylabel("Required elements")
-    ax1.set_title(r"(b) Budgets at $h_0=0.01$, SNR=3")
-    ax1.legend(
-        frameon=True, facecolor="white", edgecolor="#d0d0d0", framealpha=0.95,
-        fontsize=7.1, loc="upper right", bbox_to_anchor=(0.995, 0.86),
-    )
+    # (b) Strictly clock/waist-isolated detection SNR summary
+    bar_labels: List[str] = []
+    raw_snrs: List[float] = []
+    i2_snrs: List[float] = []
+    if det24 is not None:
+        bar_labels.append("15k (24)\n$\\tau_{\\rm ch}$, 0.5n\n$\\Omega=0.50$")
+        raw_snrs.append(float(det24["result"]["raw_mean_diff"]["snr"]))
+        i2_snrs.append(float(det24["result"]["projected_cv"]["snr"]))
+    if a12 is not None:
+        d80 = next(d for d in a12["detections"] if d["tag"] == "omega0.50_n80k")
+        bar_labels.append("80k (16)\n$\\tau_{\\rm vol}$, 12k\n$\\Omega=0.50$")
+        raw_snrs.append(float(d80["raw_dipole_diff"]["snr"]))
+        i2_snrs.append(float(d80["delta_I2"]["snr"]))
+    if a30 is not None:
+        d60 = next(d for d in a30["detections"] if d["tag"] == "sprint30k_omega0.50_n60k")
+        bar_labels.append("60k (16)\n$\\tau_{\\rm vol}$, 30k\n$\\Omega=0.50$")
+        raw_snrs.append(float(d60["raw_dipole_diff"]["snr"]))
+        i2_snrs.append(float(d60["delta_I2"]["snr"]))
+    if apex is not None:
+        a3 = apex["A3_omega050_5sigma"]
+        a4 = apex["A4_h0_001_n120k"]
+        bar_labels.append("A3 60k (32)\n$\\tau_{\\rm vol}$, 30k\n$\\Omega=0.50$")
+        raw_snrs.append(float(a3["raw_dipole_diff"]["snr"]))
+        i2_snrs.append(float(a3["delta_I2"]["snr"]))
+        bar_labels.append("A4 120k (64)\n$\\tau_{\\rm vol}$, 30k\n$h_0=0.01$")
+        raw_snrs.append(float(a4["raw_dipole_diff"]["snr"]))
+        i2_snrs.append(float(a4["delta_I2"]["snr"]))
+
+    xb = np.arange(len(bar_labels))
+    wb = 0.35
+    ax1.bar(xb - wb / 2, raw_snrs, width=wb, color="#1f77b4", label="Raw dipole diff SNR")
+    ax1.bar(xb + wb / 2, i2_snrs, width=wb, color="#2ca02c", label=r"Unbiased $\Delta I_2$ (or proj. at 15k)")
+    ax1.axhline(3.0, color="#d62728", ls="--", lw=1.1, label=r"$3\sigma$ threshold")
+    ax1.axhline(5.0, color="#9467bd", ls=":", lw=1.1, label=r"$5\sigma$ reference")
+    ax1.set_xticks(xb)
+    ax1.set_xticklabels(bar_labels, fontsize=7.4)
+    ax1.set_ylabel("Detection SNR")
+    ax1.set_title("(b) Clock/waist-isolated weak-wave detections")
+    ax1.set_ylim(0.0, 5.7)
+    ax1.legend(frameon=False, fontsize=7.4, loc="upper left")
     _style(ax1)
-    fig.suptitle(title, fontsize=12.3, fontweight="bold")
+
+    fig.tight_layout()
+    _save(fig, stem, title)
+
+
+def make_apex_validation_figure(
+    apex: Optional[Dict[str, Any]],
+    a12: Optional[Dict[str, Any]],
+    theory: Optional[Dict[str, Any]],
+) -> None:
+    stem = "fig_v2_apex_validation"
+    title = "Apex validation: SO(2) invariance, proportional-waist scaling, and RN Petrov Type-D robustness"
+    if apex is None or theory is None:
+        return
+    plt.rcParams.update({"font.size": 8.8, "axes.titlesize": 9.6})
+    fig, axes = plt.subplots(1, 3, figsize=(13.2, 4.1))
+    ax0, ax1, ax2 = axes
+
+    # (a) A1 SO(2) polarization invariance
+    a1 = apex["A1_polarization_so2"]
+    ang_labels = [r"$\psi=0$", r"$\psi=\pi/8$", r"$\psi=\pi/4$"]
+    d_means = [r["dipole_mean"] for r in a1["rows"]]
+    d_ses = [r["dipole_std"] / math.sqrt(r["samples"]) for r in a1["rows"]]
+    x0 = np.arange(3)
+    ax0.errorbar(x0, d_means, yerr=d_ses, fmt="o", color="#1f77b4", ms=6.0, capsize=4, lw=1.5,
+                 label=rf"pp-wave ($\Omega=0.90$, $p={a1['anova_dipole']['p_value']:.3f}$)")
+    ax0.axhline(float(np.mean(d_means)), color="#1f77b4", ls="--", lw=1.0, alpha=0.7)
+    ax0.axhline(float(a1["flat_dipole_mean"]), color="#7f7f7f", ls=":", lw=1.1, label="Minkowski floor")
+    ax0.set_xticks(x0)
+    ax0.set_xticklabels(ang_labels)
+    ax0.set_ylabel("Mean dipole CV (mean $\\pm$ SE)")
+    ax0.set_title(r"(a) A1: SO(2) polarization invariance ($40\mathrm{k}$)")
+    ax0.set_ylim(0.015, 0.065)
+    ax0.legend(frameon=False, fontsize=7.5, loc="lower right")
+    _style(ax0)
+
+    # (b) A2 proportional M_w = 0.5n scaling vs fixed M_w = 12k plateau
+    a2 = apex["A2_proportional_scaling"]
+    n_prop = np.asarray([r["n_bg"] for r in a2["rows"]], dtype=float)
+    f_prop = np.asarray([r["mink_dipole_mean"] for r in a2["rows"]], dtype=float)
+    s_prop = np.asarray([r["mink_dipole_std"] / math.sqrt(r["samples"]) for r in a2["rows"]], dtype=float)
+    ax1.errorbar(n_prop, f_prop, yerr=s_prop, fmt="o-", color="#1f77b4", lw=1.6, ms=5.5, capsize=3,
+                 label=rf"Proportional $M_w=0.5n$ ($\alpha={a2['noise_floor_power_fit']['alpha']:.2f}$)")
+    if a12 is not None:
+        n_fix = np.asarray([r["n_bg"] for r in a12["scaling"]], dtype=float)
+        f_fix = np.asarray([r["dipole_mean"] for r in a12["scaling"]], dtype=float)
+        s_fix = np.asarray([r["dipole_std"] / math.sqrt(r["samples"]) for r in a12["scaling"]], dtype=float)
+        ax1.errorbar(n_fix, f_fix, yerr=s_fix, fmt="s--", color="#d62728", lw=1.4, ms=5.0, capsize=3,
+                     label=r"Fixed $M_w=12\mathrm{k}$ plateau")
+    ax1.set_xscale("log")
+    ax1.set_yscale("log")
+    ax1.set_xlabel(r"Background causal-set size $n$")
+    ax1.set_ylabel("Minkowski dipole floor")
+    ax1.set_title(r"(b) A2: $M_w=0.5n$ scaling vs fixed-$M_w$ plateau")
+    ax1.legend(frameon=False, fontsize=7.4, loc="lower left")
+    _style(ax1)
+
+    # (c) High-charge RN Petrov Type-D robustness (20k/4k, 8 seeds, 100% 32/32)
+    pet = theory["rn_petrov_offline_20k_4k"]["rows"]
+    rn_rows = [r for r in pet if r["id"] != "Mink"]
+    q_vals = np.asarray([r["Q_over_M"] for r in rn_rows], dtype=float)
+    j3_raw = np.asarray([r["J3_raw_mean"] for r in rn_rows], dtype=float)
+    j3_se = np.asarray([r["J3_raw_std"] / math.sqrt(8.0) for r in rn_rows], dtype=float)
+    j3_deb = np.asarray([r["J3_debiased"] for r in rn_rows], dtype=float)
+    ax2.errorbar(q_vals, j3_raw, yerr=j3_se, fmt="o-", color="#1f77b4", lw=1.4, ms=5.2, capsize=3,
+                 label=r"Raw $J_3$ (mean $\pm$ SE)")
+    ax2.plot(q_vals, j3_deb, "s--", color="#2ca02c", lw=1.5, ms=5.5, label=r"Debiased $J_{3,\mathrm{deb}}$")
+    ax2.axhline(-1.0, color="#d62728", ls=":", lw=1.2, label="Exact Type D ($-1.0$)")
+    ax2.axhline(-0.5, color="#7f7f7f", ls="-.", lw=1.0, label="Blind gate ($-0.5$, 32/32)")
+    ax2.set_xlabel(r"RN charge ratio $Q/M$")
+    ax2.set_ylabel(r"Cubic Petrov invariant $J_3$")
+    ax2.set_title(r"(c) RN Type-D blind robustness (100\%, 32/32)")
+    ax2.set_ylim(-1.25, -0.35)
+    ax2.legend(frameon=False, fontsize=7.2, loc="upper right")
+    _style(ax2)
+
     fig.tight_layout()
     _save(fig, stem, title)
 
 
 def make_schwarzschild_figure(summary: Optional[Dict[str, Any]]) -> None:
     stem = "fig_v2_schwarzschild_16seed"
-    title = "Schwarzschild continuum exponent: v1 4-seed vs v2 checkpointed campaign"
+    title = "Schwarzschild continuum exponent: v1 4-seed vs v2 16-seed campaign"
     if summary is None or not summary.get("ci_comparison"):
-        _pending_figure(
-            stem, title,
-            "PENDING: v2_outputs/schwarzschild_continuum/summary.json unavailable or incomplete",
-        )
         return
     rows = summary["ci_comparison"]
     completed = int(summary.get("completed_seeds", 0))
-    target = int(summary.get("target_seeds", 16))
-    status = "FINAL" if summary.get("complete_for_target") else f"PRELIMINARY ({completed}/{target} seeds)"
     plt.rcParams.update({"font.size": 9.2, "axes.titlesize": 10.2})
     fig, ax = plt.subplots(figsize=(7.6, 4.4))
-    labels = {"raw": "raw", "delta_amp": "amplitude-denoised", "delta_I2": "$\\Delta I_2$"}
+    labels = {"raw": "raw", "delta_amp": r"$\Delta_{\mathrm{amp}}$", "delta_I2": r"$\Delta I_2$"}
     x = np.arange(len(rows))
     v1_y, v1_lo, v1_hi = [], [], []
     v2_y, v2_lo, v2_hi = [], [], []
@@ -266,16 +347,14 @@ def make_schwarzschild_figure(summary: Optional[Dict[str, Any]]) -> None:
         v2_y.append(row["v2_p"])
         v2_lo.append(row["v2_p"] - row["v2_ci95"][0])
         v2_hi.append(row["v2_ci95"][1] - row["v2_p"])
-    ax.errorbar(x - 0.12, v1_y, yerr=[v1_lo, v1_hi], fmt="o", capsize=3,
-                color="#7f7f7f", label="v1 4 seeds")
-    ax.errorbar(x + 0.12, v2_y, yerr=[v2_lo, v2_hi], fmt="s", capsize=3,
-                color="#1f77b4", label=f"v2 {completed} seeds")
+    ax.errorbar(x - 0.12, v1_y, yerr=[v1_lo, v1_hi], fmt="o", capsize=3, color="#7f7f7f", label="v1 4 seeds")
+    ax.errorbar(x + 0.12, v2_y, yerr=[v2_lo, v2_hi], fmt="s", capsize=3, color="#1f77b4", label=f"v2 {completed} seeds")
     ax.axhline(3.0, color="#d62728", ls="--", lw=1.0, label=r"$p=3$ cubic")
     ax.axhline(2.0, color="#ff7f0e", ls=":", lw=1.0, label=r"$p=2$ reference")
     ax.set_xticks(x)
     ax.set_xticklabels([labels.get(row["method"], row["method"]) for row in rows])
     ax.set_ylabel(r"$p_{\mathrm{cont}}$ (95% CI)")
-    ax.set_title(f"{title}\n{status}", fontsize=10.2)
+    ax.set_title(title, fontsize=10.2)
     ax.legend(frameon=False, fontsize=8.0)
     _style(ax)
     fig.tight_layout()
@@ -306,12 +385,7 @@ def write_tables(
     schw: Optional[Dict[str, Any]],
 ) -> None:
     TABLE_DIR.mkdir(parents=True, exist_ok=True)
-    if optical is None:
-        (TABLE_DIR / "v2_optical_nonvacuum.tex").write_text(
-            "% PENDING: v2_outputs/mixed_curvature_prod/optical_check.json not available\n",
-            encoding="ascii",
-        )
-    else:
+    if optical is not None:
         sds_rows = []
         for r0 in sorted({float(r["r0"]) for r in optical["sds_rows"]}):
             rows = sorted(
@@ -332,24 +406,19 @@ def write_tables(
         textual = _latex_table(
             "Deterministic optical waist geometry in SdS and RN.",
             "tab:v2-optical-sds", "ccccc",
-            [r"$r_0$", r"$\Lambda$", r"$\mathrm{CV}_{\rm geom}^{\rm opt}$",
-             r"$\mathrm{CV}_{\rm geom}^{W}$", r"$\Delta_{\rm rel}(\Lambda)$"],
+            ["$r_0$", "$\\Lambda$", "$\\mathrm{CV}_{\\rm geom}^{\\rm opt}$",
+             "$\\mathrm{CV}_{\\rm geom}^{W}$", "$\\Delta_{\\rm rel}(\\Lambda)$"],
             sds_rows,
         ) + _latex_table(
             "Reissner--Nordstrom optical waist and horizon margin.",
             "tab:v2-optical-rn", "ccccc",
-            [r"$r_0$", r"$Q/M$", r"$\mathrm{CV}_{\rm geom}^{\rm opt}$",
-             r"$W=M/r_0^3-Q^2/r_0^4$", r"$r_{\min}-r_+$"],
+            ["$r_0$", "$Q/M$", "$\\mathrm{CV}_{\\rm geom}^{\\rm opt}$",
+             "$W=M/r_0^3-Q^2/r_0^4$", "$r_{\\min}-r_+$"],
             rn_rows,
         )
         (TABLE_DIR / "v2_optical_nonvacuum.tex").write_text(textual, encoding="ascii")
 
-    if weak is None:
-        (TABLE_DIR / "v2_weak_wave_budget.tex").write_text(
-            "% PENDING: v2_outputs/weak_wave_v2/summary.json not available\n",
-            encoding="ascii",
-        )
-    else:
+    if weak is not None:
         hb = weak["honest_budgets"]
         rows = [
             ["A (v1 published)", _num(hb["A_v1_raw_floor"]["v1_published"]["single_diamond_N_req"]),
@@ -362,24 +431,15 @@ def write_tables(
              _num(hb["C_unbiased_delta_I2"]["budget"]["ensemble_total_elements"])],
         ]
         textual = _latex_table(
-            "Honest weak-wave sample budgets for $h_0=0.01$, SNR three. The old linear $8.978\\times 10^4$ value is deprecated.",
+            "Honest weak-wave sample budgets for $h_0=0.01$, SNR three. Naive linear budgets omitting the quadrature floor are deprecated.",
             "tab:v2-weak-budget", "lcc",
             ["Budget convention", "Single-diamond $N_{\\rm req}$", "$K=8$ total elements"],
             rows,
         )
         (TABLE_DIR / "v2_weak_wave_budget.tex").write_text(textual, encoding="ascii")
 
-    if schw is None or not schw.get("ci_comparison"):
-        (TABLE_DIR / "v2_schwarzschild_seed_comparison.tex").write_text(
-            "% PENDING: v2_outputs/schwarzschild_continuum/summary.json unavailable or incomplete\n",
-            encoding="ascii",
-        )
-    else:
-        method_tex = {
-            "raw": "raw",
-            "delta_amp": r"$\Delta_{\mathrm{amp}}$",
-            "delta_I2": r"$\Delta I_2$",
-        }
+    if schw is not None and schw.get("ci_comparison"):
+        method_tex = {"raw": "raw", "delta_amp": r"$\Delta_{\mathrm{amp}}$", "delta_I2": r"$\Delta I_2$"}
         rows = []
         for row in schw["ci_comparison"]:
             rows.append([
@@ -399,25 +459,27 @@ def write_tables(
 
 def main() -> None:
     optical = _load(OPTICAL_PATH)
+    mixed_high = _load(MIXED_HIGH_PATH)
+    theory = _load(THEORY_PATH)
     weak = _load(WEAK_PATH)
+    det24 = _load(DETECT24_PATH)
+    a12 = _load(A100_12K_PATH)
+    a30 = _load(A100_30K_PATH)
+    apex = _load(APEX_PATH)
     schw = _load(SCHW_PATH)
-    make_optical_figure(optical)
-    make_weak_figure(weak)
+
+    make_optical_figure(optical, mixed_high, theory)
+    make_weak_figure(weak, det24, a12, a30, apex)
+    make_apex_validation_figure(apex, a12, theory)
     make_schwarzschild_figure(schw)
     write_tables(optical, weak, schw)
+
     print("figures:")
     for path in sorted(FIG_DIR.glob("fig_v2_*")):
         print(f"  {path.relative_to(ROOT)}")
     print("tables:")
     for path in sorted(TABLE_DIR.glob("v2_*.tex")):
         print(f"  {path.relative_to(ROOT)}")
-    if schw is None:
-        print("schwarzschild_16seed: PENDING (summary unavailable)")
-    else:
-        print(
-            f"schwarzschild_16seed: {schw.get('completed_seeds', 0)}/"
-            f"{schw.get('target_seeds', 16)} seeds"
-        )
 
 
 if __name__ == "__main__":

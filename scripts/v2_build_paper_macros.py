@@ -23,6 +23,8 @@ WEAK_V2 = ROOT / "v2_outputs" / "weak_wave_v2" / "summary.json"
 WEAK_DET24 = ROOT / "v2_outputs" / "weak_wave_detect" / "detect_summary.json"
 WEAK_A100_12K = ROOT / "v2_outputs" / "colab_a100" / "weak_wave_a100" / "summary.json"
 WEAK_A100_30K = ROOT / "v2_outputs" / "colab_a100" / "weak_wave_a100_sprint30k" / "summary.json"
+APEX_JSON = ROOT / "v2_outputs" / "colab_a100" / "apex_a100" / "summary.json"
+THEORY_JSON = ROOT / "v2_outputs" / "continuum_theory" / "summary.json"
 OUT_TEX = ROOT / "paper" / "v2_verified_values.tex"
 
 
@@ -94,6 +96,20 @@ def main() -> None:
     det24 = _load(WEAK_DET24)
     a12 = _load(WEAK_A100_12K)
     a30 = _load(WEAK_A100_30K)
+    apex = _load(APEX_JSON)
+    theory = _load(THEORY_JSON)
+
+    a1 = apex["A1_polarization_so2"]
+    a2 = apex["A2_proportional_scaling"]
+    a3 = apex["A3_omega050_5sigma"]
+    a4 = apex["A4_h0_001_n120k"]
+    th_r32 = theory["rn_cq_continuum_limit"]["r0=3.2"]["even_poly_fit"]
+    th_r40 = theory["rn_cq_continuum_limit"]["r0=4.0"]["even_poly_fit"]
+    th_wf = theory["rn_cq_weak_field_r0_limit"]
+    th_r64 = next(r for r in th_wf["rows"] if abs(r["r0"] - 64.0) < 1e-6)
+    th_pet = theory["rn_petrov_offline_20k_4k"]
+    th_pet95 = next(r for r in th_pet["rows"] if r["id"] == "RN_Q0.95")
+    th_eta = theory["eta_jac_parameter_free"]
 
     ci_by_m = {r["method"]: r for r in schw["ci_comparison"]}
     std_cq, std_lo, std_hi = _bootstrap_free_cq(MIXED_STD.parent / "checkpoints")
@@ -194,6 +210,46 @@ def main() -> None:
         ("VtwoSprintHzITwoEst", _tex_num(s120["delta_I2"]["estimate"])),
         ("VtwoSprintHzITwoLow", _tex_num(s120["delta_I2"]["ci95"][0])),
         ("VtwoSprintHzITwoHigh", _tex_num(s120["delta_I2"]["ci95"][1])),
+        # Apex A1: SO(2) polarization invariance (n=40k, M_w=20k, omega=0.90)
+        ("VtwoApexAOneSpread", _pct(a1["relative_dipole_spread"])),
+        ("VtwoApexAOnePDip", _tex_num(a1["anova_dipole"]["p_value"])),
+        ("VtwoApexAOnePItwo", _tex_num(a1["anova_I2"]["p_value"])),
+        ("VtwoApexAOnePJthree", _tex_num(a1["anova_J3"]["p_value"])),
+        # Apex A2: proportional waist M_w=0.5n scaling (20k/40k/60k)
+        ("VtwoApexATwoAlpha", _tex_num(a2["noise_floor_power_fit"]["alpha"])),
+        ("VtwoApexATwoRtwo", _tex_num(a2["noise_floor_power_fit"]["r2"])),
+        ("VtwoApexATwoEtaLow", _tex_num(a2["rows"][0]["eta_jac"])),
+        ("VtwoApexATwoEtaMid", _tex_num(a2["rows"][1]["eta_jac"])),
+        ("VtwoApexATwoEtaHigh", _tex_num(a2["rows"][2]["eta_jac"])),
+        # Apex A3: pre-registered 32+32 omega=0.50 @ 60k, M_w=30k
+        ("VtwoApexAThreeRawSnr", _tex_num(a3["raw_dipole_diff"]["snr"])),
+        ("VtwoApexAThreeRawEst", _tex_num(a3["raw_dipole_diff"]["estimate"])),
+        ("VtwoApexAThreeRawSe", _tex_num(a3["raw_dipole_diff"]["se"])),
+        ("VtwoApexAThreeRawLow", _tex_num(a3["raw_dipole_diff"]["ci95"][0])),
+        ("VtwoApexAThreeRawHigh", _tex_num(a3["raw_dipole_diff"]["ci95"][1])),
+        ("VtwoApexAThreeITwoSnr", _tex_num(a3["delta_I2"]["snr"])),
+        ("VtwoApexAThreeITwoEst", _tex_num(a3["delta_I2"]["estimate"])),
+        ("VtwoApexAThreeITwoLow", _tex_num(a3["delta_I2"]["ci95"][0])),
+        ("VtwoApexAThreeITwoHigh", _tex_num(a3["delta_I2"]["ci95"][1])),
+        # Apex A4: pre-registered 64+64 h0=0.01 @ 120k, M_w=30k
+        ("VtwoApexAFourRawSnr", _tex_num(a4["raw_dipole_diff"]["snr"])),
+        ("VtwoApexAFourRawEst", _tex_num(a4["raw_dipole_diff"]["estimate"])),
+        ("VtwoApexAFourRawSe", _tex_num(a4["raw_dipole_diff"]["se"])),
+        ("VtwoApexAFourRawLow", _tex_num(a4["raw_dipole_diff"]["ci95"][0])),
+        ("VtwoApexAFourRawHigh", _tex_num(a4["raw_dipole_diff"]["ci95"][1])),
+        ("VtwoApexAFourITwoSnr", _tex_num(a4["delta_I2"]["snr"])),
+        ("VtwoApexAFourITwoEst", _tex_num(a4["delta_I2"]["estimate"])),
+        ("VtwoApexAFourITwoLow", _tex_num(a4["delta_I2"]["ci95"][0])),
+        ("VtwoApexAFourITwoHigh", _tex_num(a4["delta_I2"]["ci95"][1])),
+        # Continuum theory breakthroughs (c_Q(0, r0->inf)->4/3, RN Petrov 100%, eta_Jac QMC)
+        ("VtwoTheoryCqZeroRThree", _tex_num(th_r32["cQ_0"])),
+        ("VtwoTheoryCqZeroRFour", _tex_num(th_r40["cQ_0"])),
+        ("VtwoTheoryCqRSixtyFour", _tex_num(th_r64["cQ_small_tau"])),
+        ("VtwoTheoryRnPetrovAcc", _pct(th_pet["overall_rn_typeD_accuracy_J3_lt_m0p5"])),
+        ("VtwoTheoryRnPetrovJthreeNinetyFive", _tex_num(th_pet95["J3_debiased"])),
+        ("VtwoTheoryEtaQmcN", _tex_num(th_eta["TypeN_traceless_1_m1_0"]["eta_Jac_denoised"])),
+        ("VtwoTheoryEtaQmcD", _tex_num(th_eta["TypeD_traceless_1_1_m2"]["eta_Jac_denoised"])),
+        ("VtwoTheoryEtaQmcMean", _tex_num(th_eta["mean_eta_Jac_continuum"])),
     ]
 
     lines = [

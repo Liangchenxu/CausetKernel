@@ -133,6 +133,47 @@ def audit_rn_cq_continuum_limit() -> Dict[str, Any]:
     return results_by_r0
 
 
+def audit_rn_cq_weak_field_r0_limit() -> Dict[str, Any]:
+    """Scan r0 in {3.2, 4.0, 8.0, 16.0, 32.0, 64.0} at small tau/r0 to find exact c_Q(tau->0, r0->inf)."""
+    r0_list = [3.2, 4.0, 8.0, 16.0, 32.0, 64.0]
+    qs = np.array([0.0, 0.4, 0.6, 0.8, 0.9, 0.95], dtype=np.float64)
+    ratio = 0.05  # small tau / r0 = 0.05 -> (tau/r0)^2 = 0.0025 (deep small-diamond limit)
+    rows = []
+    for r0 in r0_list:
+        tau = ratio * r0
+        specs = [(1.0, float(q), 0.0, r0) for q in qs]
+        geoms = static_spherical_waist_geometry_batch(specs, tau)
+        cvs = np.array([g["cv_geom"] for g in geoms], dtype=np.float64)
+        fit = _fit_cq_from_points(r0, qs, cvs, force_origin=True)
+        rows.append({
+            "r0": float(r0),
+            "M_over_r0": float(1.0 / r0),
+            "tau": float(tau),
+            "tau_over_r0": float(ratio),
+            "cQ_small_tau": float(fit["cQ"]),
+            "r2_origin": float(fit["r2"]),
+            "diff_from_4_over_3": float(fit["cQ"] - 4.0 / 3.0),
+        })
+    # Extrapolate c_Q(tau->0, r0) vs M/r0 using quadratic in M/r0
+    x = np.array([r["M_over_r0"] for r in rows], dtype=np.float64)
+    y = np.array([r["cQ_small_tau"] for r in rows], dtype=np.float64)
+    A = np.column_stack([np.ones_like(x), x, x * x])
+    coef, *_ = np.linalg.lstsq(A, y, rcond=None)
+    pred = A @ coef
+    r2 = float(1.0 - np.sum((y - pred) ** 2) / max(float(np.sum((y - y.mean()) ** 2)), 1e-30))
+    return {
+        "tau_over_r0": ratio,
+        "rows": rows,
+        "weak_field_extrapolation": {
+            "cQ_inf": float(coef[0]),
+            "b1_M_over_r0": float(coef[1]),
+            "b2_M_over_r0_sq": float(coef[2]),
+            "r2": r2,
+            "diff_from_4_over_3": float(coef[0] - 4.0 / 3.0),
+        },
+    }
+
+
 def audit_rn_petrov_offline() -> Dict[str, Any]:
     """Zero-tuning blind Petrov Type-D audit from finalized 20k/4k RN checkpoints."""
     cids = ["Mink", "Schw_ref", "RN_Q0.5", "RN_Q0.8", "RN_Q0.95"]
@@ -294,6 +335,13 @@ def main() -> None:
             else:
                 print(f"    tau={r['tau']:.1f}: SKIP ({r['reason']})", flush=True)
 
+    print("1b. Auditing RN c_Q(tau->0, r0->inf) weak-field limit...", flush=True)
+    wf_res = audit_rn_cq_weak_field_r0_limit()
+    wfe = wf_res["weak_field_extrapolation"]
+    print(f"  c_Q(tau->0, r0->inf) = {wfe['cQ_inf']:.6f} (diff from 4/3: {wfe['diff_from_4_over_3']:+.6f}, R2={wfe['r2']:.6f})", flush=True)
+    for r in wf_res["rows"]:
+        print(f"    r0={r['r0']:5.1f} (M/r0={r['M_over_r0']:.4f}): c_Q={r['cQ_small_tau']:.6f} (diff_4/3={r['diff_from_4_over_3']:+.6f})", flush=True)
+
     print("2. Auditing high-charge RN Petrov Type-D offline (20k/4k, 8 seeds)...", flush=True)
     petrov_res = audit_rn_petrov_offline()
     print(f"  Overall RN Type-D accuracy (J3 < -0.5, zero tuning): {petrov_res['overall_rn_typeD_accuracy_J3_lt_m0p5']*100:.2f}%", flush=True)
@@ -308,6 +356,7 @@ def main() -> None:
         "schema_version": "v2_continuum_theory_audit_v1",
         "elapsed_sec": float(time.perf_counter() - t0),
         "rn_cq_continuum_limit": cq_res,
+        "rn_cq_weak_field_r0_limit": wf_res,
         "rn_petrov_offline_20k_4k": petrov_res,
         "eta_jac_parameter_free": eta_res,
     }
