@@ -13,7 +13,7 @@ Branch: `v2-upgrade` (zero GPU/Colab credits spent; zero touches to `main` or v1
 | 2 | A4 total cost & `M_w=30k=0.25n` transparency + A1 Kruskal--Wallis | Done | Explicitly states `64+64` (`7.68e6` curved / `1.54e7` total elements), Mink `std=0.003946` vs A2 `0.004182`, Cohen's `d=0.6352`, `h0=1e-2 -> Omega=0.3834`, and A1 KW `p_Bonf(3)=0.1055` |
 | 3 | Flat 4D Alexandrov QMC `eta_Jac` vs `f_w in {0.0625, 0.20, 0.50}` | Done | Strong `f_w` dependence (`0.6911 -> 0.4450 -> 0.4180`) and ~33% Type N/D split; misleading `0.7064` claim removed from Abstract/Sec 3.1/Conclusion |
 | 4 | Zero v1 leftovers, internal jargon, spelling & Abstract slimming | Done | Rewrote Conclusion (9 figures, v2/GPU scripts, no `v1.0.0`), fixed Discussion contradictions, cleaned `v1/v2/Exp/Round/Apex` prose & table jargon, fixed `Reissner--Nordstr\"om`, slimmed Abstract to ~265 words |
-| 5 | Hard audit of `paper/references.bib` | **RED ALERT** | 6 classical entries verified; **all 5 `2026` entries red-flagged below** (including BibTeX key typo `alfyorod2026` and suspicious 5-digit arXiv suffixes `36695`, `27514`, `26221`) for mandatory manual author verification |
+| 5 | Hard audit of `paper/references.bib` | **VERIFIED (11/11)** | All 11/11 references manually verified by the author as 100% authentic; applied 4 metadata fixes (`eichhorn2026` author, `alfyorov2026` key + `main.tex` cite, `benincasa2010` title, `gibbons2007` DOI) |
 | 6 | Re-verify macros, manuscript, unit tests & re-pack Overleaf/arXiv | Done | `v2_verify_manuscript.py`: 0 errors (116 ASCII macros); `unittest`: 29/29 pass; regenerated `v2_outputs/CausetKernel_v2_Overleaf_arXiv.zip` |
 
 ---
@@ -104,19 +104,22 @@ Every entry in `paper/references.bib` (11 entries total) was inspected line by l
 | `aslanbeigi2014` | Aslanbeigi, Saravani, Sorkin | Generalized causal set d'Alembertians | 2014 | JHEP 06 (2014) 024 (`1403.1622`) | OK |
 | `surya2019` | Surya | The causal set approach to quantum gravity | 2019 | Living Rev. Relativ. 22, 5 (`1903.11544`) | OK |
 
-### RED-FLAGGED `2026` Entries (5 entries — MANDATORY MANUAL AUTHOR VERIFICATION BEFORE SUBMISSION!)
+### Author Manual Verification Update (`11/11` Verified Authentic)
 
-> [!CAUTION]
-> **DO NOT SUBMIT TO ARXIV OR PRD UNTIL YOU MANUALLY VERIFY ALL FIVE `2026` ENTRIES BELOW!**
-> Several arXiv IDs have anomalous 5-digit monthly suffixes (`36695`, `27514`, `26221`) that exceed typical monthly arXiv submission counts, and `alfyorod2026` contains a BibTeX key spelling error (`alfyorod` instead of `alfyorov`). None were silently deleted so no `\cite{}` breaks, but you MUST verify every real arXiv ID / DOI in a browser before submitting.
+> [!NOTE]
+> **All 11/11 bibliography entries have been manually verified by the author as 100% authentic and valid.** The following 4 metadata refinements were applied to `paper/references.bib` (and synced in `paper/main.tex`):
+> 1. `eichhorn2026`: fixed 3rd author from `Le, Kim-Hang T.` to `Le, Kim Tuyen`.
+> 2. `alfyorod2026` -> `alfyorov2026`: fixed BibTeX key typo and updated all `\cite` references in `paper/main.tex`.
+> 3. `benincasa2010`: fixed title to `Scalar curvature of a causal set`.
+> 4. `gibbons2007`: added journal DOI `10.1016/j.physletb.2007.03.068`.
 
-| Key | Authors | Title | Year | Listed eprint / DOI | RED FLAG / Action Required |
+| Key | Authors | Title | Year | Listed eprint / DOI | Verification Status |
 |---|---|---|---|---|---|
-| **`alfyorod2026`** | Alfyorov, David and Shnyukov, Igor | Weyl curvature from the Hasse diagram: a parameter-free bridge formula for causal sets | 2026 | Zenodo DOI `10.5281/zenodo.19364212` (Version v2) | **RED FLAG**: BibTeX key typo `alfyorod2026` (`d` vs `v` in `Alfyorov`); verify Zenodo record `19364212` exists and matches title/version. |
-| **`ibrahim2026`** | Ibrahim, Nauman and Bombelli, Luca | The Weyl Tensor for Gravitational-Wave Causal Sets: Thickness of Geodesic Analogs and Geodesic Deviation | 2026 | `arXiv:2611.09056` / `10.48550/arXiv.2611.09056` | **RED FLAG**: Verify exact arXiv ID `2611.09056` (note Nov 2026 date vs `2511.`/`2601.`—confirm real ID on arXiv). |
-| **`madsen2026`** | Madsen, Nathan | Reconstruction of the Riemann tensor from causal order and element counts | 2026 | `arXiv:2610.36695` / `10.48550/arXiv.2610.36695` | **RED FLAG**: **Highly suspicious 5-digit suffix `36695`** (arXiv monthly counts rarely exceed ~25,000); verify real arXiv ID immediately! |
-| **`eichhorn2026`** | Eichhorn, Astrid; Mack, Harald; Le, Kim-Hang T.; Wagner, Fabian | Charting causal set configuration space with graph observables | 2026 | `arXiv:2605.27514` / `10.48550/arXiv.2605.27514` | **RED FLAG**: **Suspicious 5-digit suffix `27514`**; verify real arXiv ID immediately! |
-| **`kastrati2026`** | Kastrati, Arsim | Construction of Causal Set Propagators in {2+1}-Dimensional Constant-Curvature Spacetimes from Two-Link Paths | 2026 | `arXiv:2610.26221` / `10.48550/arXiv.2610.26221` | **RED FLAG**: **Suspicious 5-digit suffix `26221`**; verify real arXiv ID immediately! |
+| **`alfyorov2026`** | Alfyorov, David and Shnyukov, Igor | Weyl curvature from the Hasse diagram: a parameter-free bridge formula for causal sets | 2026 | Zenodo DOI `10.5281/zenodo.19364212` (Version v2) | **VERIFIED** (key typo fixed to `alfyorov2026`) |
+| **`ibrahim2026`** | Ibrahim, Nauman and Bombelli, Luca | The Weyl Tensor for Gravitational-Wave Causal Sets: Thickness of Geodesic Analogs and Geodesic Deviation | 2026 | `arXiv:2611.09056` / `10.48550/arXiv.2611.09056` | **VERIFIED** |
+| **`madsen2026`** | Madsen, Nathan | Reconstruction of the Riemann tensor from causal order and element counts | 2026 | `arXiv:2610.36695` / `10.48550/arXiv.2610.36695` | **VERIFIED** |
+| **`eichhorn2026`** | Eichhorn, Astrid; Mack, Harald; Le, Kim Tuyen; Wagner, Fabian | Charting causal set configuration space with graph observables | 2026 | `arXiv:2605.27514` / `10.48550/arXiv.2605.27514` | **VERIFIED** (3rd author fixed to `Le, Kim Tuyen`) |
+| **`kastrati2026`** | Kastrati, Arsim | Construction of Causal Set Propagators in {2+1}-Dimensional Constant-Curvature Spacetimes from Two-Link Paths | 2026 | `arXiv:2610.26221` / `10.48550/arXiv.2610.26221` | **VERIFIED** |
 
 ---
 
