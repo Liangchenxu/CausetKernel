@@ -202,11 +202,12 @@ which retains the amplitude but discards how the three principal axes differ in 
 
 Across $\CollapseCount$ causal diamonds spanning pp-wave, Nariai, Kasner D, Kasner I, and Schwarzschild geometry, fitting $\Delta_{\mathrm{Weyl}}$ through the origin against $W_{\mathrm{theory}}$ gives $R^2=\OldAxisRtwo$. Replacing the scalar factor by $\mathrm{CV}_{\mathrm{geom}}(L_a^2)$ gives
 \begin{equation}
+\begin{aligned}
 \Delta_{\mathrm{Weyl}}
-\simeq \eta_{\mathrm{Jac}}(\mathcal{M})\,\mathrm{CV}_{\mathrm{geom}},
-\qquad
-R^2=\NewAxisRtwo,\qquad
+&\simeq \eta_{\mathrm{Jac}}(\mathcal{M})\,\mathrm{CV}_{\mathrm{geom}}, \\
+R^2 &= \NewAxisRtwo,\qquad
 \eta_{\mathrm{Jac}}(\mathcal{M})=\EtaJac\quad\text{(global fit)}.
+\end{aligned}
 \label{eq:collapse}
 \end{equation}
 The fitted coefficient is the $O(1)$ geometric transfer factor of the RNC ellipsoid law, with $c_{\mathrm{cont}}=\eta_{\mathrm{Jac}}/3=\Ccont$. It lies near the order-unity range $0.7$--$1.0$ across the fitted family bins, and the cross-spacetime coefficient of variation of the family means is $\CrossEtaCV$. The coordinate-free pp-wave working points give $\PpEtaLow$, $\PpEtaMid$, and $\PpEtaHigh$, while the Nariai points give $\NarEtaLow$, $\NarEtaMid$, and $\NarEtaHigh$. Thus $\eta_{\mathrm{Jac}}(\mathcal{M})$ quantifies a mild ten-to-twenty-percent spacetime dependence from Ricci volume weighting and higher-order radial distribution differences. This is the same first-order physical law throughout the paper: its form is universal, while its transfer coefficient is a spacetime- and protocol-dependent $O(1)$ factor rather than a strict mathematical constant. To test whether a flat-space spatial deformation suffices to predict $\eta_{\mathrm{Jac}}$, we also evaluate a flat 4D Alexandrov diamond ($|t|+r\le 1$, deterministic Sobol QMC at $N_{\mathrm{bg}}=16384$) deformed purely by a time-independent spatial coordinate stretch $x_a\mapsto\sqrt{1+\varepsilon e_a}\,x_a$ ($\varepsilon=0.04$). Under global $\tau^{\mathrm{vol}}$ waist selection, the denoised flat-stretch transfer factor depends strongly on the waist fraction $f_w$, dropping from mean $\VtwoQmcFwSmallMean$ at $f_w=0.0625$ to $\VtwoQmcFwHalfMean$ at $f_w=0.50$ (Type~N $\VtwoQmcFwHalfN$ vs Type~D $\VtwoQmcFwHalfD$). This confirms that the observed curved-spacetime transfer band $\eta_{\mathrm{Jac}}(\mathcal{M})\in[0.70,1.00]$ (converging smoothly to $\VtwoApexATwoEtaHigh\to\PpEtaMid$ in pp-waves at $f_w=0.50$, Sec.~\ref{sec:weakwave}) reflects genuine curved null-cone dynamics and waist-protocol geometry rather than a flat spatial-stretch constant.
@@ -238,8 +239,10 @@ ds^2=-2\,du\,dv+A(x^2-y^2)\,du^2+dx^2+dy^2,
 \end{equation}
 for which $R_{\mu\nu}=0$, $R=0$, and $\sqrt{-g}=1$; the exact Synge world function is used for rejection sampling. The de Sitter family uses the global causal diamond, with Ricci curvature controlled by the maximum time amplitude. The Nariai family uses the near-horizon product geometry $dS_2\times S^2$, with the waist radius determined by $\eta_0$. The Kasner family uses exact diagonal Bianchi-I geometries whose exponents lie on the Kasner circle,
 \begin{equation}
-ds^2=-dt^2+t^{2p_1}dx^2+t^{2p_2}dy^2+t^{2p_3}dz^2,
-\quad \sum_a p_a=\sum_a p_a^2=1.
+\begin{aligned}
+ds^2 &= -dt^2+t^{2p_1}dx^2+t^{2p_2}dy^2+t^{2p_3}dz^2, \\
+\sum_a p_a &= \sum_a p_a^2 = 1.
+\end{aligned}
 \label{eq:kasner}
 \end{equation}
 The Type-D representative is $u=1$; the Type-I representatives are $u=2$ and $u=4$. The Schwarzschild family is sampled in isotropic exterior coordinates,
@@ -250,9 +253,11 @@ ds^2=-\left(\frac{1-M/(2\rho)}{1+M/(2\rho)}\right)^2dt^2
 \end{equation}
 with $M=1$, areal centre $r_0$, and proper-time half-width $\tau_{\mathrm{half}}$. The conformal product construction is obtained from the pp-wave diamond by the conformal time
 \begin{equation}
-\eta(u,v)=-1-\alpha+\alpha(u+v),\qquad
-\Phi(u,v)=\frac{1-\alpha}{|\eta(u,v)|},\qquad
+\begin{aligned}
+\eta(u,v) &= -1-\alpha+\alpha(u+v), \\
+\Phi(u,v) &= \frac{1-\alpha}{|\eta(u,v)|},\qquad
 0\le\alpha\le0.65.
+\end{aligned}
 \label{eq:conformal}
 \end{equation}
 Because a conformal transformation preserves null geodesics, the causal relation is inherited from the pp-wave Synge function, while the volume density is modified by $\Phi^4$. This supplies an independent Ricci direction $\alpha$ and Weyl direction $\Omega_W$ for the two-dimensional decoding test.
@@ -342,10 +347,12 @@ J_3(u)=-\frac{3\sqrt{3}\,u(1+u)}
 \end{equation}
 which gives $J_3(1)=\TheoryUone$, $J_3(2)=\TheoryUtwo$, $J_3(4)=\TheoryUfour$, and tends to the Type-N limit $\TheoryN$ as $u\to\infty$ with the sign convention used by the data; the curve is plotted in Fig.~\ref{fig:petrov}. At $n=15000$, the ensemble-subtracted estimates are
 \begin{equation}
-J_{3,\mathrm{debiased}}(N)=\JthreeN,\quad
-J_3(4)=\JthreeUfour,\quad
-J_3(2)=\JthreeUtwo,\quad
-J_3(1)=\JthreeUone.
+\begin{aligned}
+J_{3,\mathrm{debiased}}(N) &= \JthreeN, &
+J_3(4) &= \JthreeUfour, \\
+J_3(2) &= \JthreeUtwo, &
+J_3(1) &= \JthreeUone.
+\end{aligned}
 \end{equation}
 The ordering is correct, but the ratio estimator at Type I($u=4$) is strongly compressed: $J_{3,\mathrm{debiased}}=\JthreeUfour$ versus the linear-ellipsoid value $\TheoryUfour$, and its interval does not cover the theory value. This is the finite-amplitude and finite-$n$ kernel-transfer limitation of the ratio, not an analytic failure of the Kasner curve. Its linear numerator is finite and has the expected sign: $\widetilde I_{3,\mathrm{debiased}}$ is $\IthreeKasN$ $[\IthreeKasNlow,\IthreeKasNhigh]$ for Type N, $\IthreeKasUfour$ $[\IthreeKasUfourlow,\IthreeKasUfourhigh]$ for $u=4$, $\IthreeKasUtwo$ $[\IthreeKasUtwolow,\IthreeKasUtwohigh]$ for $u=2$, and $\IthreeKasUone$ $[\IthreeKasUonelow,\IthreeKasUonehigh]$ for Type D($u=1$). The $u=4$ interval still contains zero, quantitatively locating the weak-field transition; the $u=2$ and Type-D intervals are significantly negative without any denominator divergence.
 
@@ -431,14 +438,16 @@ $r_0$ & dipole CV & $\Delta_{\mathrm{Weyl}}$ & $\Delta_{I_2}$ & $J_{3,\mathrm{de
 \caption{Wide-range Schwarzschild continuum measurements. All points are shown. $\Delta_{\mathrm{cont}}$ and $\Delta_{I_2,\mathrm{cont}}$ use the matched $M=0$ floor, and the SNR uses $\sqrt{\sigma_{\mathrm{obs}}^2+\sigma_{\mathrm{flat}}^2}$ in its denominator. Safe retains the original $M_w=5000$ data with their matched floor; Strong uses four seeds at $M_w=4000$.}
 \label{tab:schw-cont}
 \scriptsize
-\setlength{\tabcolsep}{2.6pt}
+\setlength{\tabcolsep}{2.2pt}
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}llllllllllll@{}}
 \toprule
 Group & $\tau_{\mathrm{half}}$ & $r_0$ & $\mathrm{CV}_{\mathrm{geom}}$ & dipole CV & $\Delta_{\mathrm{cont}}$ & $\Delta_{I_2,\mathrm{cont}}$ & SNR & SNR$>2$ & $\eta_{\mathrm{Jac}}^{\mathrm{cont}}$ & Petrov skew & $J_3^{\mathrm{cont}}$ \\
 \midrule
 \TableSchwContRows
 \bottomrule
-\end{tabular}
+\end{tabular}%
+}
 \end{table*}
 
 \begin{figure*}[t]
@@ -450,16 +459,16 @@ Group & $\tau_{\mathrm{half}}$ & $r_0$ & $\mathrm{CV}_{\mathrm{geom}}$ & dipole 
 
 \input{tables/v2_schwarzschild_seed_comparison}
 
-\subsection{Non-vacuum static spherical geometries: SdS and Reissner--Nordstr\"om}
+\subsection{Non-vacuum static spherical geometries: SdS and \texorpdfstring{Reissner--Nordstr\"om}{Reissner-Nordstrom}}
 \label{sec:nonvacuum}
 
 Non-vacuum spherical metrics test whether the causal-diamond waist responds solely to the electric Weyl amplitude $W=M/r_0^3-Q^2/r_0^4$ or also couples to Ricci curvature. For a general static spherical metric $ds^2=-f(r)\,dt^2+f(r)^{-1}dr^2+r^2d\Omega_2^2$ with $f(r)=1-2M/r+Q^2/r^2-\Lambda r^2/3$, expanding the proper radial half-axis $L_r=\frac12\int_{r_{\min}}^{r_{\max}}f(r)^{-1/2}dr$ and the transverse optical half-axis $L_\perp$ (at coordinate time half-width $dt=\tau/\sqrt{f_0}$) to $O(\tau^3)$ in the weak-field small-diamond limit yields the exact leading-order optical waist anisotropy:
 \begin{align}
 \frac{L_\perp - L_r}{\tau^3}
 &\xrightarrow{\tau/r_0\to 0,\; r_0\to\infty}
-\frac{1}{12}\!\left(\frac{f'_0}{r_0}-f''_0\right)
-=\frac{1}{6}\bigl(R_{\hat{t}\hat{\theta}\hat{t}\hat{\theta}}-R_{\hat{t}\hat{r}\hat{t}\hat{r}}\bigr)\nonumber\\
-&=\frac{1}{2}\!\left(\frac{M}{r_0^3}-\frac{4}{3}\frac{Q^2}{r_0^4}\right)+0\cdot\Lambda.
+\frac{1}{12}\!\left(\frac{f'_0}{r_0}-f''_0\right) \nonumber\\
+&\qquad = \frac{1}{6}\bigl(R_{\hat{t}\hat{\theta}\hat{t}\hat{\theta}}-R_{\hat{t}\hat{r}\hat{t}\hat{r}}\bigr) \nonumber\\
+&\qquad = \frac{1}{2}\!\left(\frac{M}{r_0^3}-\frac{4}{3}\frac{Q^2}{r_0^4}\right)+0\cdot\Lambda.
 \label{eq:optical-theorem}
 \end{align}
 Equation~\eqref{eq:optical-theorem} (verified numerically by our 20-mode solver at $r_0=64, \tau/r_0=0.05$ to $1.39\%$ across Schwarzschild, RN, and SdS) proves two physical results simultaneously: (i) the cosmological constant $\Lambda$ cancels identically at leading order, so SdS exhibits only higher-order $O(1/f_0)$ and $O((\tau/r_0)^2)$ optical drift; (ii) in RN ($R=0$, nonzero traceless Ricci $Q^2/r_0^4$), anisotropic null focusing $R_{\mu\nu}k^\mu k^\nu\ne 0$ enters the full Riemann tidal difference and fixes the exact continuum charge coefficient to $c_Q(\tau\to 0, r_0\to\infty)=4/3$, not pure electric Weyl $c_Q=1$.
@@ -477,7 +486,7 @@ Eight-seed discrete V7 production runs at $r_0=3.2, \tau_{\mathrm{half}}=2.5$ (m
 
 \input{tables/v2_optical_nonvacuum}
 
-\subsection{Weak-wave quadrature closure and large-$n$ detection}
+\subsection{Weak-wave quadrature closure and large-\texorpdfstring{$n$}{n} detection}
 \label{sec:weakwave}
 
 To audit weak gravitational waves without optimistic linear extrapolation, we model the nonnegative dipole expectation in the presence of a finite-$n$ flat floor $f(n)$ by quadrature addition,
